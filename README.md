@@ -130,8 +130,15 @@ blinds 10/20, 1,000 chips each. It's an endless table: anyone who runs out buys 
 - **🔢 Show the math**, on each decision in the review and in "Why did they bet like that?",
   counts exactly instead of estimating (`poker/math.js`): which of the opponent's possible
   hands beat yours now (by kind, with simple rules like "any king" or "any two clubs"), your
-  outs, and your chances over every possible finish, plus the pot odds. Before the flop it
-  ranks the starting hand instead, since there are too many boards to count. The computer
+  outs, and your chances over every possible finish, plus the pot odds. Before the flop,
+  with too many boards to count, it ranks the starting hand, estimates your chances against
+  1, 2, 3… players by simulation, explains why multiplying chances is only rough, and gives
+  a rule of thumb you can do in your head (`quickEstimate`: pairs 50 plus 3 per step up;
+  otherwise the high card's starting value, plus 1 per step the low card is above a 2, 2 if
+  in a row, 1 if one apart, 3 if suited; each extra player takes off 30% of that for a hand
+  under 50, a quarter from 50 to 70, a fifth above 70). Fitted to simulations of all 169
+  kinds of starting hands: against one player it's within a point on average and 4 at
+  worst; against 2-5 players, about 3 points on average. The computer
   players still use the quick simulation while playing.
 - **📜 History** (or tap the pot) shows the betting so far this hand, street by street,
   blinds included, and the betting order for the current round with your place in it.

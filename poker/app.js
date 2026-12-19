@@ -1172,6 +1172,11 @@
             ` Multiplying is a rough guide.`);
           lines.push(`An even share among ${opps + 1} players is ${pc(1 / (opps + 1))}: ${pc(all)} is ${all >= 1 / (opps + 1) + 0.02 ? "better than" : all <= 1 / (opps + 1) - 0.02 ? "below" : "about"} average.`);
         }
+        // The same thing without a simulation: a rule of thumb (math.js) you can do in your head.
+        const q = MX.quickEstimate(info.hole, opps);
+        lines.push(`Quick estimate in your head: ${q.steps.join("; ")}. That's about ${pc(q.one)} against one player` +
+          (opps > 1 ? `; each extra player takes off about ${q.cut === 0.3 ? "30%" : q.cut === 0.25 ? "a quarter" : "a fifth"} of that (30% for a hand under 50, a quarter from 50 to 70, a fifth above 70): about ${pc(q.all)} against ${opps}` : "") +
+          `. The simulation said ${pc(vs[0])}${opps > 1 ? ` and ${pc(vs[opps - 1])}` : ""}.`);
         if (fit !== null) lines.push(`Players who bet or call usually hold better than random cards. Against hands that fit how ${opps === 1 ? "this player has" : "these players have"} played: about ${pc(fit)}.`);
         prog.remove();
         for (const l of lines) s2.appendChild(el("p", "", l));

@@ -92,4 +92,28 @@ t("report puts it together", () => {
   assert.ok(p.start.better > 0.8);
 });
 
+t("quick estimate: the rule of thumb stays close to a long simulation", () => {
+  const AI = require("../ai.js");
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const q = M.quickEstimate(cs("9S 4S"), 2);
+  assert.equal(Math.round(q.one * 100), 45);
+  assert.equal(Math.round(q.all * 100), 31);      // 45, less 30%: the simulation says 29
+  const kt = M.quickEstimate(cs("KS 10D"), 3);
+  assert.equal(Math.round(kt.one * 100), 58);
+  assert.equal(Math.round(kt.all * 100), 33);     // 58, less a quarter twice: the simulation says 32
+  assert.deepEqual(q.steps, ["9-high starts at about 40", "the 4 is 2 steps above a 2: add 2", "same suit: add 3"]);
+  assert.equal(Math.round(M.quickEstimate(cs("AS AD"), 1).one * 100), 86);
+  for (const h of ["AS KD", "KS 2D", "QH JH", "9S 8D", "7S 2D", "5C 4C", "10S 10D", "2S 2D", "AH 5D", "JS 3S"]) {
+    const sim = AI.equity(cs(h), [], [-99], 20000, rnd);
+    const est = M.quickEstimate(cs(h), 1).one;
+    assert.ok(Math.abs(sim - est) < 0.05, `${h}: estimate ${est}, simulation ${sim.toFixed(3)}`);
+  }
+  for (const h of ["KS 10D", "9S 4S", "AS KS", "7S 7D"]) {
+    const sim = AI.equity(cs(h), [], [-99, -99, -99], 8000, rnd);
+    const est = M.quickEstimate(cs(h), 3).all;
+    assert.ok(Math.abs(sim - est) < 0.06, `${h} against 3: estimate ${est.toFixed(3)}, simulation ${sim.toFixed(3)}`);
+  }
+});
+
 console.log(`${n} math tests passed`);
