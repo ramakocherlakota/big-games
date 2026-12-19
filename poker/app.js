@@ -62,6 +62,23 @@
     else speak(text);
   }
 
+  // A short note on screen, read aloud too (unless silent): for buttons that answer a
+  // question, so the answer can always be seen. " | " separates paragraphs (and speech pauses).
+  function note(text, title) {
+    const paras = text.split(/\s*\|\s*/).filter(Boolean);
+    $("note-body").replaceChildren(...paras.map((x, k) => {
+      const p = document.createElement("p");
+      if (title && k === 0) p.className = "lead";
+      p.textContent = x;
+      return p;
+    }));
+    $("note-title").textContent = title || "";
+    $("note-title").hidden = !title;
+    $("note-pop").hidden = false;
+    if (!settings.silent) speak(text);
+  }
+  function hideNote() { $("note-pop").hidden = true; }
+
   // ---------- The flow of a hand ----------
   function newTable() {
     stopPlayback();
@@ -127,6 +144,7 @@
 
   // Put one frame on screen: remember your moves, say what happened, prompt you.
   function showFrame(f) {
+    if (f.events.length) hideNote();
     game.shown = f.view;
     ME = f.view.me;
     for (const e of f.events) {
@@ -443,7 +461,7 @@
           : tb.result && tb.result.winnings[i] ? `Won ${fmt(tb.result.winnings[i])} without having to show their cards.`
           : "Their cards weren't shown.";
         else state = p.folded ? "Folded this hand." : p.allIn ? "All in." : lastWords(p) ? lastWords(p) + "." : "Hasn't acted yet.";
-        tell(`${p.name}, ${sty.textContent}. | ${fmt(p.chips)} chips. | ${state}` + (tags.length ? ` | Has ${posWords(tb, i)}.` : ""));
+        note(`${p.name}${sty.textContent ? ", " + sty.textContent.toLowerCase() : ""}. | ${fmt(p.chips)} chips. | ${state}` + (tags.length ? ` | Has ${posWords(tb, i)}.` : ""));
       });
       return seat;
     });
@@ -585,7 +603,7 @@
   function clockButton() {
     const s = secondsLeft();
     const b = actButton(clockText(), "info clock" + (s <= 15 ? " low" : ""), () =>
-      tell(t().toAct === ME ? `${s} seconds left to move. If time runs out, you check if you can, or fold.` : `${who(t().toAct)} has ${s} seconds left.`));
+      note(t().toAct === ME ? `${s} seconds left to move. | If time runs out, you check if you can, or fold.` : `${who(t().toAct)} has ${s} seconds left.`));
     b.id = "turn-clock";
     return b;
   }
@@ -662,8 +680,8 @@
   // ---------- Hint ----------
   function hint() {
     const tb = t();
-    if (tb.street === "done") { tell("The hand is over. Tap Next hand, or review how you played."); return; }
-    if (tb.toAct !== ME) { tell(`It's ${who(tb.toAct)}'s turn. One moment.`); return; }
+    if (tb.street === "done") { note("The hand is over. | Tap Next hand, or review how you played.", "💡 Hint"); return; }
+    if (tb.toAct !== ME) { note(`It's ${who(tb.toAct)}'s turn. | Hints are for when it's your turn to move.`, "💡 Hint"); return; }
     const me = tb.players[ME];
     const o = H.options(tb, ME);
     const rg = AI.ranges(tb, ME);
@@ -676,7 +694,7 @@
     else if (o.canCheck) advice = "Check: no need to put more chips in with this hand.";
     else if (eq >= needed) advice = `Call: calling ${o.toCall} needs ${Math.round(needed * 100)}%, and your chances are better than that.`;
     else advice = `Fold: calling ${o.toCall} needs ${Math.round(needed * 100)}%, and your chances are lower than that.`;
-    tell(`${advice} | ${chances}`);
+    note(`${advice} | ${chances}`, "💡 Hint");
   }
 
   // ---------- What did I do wrong? ----------
@@ -1527,9 +1545,8 @@
       return;
     }
     if (e.about === "act") pendingSnap = null;
-    if (!$("panel-lobby").hidden) $("lobby-status").textContent = e.message;
-    else { setMessage(e.message); render(); }
-    speak(e.message);
+    if (!$("panel-lobby").hidden) { $("lobby-status").textContent = e.message; speak(e.message); }
+    else note(e.message);
   }
   function goLocal() {
     mode = "local";
@@ -1637,7 +1654,7 @@
     $("btn-chips").addEventListener("click", () => {
       const tb = t();
       const others = tb.players.filter((p, i) => i !== ME).map((p) => `${p.name} ${fmt(p.chips)}`);
-      tell(`You have ${fmt(tb.players[ME].chips)} chips. | ${list(others)}. | Blinds are 10 and 20.`);
+      note(`You have ${fmt(tb.players[ME].chips)} chips. | ${list(others)}. | Blinds are 10 and 20.`);
     });
     $("btn-hint").addEventListener("click", hint);
     $("btn-ranks").addEventListener("click", showRanks);
@@ -1645,6 +1662,7 @@
     $("btn-outcome-next").addEventListener("click", nextHand);
     $("btn-outcome-review").addEventListener("click", () => { hideOutcome(); showReview(); });
     $("btn-outcome-ok").addEventListener("click", hideOutcome);
+    $("note-pop").addEventListener("click", () => { stopSpeech(); hideNote(); });     // OK, or anywhere on it
     $("outcome-head").addEventListener("click", () => { const o = outcomeParts(); tell(`${o.head}. | ${o.hand} | ${o.pots.join(". | ")}${o.pots.length ? ". | " : ""}${o.chips}`); });
     $("btn-chen").addEventListener("click", () => showChen(false));
     $("btn-chen-another").addEventListener("click", () => showChen(true));

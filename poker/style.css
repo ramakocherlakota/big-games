@@ -400,3 +400,19 @@ body {
 .quick-ex { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-top: 8px; border-top: 1px solid var(--soft-line); }
 .quick-ex:first-of-type { border-top: none; padding-top: 0; }
 .quick-total { font-size: 1.15em; font-weight: 700; }
+
+/* ---------- A short note on screen: hints, chips, a player's seat ---------- */
+.note-pop {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  z-index: 9;                      /* above the result box, below panels and the big card */
+  width: min(620px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 18px; background: var(--bg); border: 6px solid var(--line); border-radius: 22px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55); text-align: center;
+}
+.note-pop[hidden], .note-title[hidden] { display: none; }
+.note-title { margin: 0; font-size: clamp(32px, 5.5vw, 52px); line-height: 1.1; }
+.note-body { display: flex; flex-direction: column; gap: 8px; font-size: clamp(24px, 3.6vw, 36px); line-height: 1.3; }
+.note-body p { margin: 0; }
+.note-body p.lead { font-weight: 700; }
+.note-pop .big-btn { min-width: min(100%, 260px); }
