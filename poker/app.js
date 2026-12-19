@@ -1174,12 +1174,21 @@
         }
         // The same thing without a simulation: a rule of thumb (math.js) you can do in your head.
         const q = MX.quickEstimate(info.hole, opps);
-        lines.push(`Quick estimate in your head: ${q.steps.join("; ")}. That's about ${pc(q.one)} against one player` +
+        lines.push(`${QUICK}: ${q.steps.join("; ")}. That's about ${pc(q.one)} against one player` +
           (opps > 1 ? `; each extra player takes off about ${q.cut === 0.3 ? "30%" : q.cut === 0.25 ? "a quarter" : "a fifth"} of that (30% for a hand under 50, a quarter from 50 to 70, a fifth above 70): about ${pc(q.all)} against ${opps}` : "") +
           `. The simulation said ${pc(vs[0])}${opps > 1 ? ` and ${pc(vs[opps - 1])}` : ""}.`);
         if (fit !== null) lines.push(`Players who bet or call usually hold better than random cards. Against hands that fit how ${opps === 1 ? "this player has" : "these players have"} played: about ${pc(fit)}.`);
         prog.remove();
-        for (const l of lines) s2.appendChild(el("p", "", l));
+        for (const l of lines) {
+          const para = el("p");
+          if (l.startsWith(QUICK)) {
+            const link = el("button", "link-btn", QUICK);
+            link.type = "button";
+            link.addEventListener("click", () => showQuick(info.hole, opps, vs[0], vs[opps - 1], you ? null : nm));
+            para.append(link, l.slice(QUICK.length));
+          } else para.textContent = l;
+          s2.appendChild(para);
+        }
         s2.appendChild(el("p", "math-note", `Where these numbers come from: for each one, the game deals ${fmt(SIMS)} random hands to the other players and ${fmt(SIMS)} random sets of shared cards, plays each one out, and counts how often ${beat === "you beat" ? "you win" : nm + " wins"} (a tie counts as a share). ` +
           `Before the flop there are too many ways the cards can come to count them all, so these are estimates, good to within a point or two.`));
         decision(fit !== null ? fit : vs[vs.length - 1]);
@@ -1190,6 +1199,98 @@
     const pnl = $("panel-math");
     pnl.hidden = false;
     pnl.scrollTop = 0;
+  }
+
+  // ---------- Quick estimate: the rule of thumb, in its own box over the math ----------
+  const QUICK = "Quick estimate in your head";
+  // Two cards of the given ranks, same suit or not.
+  function twoCards(hi, lo, suited) {
+    const all = [...Array(52).keys()];
+    const a = all.find((c) => H.pr(c) === hi);
+    const b = all.find((c) => H.pr(c) === lo && c !== a && (suited ? Cards.suit(c) === Cards.suit(a) : Cards.suit(c) !== Cards.suit(a)));
+    return [a, b];
+  }
+  function showQuick(hole, opps, simOne, simAll, whose) {
+    const cap = (w) => w[0].toUpperCase() + w.slice(1);
+    const parts = [];
+    const said = [];
+    const sec = (title) => { const d = el("section", "math-sec"); d.appendChild(el("h3", "", title)); parts.push(d); return d; };
+    const para = (box, text, cls) => { box.appendChild(el("p", cls || "", text)); said.push(text); };
+
+    para({ appendChild: (x) => parts.push(x) }, "Your chance of winning before the flop, against players holding random cards, without a simulation. It takes three steps.", "math-what");
+
+    const s1 = sec("1. Start with your high card");
+    para(s1, "Two different ranks: start from the higher card.");
+    const grid = el("div", "quick-grid");
+    for (let r = 12; r >= 1; r--) {
+      const cell = el("span");
+      cell.append(el("span", "", cap(MX.HIGH_WORD[r])), el("b", "", String(MX.QUICK_BASE[r])));
+      grid.appendChild(cell);
+    }
+    s1.appendChild(grid);
+    said.push("Ace 55, king 50, queen 47, jack 45, 10 42, 9 40, 8 38, 7 36, 6 35, 5 34, 4 33, 3 32.");
+    para(s1, "A pair: 50 for a pair of 2s, plus 3 for each step up. Pair of 7s: 65. Pair of jacks: 77. Pair of aces: 86.");
+
+    const s2 = sec("2. Add for the other card");
+    const ol = el("ul", "quick-steps");
+    for (const t of ["1 for each step the lower card is above a 2 (a 7 is 5 steps up: add 5).",
+      "2 if the cards are in a row, like 9-8; 1 if they're one apart, like 9-7.",
+      "3 if they're the same suit."]) { ol.appendChild(el("li", "", t)); said.push(t); }
+    s2.appendChild(ol);
+    para(s2, "That's about your chance against one player.");
+
+    const s3 = sec("3. More players");
+    para(s3, "You have to beat every player still in, so each extra player takes some of that away:");
+    const ul = el("ul", "quick-steps");
+    for (const t of ["Under 50: take off about 30% for each extra player.", "50 to 70: take off about a quarter.", "Over 70: take off about a fifth."]) {
+      ul.appendChild(el("li", "", t)); said.push(t);
+    }
+    s3.appendChild(ul);
+    para(s3, "For example, 60 against 3 players: 60, less a quarter, is 45; less a quarter again, about 34.");
+
+    // This hand, worked out.
+    const q = MX.quickEstimate(hole, opps);
+    const s4 = sec(whose ? `${whose}'s hand` : "Your hand");
+    const row = el("div", "quick-ex");
+    row.appendChild(cardRow(hole, "math-cards small"));
+    s4.appendChild(row);
+    const ol2 = el("ul", "quick-steps");
+    for (const t of q.steps) ol2.appendChild(el("li", "", t[0].toUpperCase() + t.slice(1) + "."));
+    s4.appendChild(ol2);
+    said.push(q.steps.join(". ") + ".");
+    let res = `About ${pc(q.one)} against one player`;
+    if (opps > 1) res += `; against ${opps}, take off ${q.cut === 0.3 ? "30%" : q.cut === 0.25 ? "a quarter" : "a fifth"} ${opps - 1 === 1 ? "once" : opps - 1 === 2 ? "twice" : (opps - 1) + " times"}: about ${pc(q.all)}`;
+    res += ".";
+    para(s4, res, "quick-total");
+    para(s4, `The simulation said ${pc(simOne)}${opps > 1 ? ` and ${pc(simAll)}` : ""}.`);
+
+    // A few more to practise on.
+    const s5 = sec("More examples");
+    for (const [hi, lo, suited] of [[7, 2, true], [11, 9, false], [12, 11, true], [5, 5, false], [7, 0, false]]) {
+      const cards = hi === lo ? (() => { const all = [...Array(52).keys()].filter((c) => H.pr(c) === hi); return [all[0], all[1]]; })() : twoCards(hi, lo, suited);
+      const e = MX.quickEstimate(cards, 1);
+      const sim = AI.equity(cards, [], [-99], 4000);
+      const ex = el("div", "quick-ex");
+      ex.appendChild(cardRow(cards, "math-cards tiny"));
+      const nums = [];
+      if (hi === lo) nums.push(`50 + 3 × ${hi} = ${pc(e.one).replace("%", "")}`);
+      else {
+        nums.push(String(MX.QUICK_BASE[hi]));
+        if (lo > 0) nums.push(`${lo} (low card)`);
+        if (hi - lo === 1) nums.push("2 (in a row)"); else if (hi - lo === 2) nums.push("1 (one apart)");
+        if (suited) nums.push("3 (suited)");
+      }
+      const text = hi === lo ? nums[0] : nums.length === 1 ? `${nums[0]}, nothing to add` : `${nums.join(" + ")} = ${pc(e.one).replace("%", "")}`;
+      ex.appendChild(el("span", "", `${text}. Simulation: ${pc(sim)}.`));
+      s5.appendChild(ex);
+    }
+    parts.push(el("p", "math-note", "How close is it? Checked against simulations of all 169 kinds of starting hands: against one player it's within a point on average and 4 at worst (it's a bit generous to the very best hands, like A-K suited); against 2 to 5 players, within about 3 points on average. Close enough to compare with what a call costs."));
+
+    $("quick-body").replaceChildren(...parts);
+    const pnl = $("panel-quick");
+    pnl.hidden = false;
+    pnl.scrollTop = 0;
+    tell(said.join(" | "));
   }
 
   // ---------- Betting history for this hand ----------
@@ -1554,7 +1655,8 @@
       $("btn-chen-rules").textContent = r.hidden ? "How the score works" : "Hide how it works";
       if (!r.hidden) { r.scrollIntoView({ block: "start", behavior: "smooth" }); tell(r.innerText.replace(/More about the Chen formula\./, "")); }
     });
-    $("btn-math-back").addEventListener("click", () => { mathRun++; stopSpeech(); $("panel-math").hidden = true; });
+    $("btn-math-back").addEventListener("click", () => { mathRun++; stopSpeech(); $("panel-math").hidden = true; $("panel-quick").hidden = true; });
+    $("btn-quick-back").addEventListener("click", () => { stopSpeech(); $("panel-quick").hidden = true; });
     $("btn-menu").addEventListener("click", () => { applySettings(); openPanel("panel-menu"); });
     $("btn-help").addEventListener("click", () => ui.showHelp(HELP));
     $("btn-new").addEventListener("click", () => openPanel("panel-confirm"));

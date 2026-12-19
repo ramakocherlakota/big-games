@@ -227,7 +227,7 @@
     return out;
   }
 
-  const api = { CAT_NAMES, RANK_SHORT, RANK_NAME, SUIT_WORDS, rangeWords, beaters, outs, exactSteps, exact, startingRank, quickEstimate, report };
+  const api = { CAT_NAMES, RANK_SHORT, RANK_NAME, SUIT_WORDS, rangeWords, beaters, outs, exactSteps, exact, startingRank, quickEstimate, QUICK_BASE, HIGH_WORD, RANK_PLURAL, report };
   if (isNode) module.exports = api;
   else root.HoldemMath = api;
 })(this);
