@@ -423,8 +423,7 @@
       return;
     }
     renderTop();
-    renderSeats();
-    renderMiddle();
+    renderTable();
     renderMe();
     renderActions();
     $("message").textContent = game.msg;
@@ -466,98 +465,114 @@
     return "";
   }
 
-  function renderSeats() {
+  /* The table: every player always sits in the same place, as at a real table:
+     across from you at the top, on your left and right at the sides, you at the
+     bottom. The card each one plays shows in their own box; the card that led the
+     trick is marked LEAD, and after a trick the winner's card is outlined. */
+  const PLACE = ["s", "w", "n", "e"];                   // by rel(i): you, left, across, right
+  function seatStatus(i, turn) {
     const tb = t();
-    const els = [1, 2, 3].map((k) => {
-      const i = (ME + k) % 4;
+    const p = tb.players[i];
+    const away = seatLabel(i);
+    if (away) return { text: away, away: true };
+    if (turn) return { text: i === ME ? "Your turn" : ({ pass: "Choosing…", swap: "Swapping…", blind: "Deciding…", bid: "Bidding…" }[tb.phase] || "Thinking…") };
+    if (choosing(tb) && p.picked) return { text: tb.phase === "swap" ? "Ready to swap" : "Ready to pass" };
+    return { text: HEARTS ? `Score ${p.score}` : "" };
+  }
+  // What goes in a player's card space.
+  function seatPlay(i, turn) {
+    const tb = t();
+    const p = tb.players[i];
+    const slot = (text, cls) => el("span", "slot" + (cls ? " " + cls : ""), text || "");
+    if (choosing(tb)) {
+      if (i === ME && (tb.phase === "pass" || tb.swappers.includes(ME))) {
+        const row = el("span", "picks");
+        const mine = p.pick || game.sel;
+        for (let k = 0; k < passCount(); k++) row.appendChild(mine[k] !== undefined ? cardWithZoom(mine[k]) : slot(String(k + 1)));
+        return row;
+      }
+      if (tb.phase === "swap" && !tb.swappers.includes(i)) return slot("");
+      return slot(p.picked ? "✓" : turn ? "Choosing…" : "", turn ? "next" : "big");
+    }
+    if (tb.phase === "bid" || tb.phase === "blind" || tb.phase === "waiting") {
+      if (p.blind) return slot("Blind nil", "word");
+      if (p.bid !== null) return slot(p.bid === 0 ? "Nil" : String(p.bid), "big");
+      return slot(turn ? (tb.phase === "blind" ? "Deciding…" : "Bidding…") : "", turn ? "next" : "");
+    }
+    const showLast = (game.hold || over()) && tb.lastTrick;
+    const plays = showLast ? tb.lastTrick.cards : tb.trick;
+    const k = plays.findIndex((x) => x.player === i);
+    if (k >= 0) {
+      const cls = [];
+      if (k === 0) cls.push("lead");
+      if (showLast && tb.lastTrick.winner === i) cls.push("won");
+      return cardWithZoom(plays[k].card, cls.join(" "));
+    }
+    if (!showLast && tb.toAct === i) return slot(i === ME ? (plays.length ? "Your turn" : "Your lead") : plays.length ? "…" : "Leads", "next");
+    return slot("");
+  }
+  function renderTable() {
+    const tb = t();
+    const showLast = (game.hold || over()) && tb.lastTrick && tb.phase !== "bid";
+    for (let i = 0; i < 4; i++) {
+      const k = rel(i);
       const p = tb.players[i];
-      const seat = el("button", "seat");
-      seat.type = "button";
+      const mine = i === ME;
+      const seat = el(mine ? "div" : "button", "seat seat-" + PLACE[k]);
+      seat.id = "seat-" + PLACE[k];
+      if (!mine) seat.type = "button";
       const turn = !over() && T.pending(tb).includes(i) && !(choosing(tb) && p.picked);
       if (turn) seat.classList.add("turn");
       if (isPartner(i)) seat.classList.add("partner");
       if (tb.phase === "over" && tb.winners.includes(i)) seat.classList.add("winner");
-      const where = el("span", "seat-where", WHERE[k] + (isPartner(i) ? " · your partner" : ""));
-      const nm = el("span", "seat-name", p.name);
-      const line = el("span", "seat-line", tb.phase === "play" ? `${p.count} cards · ${playerLine(i)}` : playerLine(i) || `${p.count} cards`);
-      const away = seatLabel(i);
-      let act = "";
-      if (turn) act = { pass: "Choosing…", swap: "Swapping…", blind: "Deciding…", bid: "Bidding…" }[tb.phase] || "Thinking…";
-      else if (choosing(tb)) act = p.picked ? (tb.phase === "swap" ? "Ready to swap" : "Ready to pass") : "";
-      const actEl = el("span", "seat-act", away || act || (HEARTS ? `Score ${p.score}` : ""));
-      if (away) actEl.classList.add("seat-style", "away");
-      seat.append(where, nm, line, actEl);
+      if (showLast && tb.lastTrick.winner === i && tb.phase === "play") seat.classList.add("took");
+      const text = el("span", "seat-text");
+      text.appendChild(el("span", "seat-name", mine ? "You" : p.name));
+      if (isPartner(i)) text.appendChild(el("span", "seat-tag", "Partner"));
+      const line = mine ? playerLine(i) : tb.phase === "play" ? `${p.count} cards · ${playerLine(i)}` : playerLine(i) || `${p.count} cards`;
+      if (line) text.appendChild(el("span", "seat-line", line));
+      const st = seatStatus(i, turn);
+      if (st.text) { const a = el("span", "seat-act" + (st.away ? " away" : ""), st.text); text.appendChild(a); }
+      const play = el("span", "seat-play");
+      play.appendChild(seatPlay(i, turn));
+      seat.append(text, play);
       if (tb.dealer === i) { const d = el("span", "dealer", "D"); d.setAttribute("aria-label", "the dealer"); seat.appendChild(d); }
-      seat.addEventListener("click", () => {
+      if (mine) seat.addEventListener("click", showTricks);
+      else seat.addEventListener("click", () => {
         const bits = [`${p.name}, ${WHERE[k].toLowerCase()}${isPartner(i) ? ", your partner" : ""}.`];
-        if (away) bits.push(away + ".");
+        if (st.away) bits.push(st.text + ".");
         bits.push(`${plural(p.count, "card")} left.`);
         if (HEARTS) bits.push(`${plural(p.taken, "trick")} and ${plural(p.points, "point")} this hand. Score: ${p.score}.`);
         else if (p.bid !== null) bits.push(`Bid ${bidWord(p)}, won ${plural(p.taken, "trick")} so far.`);
         if (tb.dealer === i) bits.push("Dealer this hand.");
+        const lp = (showLast ? tb.lastTrick.cards : tb.trick).find((x) => x.player === i);
+        if (lp && tb.phase === "play") bits.push(`Played the ${lname(lp.card)}${(showLast ? tb.lastTrick.cards : tb.trick)[0] === lp ? ", leading" : ""}.`);
         note(bits.join(" | "));
       });
-      return seat;
-    });
-    $("seats").replaceChildren(...els);
+      $("seat-" + PLACE[k]).replaceWith(seat);
+    }
+    // The line above the buttons: which trick, or what's being decided.
+    let label = "";
+    if (tb.phase === "swap" && !tb.swappers.includes(ME)) label = `${list(tb.swappers.map(who))} are swapping cards`;
+    else if (choosing(tb)) {
+      const swap = tb.phase === "swap";
+      const to = swap ? partnerOf(ME) : (ME + dirTo(tb.passDir)) % 4;
+      label = tb.players[ME].picked ? `You're ${swap ? "giving" : "passing"} cards to ${who(to)}` : swap ? `Give 2 cards to ${who(to)}, your partner` : `Pass 3 cards ${PASS_WORDS[tb.passDir]}, to ${who(to)}`;
+    } else if (tb.phase === "blind") label = "Blind nil? Deciding before looking";
+    else if (tb.phase === "bid" || tb.phase === "waiting") label = "Bidding";
+    else if (showLast) label = `Trick ${tb.tricks.length}: ${tb.lastTrick.winner === ME ? "you take it" : who(tb.lastTrick.winner) + " takes it"}`;
+    else label = `Trick ${tb.tricks.length + 1} of 13` + (tb.broken ? (HEARTS ? " · hearts broken" : " · spades broken") : "");
+    $("trick-label").textContent = label;
   }
+  const renderSeats = renderTable;
+  const renderMiddle = renderTable;
 
-  // The order the four players play this trick: whoever leads, then to the left.
-  function trickOrder(tb, plays) {
-    const lead = plays.length ? plays[0].player : tb.toAct >= 0 ? tb.toAct : (tb.dealer + 1) % 4;
-    return [0, 1, 2, 3].map((k) => (lead + k) % 4);
-  }
   function playSlot(i, c, cls, label) {
     const box = el("div", "play" + (i === ME ? " mine" : "") + (cls ? " " + cls : ""));
     if (c === undefined) box.appendChild(el("span", "slot", label || ""));
-    else box.appendChild(cardWithZoom(c));
+    else box.appendChild(cardWithZoom(c, /\blead\b/.test(cls || "") ? "lead" : ""));
     box.appendChild(el("span", "who", who(i)));
     return box;
-  }
-  function renderMiddle() {
-    const tb = t();
-    let label = "", slots = [];
-    if (tb.phase === "swap" && !tb.swappers.includes(ME)) {
-      label = `${list(tb.swappers.map(who))} are swapping cards`;
-    } else if (choosing(tb)) {
-      const swap = tb.phase === "swap";
-      const to = swap ? partnerOf(ME) : (ME + dirTo(tb.passDir)) % 4;
-      const mine = tb.players[ME].pick || game.sel;
-      label = tb.players[ME].picked ? `You're ${swap ? "giving" : "passing"} these to ${who(to)}` : swap ? `Give 2 cards to ${who(to)}, your partner` : `Pass 3 cards ${PASS_WORDS[tb.passDir]}, to ${who(to)}`;
-      for (let k = 0; k < passCount(); k++) {
-        const box = el("div", "play mine");
-        box.appendChild(mine[k] !== undefined ? cardWithZoom(mine[k]) : el("span", "slot", String(k + 1)));
-        slots.push(box);
-      }
-    } else if (tb.phase === "bid" || tb.phase === "blind" || tb.phase === "waiting") {
-      label = tb.phase === "blind" ? "Blind nil? Deciding before looking at the cards" : "Bids";
-      const order = [1, 2, 3, 4].map((k) => (tb.dealer + k) % 4);
-      slots = order.map((i) => {
-        const p = tb.players[i];
-        const b = p.blind ? 0 : p.bid;
-        const now = tb.phase === "blind" ? p.blind === null : tb.toAct === i;
-        const box = el("div", "play" + (i === ME ? " mine" : "") + (now ? " next" : ""));
-        box.appendChild(el("span", "slot", b === null ? (now ? (tb.phase === "blind" ? "Deciding…" : "Bidding…") : "") : p.blind ? "Blind nil" : b === 0 ? "Nil" : String(b)));
-        box.lastChild.style.fontSize = b === null ? "" : p.blind ? "calc(var(--card-w) * 0.24)" : "calc(var(--card-w) * 0.5)";
-        box.lastChild.style.fontWeight = "700";
-        box.appendChild(el("span", "who", who(i)));
-        return box;
-      });
-    } else {
-      const showLast = (game.hold || over()) && tb.lastTrick;
-      const plays = showLast ? tb.lastTrick.cards : tb.trick;
-      const order = trickOrder(tb, plays);
-      const n = (showLast ? tb.tricks.length : tb.tricks.length + 1);
-      if (showLast) label = `Trick ${n}: ${tb.lastTrick.winner === ME ? "you take it" : who(tb.lastTrick.winner) + " takes it"}`;
-      else label = HEARTS && tb.broken ? `Trick ${n} of 13 · hearts broken` : !HEARTS && tb.broken ? `Trick ${n} of 13 · spades broken` : `Trick ${n} of 13`;
-      slots = order.map((i) => {
-        const pl = plays.find((x) => x.player === i);
-        const cls = showLast && tb.lastTrick.winner === i ? "won" : !showLast && !pl && tb.toAct === i ? "next" : "";
-        return playSlot(i, pl ? pl.card : undefined, cls, !showLast && !pl && tb.toAct === i ? (i === ME ? "Your turn" : "Thinking…") : "");
-      });
-    }
-    $("trick-label").textContent = label;
-    $("trick").replaceChildren(...slots);
   }
 
   function legalSet() {
@@ -753,7 +768,7 @@
       const r = el("div", "trick-row");
       r.appendChild(el("h3", "", `Trick ${tb.tricks.length + 1}, being played`));
       const ps = el("div", "plays");
-      for (const x of tb.trick) ps.appendChild(playSlot(x.player, x.card));
+      tb.trick.forEach((x, k) => ps.appendChild(playSlot(x.player, x.card, k === 0 ? "lead" : "")));
       r.appendChild(ps);
       rows.push(r);
       sayIt.push(`This trick so far: ${list(tb.trick.map((x) => `${whoLower(x.player)}, ${lname(x.card)}`))}.`);
@@ -763,7 +778,7 @@
       const r = el("div", "trick-row");
       r.appendChild(el("h3", "", `Trick ${n}: ${tr.winner === ME ? "you took it" : who(tr.winner) + " took it"}${HEARTS && tr.points ? ` (${plural(tr.points, "point")})` : ""}`));
       const ps = el("div", "plays");
-      for (const x of tr.cards) ps.appendChild(playSlot(x.player, x.card, x.player === tr.winner ? "won" : ""));
+      tr.cards.forEach((x, j) => ps.appendChild(playSlot(x.player, x.card, [j === 0 ? "lead" : "", x.player === tr.winner ? "won" : ""].join(" ").trim())));
       r.appendChild(ps);
       rows.push(r);
       if (k === 0) sayIt.push(`The last trick: ${list(tr.cards.map((x) => `${whoLower(x.player)}, ${lname(x.card)}`))}. ${tr.winner === ME ? "You" : who(tr.winner)} took it.`);
@@ -919,8 +934,8 @@
     "Nobody may play a heart or the queen of spades on the first trick, unless they have nothing else. " +
     "Hearts can't be led until a heart has been played, which is called breaking hearts. " +
     "| Shooting the moon. If you take every heart and the queen of spades, all 26 points, you score nothing and everyone else gets 26. " +
-    "| On screen. The three other players are at the top: on your left, across from you, and on your right. The trick being played is in the middle, " +
-    "with each card's player under it, and the next player's place outlined. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. " +
+    "| On screen. Everyone keeps the same place around the table: the player across from you at the top, the players on your left and right at the sides, and you at the bottom. " +
+    "Each card played shows in its player's box. The card that led the trick is marked LEAD, and the next player's place is outlined. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. " +
     "Tap Hint for a suggestion and the reason. Tap Tricks to see every trick so far, and Scores for the score of every hand. " +
     "Hold any card to see it big. To play with friends on their own phones or computers, tap Menu, then Play with friends.";
   const HELP_SPADES = "Spades, for four players in two teams. Your partner sits across from you. Everyone gets 13 cards. " +
@@ -936,8 +951,8 @@
     "| Blind nil. When your team is 100 or more points behind, you may bid blind nil before looking at your cards: your cards stay face down until you choose Bid blind nil or Look at my cards. " +
     "Blind nil scores 200 if you take no tricks and loses 200 if you take any. After the bidding, you give your partner 2 cards and your partner gives you 2. Only one player on a team can bid it. You can turn it off in the Menu. " +
     "The first team to reach 500 wins. A team that falls to minus 200 loses. " +
-    "| On screen. The three other players are at the top; your partner is in the middle, with a double border. The trick being played is in the middle, " +
-    "with each card's player under it. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. Tap Hint for a suggestion and the reason. " +
+    "| On screen. Everyone keeps the same place around the table: your partner across from you at the top, with a double border, the other team on your left and right, and you at the bottom. " +
+    "Each card played shows in its player's box, and the card that led the trick is marked LEAD. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. Tap Hint for a suggestion and the reason. " +
     "Tap Tricks to see every trick so far, and Scores for the score of every hand. Hold any card to see it big. " +
     "To play with friends on their own phones or computers, tap Menu, then Play with friends. Two friends can sit as partners.";
 
@@ -995,7 +1010,7 @@
     $("btn-hint").addEventListener("click", hint);
     $("btn-bid-hint").addEventListener("click", hint);
     $("btn-tricks").addEventListener("click", showTricks);
-    $("trick").addEventListener("click", showTricks);
+    $("trick-label").addEventListener("click", showTricks);
     $("btn-outcome-next").addEventListener("click", nextHand);
     $("btn-outcome-scores").addEventListener("click", () => { hideOutcome(); showScores(); });
     $("btn-outcome-ok").addEventListener("click", hideOutcome);

@@ -24,20 +24,18 @@
     <button id="btn-menu" class="bar-btn" type="button"><span class="bar-icon" aria-hidden="true">⚙</span> <span>Menu</span></button>
   </header>
 
-  <section id="seats" class="seats" aria-label="The other players"></section>
-
-  <section class="middle">
-    <div class="trick-wrap">
-      <p id="trick-label" class="trick-label"></p>
-      <div id="trick" class="trick" aria-label="Cards played to this trick"></div>
+  <!-- The table: each player always in the same place, the card they play in their own box. -->
+  <section id="table" class="table" aria-label="The table">
+    <button id="message" class="message" type="button" aria-live="polite"></button>
+    <div class="info-btns">
+      <button id="trick-label" class="trick-label" type="button"></button>
+      <button id="btn-info" class="hand-label info-btn" type="button"></button>
+      <button id="btn-scores" class="hand-label info-btn" type="button">🏁 Scores</button>
     </div>
-    <div class="info-row">
-      <div class="info-btns">
-        <button id="btn-info" class="hand-label info-btn" type="button"></button>
-        <button id="btn-scores" class="hand-label info-btn" type="button">🏁 Scores</button>
-      </div>
-      <button id="message" class="message" type="button" aria-live="polite"></button>
-    </div>
+    <div id="seat-n" class="seat seat-n"></div>
+    <div id="seat-w" class="seat seat-w"></div>
+    <div id="seat-e" class="seat seat-e"></div>
+    <div id="seat-s" class="seat seat-s"></div>
   </section>
 
   <section class="me">
@@ -182,7 +180,7 @@
       </div>
 
       <p id="menu-stats" class="note"></p>
-      <p class="note version">Version 2026-12-20b</p>
+      <p class="note version">Version 2026-12-20c</p>
     </div>
   </div>
 

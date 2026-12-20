@@ -274,10 +274,12 @@ trick. You play against three computer players (Rose, Hank and Mae), or with fri
   Blind nil turns it off. The computer players only go blind when 200 behind or when the
   other team is close to winning, deciding from the score alone (they never peek).
 
-The screen: the three other players across the top (on your left, across, on your right;
-your Spades partner with a double border), each with cards left, tricks and points or bid;
-the trick in the middle in playing order with each card's player under it and the next
-player's place outlined (a finished trick stays up for a moment with the winner outlined);
+The screen: everyone keeps a fixed place around the table, like north, east, south and
+west: the player across from you at the top (your Spades partner, with a double border),
+the players on your left and right at the sides, and you at the bottom. Each box shows
+cards left, tricks and points or bid, and the card that player put on the trick; the card
+that led is marked LEAD and the next player's place is outlined (a finished trick stays up
+for a moment with the winner outlined);
 your hand in up to two rows, with cards you may not play dimmed (tapping one says why).
 Tap a card, then **Play**. Passing: tap 3 cards, then **Pass**; the cards you received are
 marked NEW until the first trick ends. Bidding: **Make your bid…** opens big number buttons
