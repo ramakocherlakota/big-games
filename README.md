@@ -279,7 +279,7 @@ west: the player across from you at the top (your Spades partner, with a double 
 the players on your left and right at the sides, and you at the bottom. Each box shows
 just the name and the card that player put on the trick (or their bid); tapping a player
 tells their cards left, tricks, points or bid, and score (your own box does the same, and
-reads out your cards by suit). Whoever led the trick has an L in the top left corner of their box (across from the D for the dealer) and the next player's place
+reads out your cards by suit). Whoever leads the trick has an L in the top left corner of their box, from when they have the lead (across from the D for the dealer), and the next player's place
 is outlined (a finished trick stays up for a moment with the winner outlined); your hand
 below, with cards you may not play dimmed (tapping one says why). The hand's cards shrink
 to fit the space left on the screen (on a short phone the table's cards shrink too), so
