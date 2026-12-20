@@ -10,11 +10,6 @@
   --card-h: calc(var(--card-w) * 1.38);
   --act-h: clamp(64px, 9vh, 96px);
 }
-:root[data-size="huge"] {
-  --card-cap: 190px;
-  --per-row: 5.3;
-  --card-w: min(var(--card-cap), calc((100vw - 80px) / var(--per-row)), calc((100vh - 305px) / 4.07));
-}
 
 body { grid-template-rows: auto auto 1fr auto; }
 
@@ -162,7 +157,7 @@ body { grid-template-rows: auto auto 1fr auto; }
    melds shrink (holding one shows it big), so the loose cards she is deciding
    about stay large and two rows of them still fit. */
 @media (max-width: 600px) {
-  :root, :root[data-size="huge"] {
+  :root {
     --phone-card: min(112px, calc((100vw - 34px) / 4.25), calc((100vh - 270px) / 4.3));
     --card-w: var(--phone-card);
   }

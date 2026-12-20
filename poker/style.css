@@ -9,10 +9,6 @@
   --hole-w: min(150px, calc(var(--board-w) * 1.25));
   --act-h: clamp(64px, 9vh, 96px);
 }
-:root[data-size="huge"] {
-  --board-w: min(150px, calc((100vw - 260px) / 5.3), calc((100vh - 330px) / 3.0));
-  --hole-w: min(190px, calc(var(--board-w) * 1.25));
-}
 
 /* Upright tablets: the message box wraps under the board, so the board gets the full
    width, and there's height to spare for bigger cards. */
@@ -20,10 +16,6 @@
   :root {
     --board-w: min(140px, calc((100vw - 70px) / 5.4), calc((100vh - 400px) / 3.1));
     --hole-w: min(180px, calc(var(--board-w) * 1.3));
-  }
-  :root[data-size="huge"] {
-    --board-w: min(150px, calc((100vw - 60px) / 5.3), calc((100vh - 380px) / 3.0));
-    --hole-w: min(200px, calc(var(--board-w) * 1.35));
   }
 }
 
@@ -321,7 +313,7 @@ body {
 
 /* ---------- Phones ---------- */
 @media (max-width: 600px) {
-  :root, :root[data-size="huge"] {
+  :root {
     --board-w: min(72px, calc((100vw - 40px) / 5.3));
     --hole-w: min(124px, calc((100vh - 380px) / 1.4));
   }

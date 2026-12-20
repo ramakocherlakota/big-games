@@ -7,10 +7,6 @@
   --card-w: min(var(--card-cap), calc((100vw - 90px) / 6.3), calc((100vh - 330px) / 2.9));
   --act-h: clamp(64px, 9vh, 96px);
 }
-:root[data-size="huge"] {
-  --card-cap: 190px;
-  --card-w: min(var(--card-cap), calc((100vw - 70px) / 6.1), calc((100vh - 300px) / 2.6));
-}
 
 /* Named rows, so a hidden section (the pegging area outside pegging) leaves its
    row empty instead of shifting the others up. */
@@ -168,7 +164,7 @@ body {
 /* ---------- Phones ----------
    Four cards to a row, so the six-card hand takes two rows of big cards. */
 @media (max-width: 600px) {
-  :root, :root[data-size="huge"] {
+  :root {
     --card-w: min(112px, calc((100vw - 34px) / 4.25), calc((100vh - 300px) / 3.6));
   }
   .table { gap: 8px; padding: 8px 8px 0; align-items: stretch; }

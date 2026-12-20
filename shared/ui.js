@@ -14,7 +14,6 @@
     silent: false,           // play with no speech at all
     showInfo: null,          // show the message box? null = by screen size (hidden on phones)
     theme: "yellow",
-    size: "large",
     speakCards: true,
     autoSpeak: true,
     rate: 0.85,
@@ -236,12 +235,11 @@
     }
 
     // ---------- Settings ----------
-    // Theme, size, silent mode and the pressed state of every Menu choice.
+    // Theme, silent mode and the pressed state of every Menu choice.
     function applySettings() {
       const rootEl = document.documentElement;
       rootEl.dataset.silent = String(!!settings.silent);
       rootEl.dataset.theme = settings.theme;
-      rootEl.dataset.size = settings.size;
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.content = settings.theme === "light" ? "#ffffff" : "#000000";
       for (const group of document.querySelectorAll(".choices[data-setting]")) {
