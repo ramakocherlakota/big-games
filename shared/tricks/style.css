@@ -255,15 +255,13 @@ body {
   /* Phones: the players' boxes stack their name over their card; the message box
      and buttons go under the table. */
   .table {
-    /* The side players take only the room their card needs; the player across
-       and you get the rest. */
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    /* Three equal columns: the side players, and across from you above you. */
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas: "w n e" "w s e" "info info info" "msg msg msg";
     gap: 6px; padding: 6px 8px 0;
   }
-  /* Room above the card for its LEAD badge, so it never covers the name. */
-  .seat, .seat-e { flex-direction: column; gap: 12px; padding: 4px; border-width: 2px; }
-  .seat-w, .seat-e { justify-self: stretch; max-width: 30vw; }
+  .seat, .seat-e { flex-direction: column; gap: 4px; padding: 4px; border-width: 2px; }
+  .seat-w, .seat-e { justify-self: stretch; }
   .seat-n, .seat-s { justify-self: stretch; justify-content: center; }
   .seat-text, .seat-e .seat-text { align-items: center; text-align: center; }
   .seat-n .seat-text, .seat-s .seat-text { width: auto; }
@@ -273,9 +271,15 @@ body {
   .lead-mark { right: auto; left: -6px; }
   .picks { gap: 3px; }
   .picks .card, .picks .slot { --card-w: calc(var(--trick-w) * 0.62); }
-  .table > .info-btns { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  /* Info and Scores move down beside the main button (app.js moves them). */
+  .table > .info-btns { flex-direction: row; gap: 6px; }
   .trick-label { flex: 1 1 100%; font-size: 16px; }
-  .info-btns .info-btn { flex: 1 1 0; white-space: nowrap; font-size: 15px; padding: 4px 6px; }
+  .actions .info-btn {
+    flex: 1 1 0; min-width: 0; min-height: var(--act-h); margin: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    font-size: 15px; padding: 4px; white-space: normal; line-height: 1.1;
+  }
+  .act-mid { flex: 2 1 0; min-width: 0; display: flex; gap: 8px; }
   .table > .message { max-height: 4.2em; font-size: 17px; padding: 6px 8px; }
   .hand { max-width: calc(var(--hand-w) * 5 + 8px * 4 + 4px); gap: 8px 6px; }
   .me { padding: 4px 6px; gap: 4px; }
@@ -285,10 +289,3 @@ body {
   .bid-grid .big-btn { min-height: 72px; font-size: 28px; }
 }
 
-/* Short phones: the players across and you put the name beside the card, so the
-   table takes less height and your hand keeps bigger cards. */
-@media (max-width: 600px) and (max-height: 700px) {
-  .seat-n, .seat-s { flex-direction: row; gap: 6px; padding: 8px 6px 4px; }
-  .seat-n .seat-name, .seat-s .seat-name { font-size: 15px; }
-  .trick-label { font-size: 15px; }
-}

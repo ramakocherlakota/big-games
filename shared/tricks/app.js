@@ -419,7 +419,7 @@
   }
   function render() {
     if (!game.shown) {
-      $("actions").replaceChildren(actButton(mode === "online" ? "Waiting for the game to start…" : "One moment…", "info", null));
+      setActions([actButton(mode === "online" ? "Waiting for the game to start…" : "One moment…", "info", null)]);
       return;
     }
     renderTop();
@@ -683,6 +683,18 @@
     if (onTap) b.addEventListener("click", onTap);
     return b;
   }
+  // Phones: Info and Scores share the bottom row, one each side of the main button.
+  const infoBtn = document.getElementById("btn-info"), scoresBtn = document.getElementById("btn-scores");
+  function setActions(a) {
+    if (narrow()) {
+      const mid = el("div", "act-mid");
+      mid.append(...a.filter((b) => b.textContent !== "Scores"));
+      $("actions").replaceChildren(infoBtn, mid, scoresBtn);
+    } else {
+      if (infoBtn.parentNode !== $("info-btns")) $("info-btns").append(infoBtn, scoresBtn);
+      $("actions").replaceChildren(...a);
+    }
+  }
   function renderActions() {
     const tb = t();
     const a = [];
@@ -731,7 +743,8 @@
       if (!game.queue.length && clockText() && isPerson(i)) a.push(clockButton());
     } else a.push(actButton("One moment…", "info", null));
     if (mode === "online" && table && table.status !== "connected") a.unshift(actButton("📶 Reconnecting…", "info", null));
-    $("actions").replaceChildren(...a);
+    // Phones: Info and Scores share the bottom row, one each side of the main button.
+    setActions(a);
   }
   const isPerson = (i) => !!(lobby && lobby.seats[i] && lobby.seats[i].kind === "human");
 
