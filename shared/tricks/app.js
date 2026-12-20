@@ -561,8 +561,14 @@
       if (tb.phase === "play" && leader === i) { const l = el("span", "lead-mark", "L"); l.setAttribute("aria-label", "led this trick"); parts.push(l); }
       // Spades: the bid in the bottom left corner, the tricks won in the bottom right.
       if (!HEARTS && (p.bid !== null || p.blind)) {
-        parts.push(el("span", "corner corner-bid", p.blind ? "Blind" : p.bid === 0 ? "Nil" : `Bid ${p.bid}`));
-        if (tb.phase === "play" || tb.phase === "done" || tb.phase === "over") parts.push(el("span", "corner corner-won", `Won ${p.taken}`));
+        const b = el("span", "corner corner-bid", p.blind ? "Blind" : p.bid === 0 ? "Nil" : String(p.bid));
+        b.setAttribute("aria-label", p.blind ? "bid blind nil" : p.bid === 0 ? "bid nil" : `bid ${p.bid}`);
+        parts.push(b);
+        if (tb.phase === "play" || tb.phase === "done" || tb.phase === "over") {
+          const w = el("span", "corner corner-won", String(p.taken));
+          w.setAttribute("aria-label", `won ${p.taken}`);
+          parts.push(w);
+        }
       }
       seat.replaceChildren(...parts);
     }
@@ -1023,7 +1029,7 @@
     "Blind nil scores 200 if you take no tricks and loses 200 if you take any. After the bidding, you give your partner 2 cards and your partner gives you 2. Only one player on a team can bid it. You can turn it off in the Menu. " +
     "The first team to reach 500 wins. A team that falls to minus 200 loses. " +
     "| On screen. Everyone keeps the same place around the table: your partner across from you at the top, with a double border, the other team on your left and right, and you at the bottom. " +
-    "Each card played shows in its player's box, and whoever leads the trick has an L in the top left corner of their box, from when they have the lead (the D is the dealer). Each box shows that player's bid in its bottom left corner and the tricks they've won in the bottom right. Tap a player to hear their cards left, bid and tricks. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. Tap Hint for a suggestion and the reason. " +
+    "Each card played shows in its player's box, and whoever leads the trick has an L in the top left corner of their box, from when they have the lead (the D is the dealer). Each box shows that player's bid in its bottom left corner and the number of tricks they've won in the bottom right. Tap a player to hear their cards left, bid and tricks. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. Tap Hint for a suggestion and the reason. " +
     "Tap Tricks to see every trick so far, and Scores for the score of every hand. Hold any card to see it big. " +
     "To play with friends on their own phones or computers, tap Menu, then Play with friends. Two friends can sit as partners.";
 
