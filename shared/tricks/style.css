@@ -108,6 +108,17 @@ body {
   background: var(--fg); color: var(--bg); font-size: 18px;
 }
 .lead-mark { right: auto; left: -8px; }
+/* Spades: each box keeps a strip along the bottom for the bid (left corner) and
+   tricks won (right corner). */
+:root[data-game="spades"] .seat { padding-bottom: 34px; min-width: 190px; }
+.corner {
+  position: absolute; bottom: 5px;
+  padding: 0 8px; border-radius: 12px; line-height: 1.35;
+  background: var(--bg); color: var(--fg); border: 2px solid var(--fg);
+  font-size: clamp(15px, 1.8vw, 20px); white-space: nowrap;
+}
+.corner-bid { left: 6px; }
+.corner-won { right: 6px; }
 /* In the list of tricks. */
 .play { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .play .who { font-size: clamp(16px, 2vw, 24px); white-space: nowrap; }
@@ -269,6 +280,10 @@ body {
   .seat-act { font-size: 14px; }
   .dealer, .lead-mark { min-width: 24px; height: 24px; padding: 0 5px; font-size: 14px; top: -8px; right: -6px; }
   .lead-mark { right: auto; left: -6px; }
+  :root[data-game="spades"] .seat { padding-bottom: 26px; min-width: 0; }
+  .corner { font-size: 13px; padding: 0 5px; bottom: 3px; border-width: 1.5px; }
+  .corner-bid { left: 3px; }
+  .corner-won { right: 3px; }
   .picks { gap: 3px; }
   .picks .card, .picks .slot { --card-w: calc(var(--trick-w) * 0.62); }
   /* Info and Scores move down beside the main button (app.js moves them). */
