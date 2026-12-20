@@ -271,6 +271,46 @@
 
     const wantTricks = need > 0 || partnerNil;
 
+    // ---- An opponent bid nil and hasn't taken a trick: try to make them take one.
+    // Breaking a nil costs their team 100 points, worth more than a trick of our own.
+    // (Looking after our own nil comes first.)
+    const nilOpp = [1, 3].map((k) => (i + k) % 4).find((o) => t.players[o].bid === 0 && t.players[o].taken === 0);
+    if (nilOpp !== undefined && !partnerNil) {
+      const nn = t.players[nilOpp].name;
+      const v = voids(t)[nilOpp];
+      if (!t.trick.length) {
+        // Lead low in a suit they still have, so they may have to play over it.
+        const pool = L.filter((c) => !v.has(suit(c)));
+        const side = nonSpade(pool);
+        const from = side.length ? side : pool.length ? pool : L;
+        const c = lowest(from);
+        return play(c, `${nn} bid nil. Lead a low card, the ${name(c)}, so ${nn} may be stuck winning it.`);
+      }
+      const ledS = suit(t.trick[0].card);
+      const winNow = T.winningPlay(t, t.trick);
+      const beatsNow = (c) => (suit(c) === suit(winNow.card) ? hi(c) > hi(winNow.card) : suit(c) === SPADES);
+      const nilPlayed = t.trick.some((x) => x.player === nilOpp);
+      if (nilPlayed && winNow.player === nilOpp) {
+        const under = L.filter((c) => !beatsNow(c));
+        if (under.length) {
+          const followers = under.filter((c) => suit(c) === ledS);
+          const c = followers.length ? highest(followers) : highest(nonSpade(under).length ? nonSpade(under) : under);
+          return play(c, `${nn} bid nil and is winning this trick. Stay under with the ${name(c)} so ${nn} has to take it.`);
+        }
+      } else if (!nilPlayed) {
+        // They play after us: play low, and don't trump, so their card can win.
+        if (suit(L[0]) === ledS) {
+          const c = lowest(L);
+          return play(c, `${nn} bid nil and plays after you. Play low, the ${name(c)}, so ${nn}'s card might win.`);
+        }
+        const side = nonSpade(L);
+        if (side.length) {
+          const c = highest(side);
+          return play(c, `${nn} bid nil and plays after you. Don't trump: throw away the ${name(c)} so ${nn}'s card might win.`);
+        }
+      }
+    }
+
     // ---- Leading ----
     if (!t.trick.length) {
       if (wantTricks) {

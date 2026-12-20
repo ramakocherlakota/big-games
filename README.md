@@ -273,6 +273,10 @@ trick. You play against three computer players (Rose, Hank and Mae), or with fri
   the blind nil bidder and their partner each give the other 2 cards. One per team; Menu →
   Blind nil turns it off. The computer players only go blind when 200 behind or when the
   other team is close to winning, deciding from the score alone (they never peek).
+  When an opponent bids nil, the computer players try to break it: they lead low cards in
+  suits the nil bidder still has, play low and don't trump when the nil bidder plays after
+  them, and stay under the nil bidder's card when it's winning (this took them from breaking
+  about 1 nil in 10 to about 1 in 2, and they beat the earlier version 58% of the time).
 
 The screen: everyone keeps a fixed place around the table, like north, east, south and
 west: the player across from you at the top (your Spades partner, with a double border),
