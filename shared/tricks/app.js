@@ -442,12 +442,15 @@
     $("btn-info").textContent = shown ? "💬 Hide" : narrow() ? "💬 Info" : "💬 What's happening?";
   }
 
-  function cardWithZoom(c, cls) {
+  // A card that grows while held. Tapping it says its name; a card in a player's
+  // box (inBox) lets the tap through to the box instead, which tells about the player.
+  function cardWithZoom(c, cls, inBox) {
     const b = cardEl(c, cls);
     b.addEventListener("pointerdown", () => showZoom(c, b));
-    b.addEventListener("click", (e) => { e.stopPropagation(); if (settings.speakCards) speak(name(c)); });
+    if (!inBox) b.addEventListener("click", (e) => { e.stopPropagation(); if (settings.speakCards) speak(name(c)); });
     return b;
   }
+
 
   function seatLabel(i) {
     const s = lobby && lobby.seats[i];
@@ -475,7 +478,7 @@
       if (i === ME && (tb.phase === "pass" || tb.swappers.includes(ME))) {
         const row = el("span", "picks");
         const mine = p.pick || game.sel;
-        for (let k = 0; k < passCount(); k++) row.appendChild(mine[k] !== undefined ? cardWithZoom(mine[k]) : slot(String(k + 1)));
+        for (let k = 0; k < passCount(); k++) row.appendChild(mine[k] !== undefined ? cardWithZoom(mine[k], "", true) : slot(String(k + 1)));
         return row;
       }
       if (tb.phase === "swap" && !tb.swappers.includes(i)) return slot("");
@@ -490,7 +493,7 @@
     const plays = showLast ? tb.lastTrick.cards : tb.trick;
     const k = plays.findIndex((x) => x.player === i);
     if (k >= 0) {
-      return cardWithZoom(plays[k].card, showLast && tb.lastTrick.winner === i ? "won" : "");
+      return cardWithZoom(plays[k].card, showLast && tb.lastTrick.winner === i ? "won" : "", true);
     }
     if (!showLast && tb.toAct === i) return slot(i === ME ? (plays.length ? "Your turn" : "Your lead") : plays.length ? "…" : "Leads", "next");
     return slot("");
@@ -531,9 +534,11 @@
       const k = rel(i);
       const p = tb.players[i];
       const mine = i === ME;
-      const seat = el(mine ? "div" : "button", "seat seat-" + PLACE[k]);
-      seat.id = "seat-" + PLACE[k];
-      if (!mine) seat.type = "button";
+      // The boxes stay put and only their insides change, so a tap that lands just
+      // as someone plays still reaches the box.
+      const seat = $("seat-" + PLACE[k]);
+      seat.className = "seat seat-" + PLACE[k];
+      const parts = [];
       const turn = !over() && T.pending(tb).includes(i) && !(choosing(tb) && p.picked);
       if (turn) seat.classList.add("turn");
       if (isPartner(i)) seat.classList.add("partner");
@@ -547,13 +552,12 @@
       if (st.away) text.appendChild(el("span", "seat-act away", st.text));
       const play = el("span", "seat-play");
       play.appendChild(seatPlay(i, turn));
-      seat.append(text, play);
-      if (tb.dealer === i) { const d = el("span", "dealer", "D"); d.setAttribute("aria-label", "the dealer"); seat.appendChild(d); }
+      parts.push(text, play);
+      if (tb.dealer === i) { const d = el("span", "dealer", "D"); d.setAttribute("aria-label", "the dealer"); parts.push(d); }
       // L, in the corner across from the D: this player led the trick on the table.
       const plays = showLast ? tb.lastTrick.cards : tb.trick;
-      if (tb.phase === "play" && plays.length && plays[0].player === i) { const l = el("span", "lead-mark", "L"); l.setAttribute("aria-label", "led this trick"); seat.appendChild(l); }
-      seat.addEventListener("click", () => note(seatNote(i, st, showLast)));
-      $("seat-" + PLACE[k]).replaceWith(seat);
+      if (tb.phase === "play" && plays.length && plays[0].player === i) { const l = el("span", "lead-mark", "L"); l.setAttribute("aria-label", "led this trick"); parts.push(l); }
+      seat.replaceChildren(...parts);
     }
     // The line above the buttons: which trick, or what's being decided.
     let label = "";
@@ -1070,6 +1074,17 @@
     $("btn-hint").addEventListener("click", hint);
     $("btn-bid-hint").addEventListener("click", hint);
     $("btn-tricks").addEventListener("click", showTricks);
+    // Tapping a player's box (yours too) tells about them.
+    PLACE.forEach((pl, k) => {
+      const box = $("seat-" + pl);
+      const tellAbout = () => {
+        if (!game || !game.shown) return;
+        const tb = t();
+        note(seatNote((k + ME) % 4, seatStatus((k + ME) % 4), (game.hold || over()) && tb.lastTrick && tb.phase !== "bid"));
+      };
+      box.addEventListener("click", tellAbout);
+      box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tellAbout(); } });
+    });
     $("trick-label").addEventListener("click", showTricks);
     $("btn-outcome-next").addEventListener("click", nextHand);
     $("btn-outcome-scores").addEventListener("click", () => { hideOutcome(); showScores(); });
