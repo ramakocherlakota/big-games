@@ -5,7 +5,7 @@
    another game's table).
 
    Usage: const table = RemoteTable.create({ url, game, load, save, onFrames, onLobby, onStatus, onError });
-          table.create({ name, computers }), table.join({ code, name }), table.start({ computers, partners, target }),
+          table.create({ name, computers }), table.join({ code, name }), table.start({ computers, partners, target, blindNil }),
           table.act(action), table.nextHand(), table.leave(), table.resume()
           table.hasGame(), table.current(), table.lobby, table.code, table.deadline() (this device's clock)
    onFrames(frames, { reset }) — reset: true means "this is the table as it is now; drop anything queued"
@@ -170,10 +170,10 @@
       hasSeat: () => !!(st && st.token),
       current: () => view,
       deadline: () => deadline,
-      create(o) { st = null; persist(); raw({ op: "create", name: o.name, computers: o.computers, game, target: o.target }); },
+      create(o) { st = null; persist(); raw({ op: "create", name: o.name, computers: o.computers, game, target: o.target, blindNil: o.blindNil }); },
       join(o) { st = null; persist(); raw({ op: "join", code: o.code, name: o.name, game }); },
       resume() { mine({ op: "resume" }); },
-      start(o) { mine({ op: "start", computers: o && o.computers, partners: o && o.partners, target: o && o.target }); },
+      start(o) { mine({ op: "start", computers: o && o.computers, partners: o && o.partners, target: o && o.target, blindNil: o && o.blindNil }); },
       act(action) { mine({ op: "act", action }); },
       nextHand() {
         mine({ op: "next" });

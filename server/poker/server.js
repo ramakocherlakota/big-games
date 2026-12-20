@@ -5,12 +5,12 @@
    WebSocket server and memory, for testing.
 
    Messages from a device, all JSON with "op":
-     create { name, computers, game, target }  make a game; you're the host (game: poker (the default), hearts or spades)
+     create { name, computers, game, target, blindNil }  make a game; you're the host (game: poker (the default), hearts or spades)
      join   { code, name, game }      take a seat in a game that hasn't started (game: refused if the table is for another game)
      resume { code, token }           come back to your seat (after a reload or a dropped line)
-     start  { code, token, computers, partners, target } host only: begin, filling empty seats with computer players
+     start  { code, token, computers, partners, target, blindNil } host only: begin, filling empty seats with computer players
      act    { code, token, action }   your move: poker { type: fold|check|call|raise, to };
-                                      hearts/spades { type: pass, cards } | { type: bid, bid } | { type: play, card }
+                                      hearts/spades { type: pass, cards } | { type: blind, blind } | { type: bid, bid } | { type: play, card }
      next   { code, token }           ready for the next hand
      tick   { code, token }           a deadline passed: let the game move on
      leave  { code, token }           leave the game (your seat folds from now on)
@@ -126,7 +126,7 @@ function createServer({ store, send, now = () => Date.now(), log = () => {} }) {
   const ops = {
     async create(connId, m) {
       for (let attempt = 0; attempt < 5; attempt++) {
-        const { game, token, seat } = G.create({ name: m.name, computers: m.computers, game: m.game, target: m.target, now: now() });
+        const { game, token, seat } = G.create({ name: m.name, computers: m.computers, game: m.game, target: m.target, blindNil: m.blindNil, now: now() });
         attach(game, seat, connId);
         try {
           await store.putGame(game, null);         // only if that code is free
@@ -160,7 +160,7 @@ function createServer({ store, send, now = () => Date.now(), log = () => {} }) {
       await deliverLobby(game, connId);
     },
     async start(connId, m) {
-      const { game, result } = await update(m.code, (g) => G.start(g, { seat: G.seatOf(g, m.token), computers: m.computers, partners: m.partners, target: m.target, now: now() }));
+      const { game, result } = await update(m.code, (g) => G.start(g, { seat: G.seatOf(g, m.token), computers: m.computers, partners: m.partners, target: m.target, blindNil: m.blindNil, now: now() }));
       await deliverLobby(game);
       await deliver(game, result);
     },

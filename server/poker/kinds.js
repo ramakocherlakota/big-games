@@ -50,7 +50,7 @@ function trickKind(id, title) {
   return {
     id, title, maxSeats: 4, exactSeats: 4,
     computers: [{ name: "Rose" }, { name: "Hank" }, { name: "Mae" }, { name: "Ozzie" }, { name: "Lou" }],
-    newTable: (players, opts) => T.newTable(players, { game: id, target: opts && opts.target }),
+    newTable: (players, opts) => T.newTable(players, { game: id, target: opts && opts.target, blindNil: opts && opts.blindNil }),
     startHand: (t, random) => T.startHand(t, random),
     handDone: (t) => T.isOver(t),
     pending: (t) => T.pending(t),
@@ -58,8 +58,9 @@ function trickKind(id, title) {
     // Someone who's away or out of time plays as the computer would.
     autoMove(game, i) { T.act(game.t, i, TAI.decide(game.t, i)); },
     act(game, i, a) {
-      if (!["pass", "bid", "play"].includes(a.type)) throw new MoveError("That isn't a move.");
+      if (!["pass", "blind", "bid", "play"].includes(a.type)) throw new MoveError("That isn't a move.");
       const move = a.type === "pass" ? { type: "pass", cards: Array.isArray(a.cards) ? a.cards.slice(0, 3).map(Number) : [] }
+        : a.type === "blind" ? { type: "blind", blind: a.blind === true }
         : a.type === "bid" ? { type: "bid", bid: Number(a.bid) } : { type: "play", card: Number(a.card) };
       try {
         T.act(game.t, i, move);

@@ -37,7 +37,7 @@ async function setUp(w, game, friends, startOpts) {
     await d.send({ op: "join", code: j.code, name: "Pal " + k, game });
     people.push({ dev: d, token: d.last("joined").token });
   }
-  assert.equal(host.last("lobby").lobby.computers, 3 - friends);
+  assert.equal((host.last("lobby") || j).lobby.computers, 3 - friends);
   await host.send(Object.assign({ op: "start", code: j.code, token: j.token }, startOpts || {}));
   for (const p of people) p.seat = p.dev.last("lobby").lobby.you;
   return { code: j.code, people };
@@ -173,6 +173,48 @@ t("spades without the partner choice keeps join order; a full or wrong-game tabl
   await h.send({ op: "create", name: "Rama" });
   assert.equal(h.last("joined").lobby.game, "poker");
   void people; void code;
+});
+
+t("spades blind nil with friends: hidden cards, the choice, the swap; switched off by the host", async () => {
+  const w = world();
+  const { code, people } = await setUp(w, "spades", 1, { partners: true });
+  await playOn(w, code, people, 1);
+  // Put the friends' team (seats 0 and 2) 150 behind.
+  const g = await w.store.getGame(code);
+  g.t.teams[0].score = 0; g.t.teams[1].score = 150;
+  await w.store.putGame(g, g.version);
+  for (const p of people) await p.dev.send({ op: "next", code, token: p.token });
+  let v = latestView(people[0].dev);
+  assert.equal(v.phase, "blind");
+  assert.deepEqual(T.pending(v), [0, 2]);
+  assert.deepEqual(v.players[0].hand, [], "your cards stay hidden while you decide");
+  await people[0].dev.send({ op: "act", code, token: people[0].token, action: { type: "blind", blind: true } });
+  assert.equal(latestView(people[0].dev).players[0].hand.length, 13);
+  await people[1].dev.send({ op: "act", code, token: people[1].token, action: { type: "blind", blind: true } });
+  assert.equal(people[1].dev.last().code, "move", "only one blind nil per team");
+  await people[1].dev.send({ op: "act", code, token: people[1].token, action: { type: "blind", blind: false } });
+  // Bidding: the blind nil bidder is skipped; then the two partners swap.
+  for (let k = 0; k < 10; k++) {
+    v = latestView(people[1].dev);
+    if (v.phase !== "bid") break;
+    assert.notEqual(v.toAct, 0);
+    await people[1].dev.send({ op: "act", code, token: people[1].token, action: AI.decide(v, 2) });
+  }
+  v = latestView(people[0].dev);
+  assert.equal(v.phase, "swap");
+  for (const p of people) await p.dev.send({ op: "act", code, token: p.token, action: AI.decide(latestView(p.dev), p.seat) });
+  v = latestView(people[1].dev);
+  assert.equal(v.phase, "play");
+  assert.equal(v.players[2].received.length, 2);
+  assert.deepEqual(v.players[0].received, [], "the partner's received cards stay private");
+  const end = await playOn(w, code, people, 1);
+  assert.equal(end.result.teams[0].nils[0].blind, true);
+  checkPrivacy(people);
+  // A host who switches blind nil off never sees it offered.
+  const w2 = world();
+  const s2 = await setUp(w2, "spades", 0, { blindNil: false });
+  const g2 = await w2.store.getGame(s2.code);
+  assert.equal(g2.t.blindNil, false);
 });
 
 t("away in hearts: the computer plays for you until you come back", async () => {

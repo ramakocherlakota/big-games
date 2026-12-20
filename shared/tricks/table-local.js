@@ -6,7 +6,7 @@
    friends (shared/table-remote.js, on the server) sends the same frames.
 
    const table = TricksLocal.create({ game, load, save, opponents, onFrames });
-   table.hasGame(), table.newGame({ target }), table.nextHand(), table.act(action), table.current()
+   table.hasGame(), table.newGame({ target, blindNil }), table.nextHand(), table.act(action), table.current()
    Works in the browser (window.TricksLocal) and in Node (require). */
 (function (root) {
   "use strict";
@@ -44,7 +44,7 @@
       hasGame: () => !!(st && st.t && st.t.players),
       current: () => (st && st.t ? V.view(st.t, SEAT) : null),
       newGame(o) {
-        st = { t: T.newTable([{ name: "You" }].concat(opts.opponents.slice(0, 3)), { game: opts.game, target: o && o.target }) };
+        st = { t: T.newTable([{ name: "You" }].concat(opts.opponents.slice(0, 3)), { game: opts.game, target: o && o.target, blindNil: !(o && o.blindNil === false) }) };
         return this.nextHand();
       },
       nextHand() {

@@ -55,7 +55,7 @@ function computerCount(kind, humans, wanted) {
   return Math.max(0, Math.min(kind.maxSeats - humans, Number(wanted) || 0));
 }
 
-function create({ name, computers, game: type, target, now }) {
+function create({ name, computers, game: type, target, blindNil, now }) {
   if (type !== undefined && !KINDS[type]) throw new GameError("game", "The server doesn't know that game.");
   const kind = KINDS[type || "poker"];
   const token = newToken();
@@ -64,7 +64,7 @@ function create({ name, computers, game: type, target, now }) {
     status: "lobby", created: now, updated: now,
     computers: computerCount(kind, 1, computers),
     seats: [{ name: cleanName(name), kind: "human", tokenHash: hash(token), missed: 0, away: false, conns: [], ready: false }],
-    t: null, aiLog: [], deadline: null, readySince: null, target: Number(target) || null,
+    t: null, aiLog: [], deadline: null, readySince: null, target: Number(target) || null, blindNil: blindNil !== false,
   };
   touch(game, now);
   return { game, token, seat: 0 };
@@ -115,8 +115,9 @@ function lobbyView(game, seat) {
 
 /* Begin: fill the empty seats with computer players. options.partners (spades, two
    friends): the two friends sit across from each other, as partners. options.target:
-   the score that ends a game of hearts or spades. */
-function start(game, { seat, computers, partners, target, now }) {
+   the score that ends a game of hearts or spades; options.blindNil (spades): false
+   to play without blind nil. */
+function start(game, { seat, computers, partners, target, blindNil, now }) {
   const kind = kindOf(game);
   if (seat !== 0) throw new GameError("host", "Only the person who made the game can start it.");
   if (game.status !== "lobby") throw new GameError("started", "The game has already started.");
@@ -128,7 +129,8 @@ function start(game, { seat, computers, partners, target, now }) {
   }
   game.seats = kind.arrange(game.seats, { partners: !!partners });
   if (target !== undefined) game.target = Number(target) || null;
-  game.t = kind.newTable(game.seats.map((s) => ({ name: s.name, style: s.kind === "computer" ? s.style : null })), { target: game.target });
+  if (blindNil !== undefined) game.blindNil = blindNil !== false;
+  game.t = kind.newTable(game.seats.map((s) => ({ name: s.name, style: s.kind === "computer" ? s.style : null })), { target: game.target, blindNil: game.blindNil !== false });
   game.status = "playing";
   const out = beginHand(game, now);
   touch(game, now);

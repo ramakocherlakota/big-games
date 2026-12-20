@@ -5,7 +5,7 @@
    the same on the real table and on a seat's view (view.js), which is how the Hint
    uses it. Each decision comes with a reason in plain words.
 
-   TricksAI.decide(t, i) -> { type: "pass", cards } | { type: "bid", bid } | { type: "play", card }, plus why */
+   TricksAI.decide(t, i) -> { type: "pass", cards } | { type: "blind", blind } | { type: "bid", bid } | { type: "play", card }, plus why */
 (function (root) {
   "use strict";
   const isNode = typeof module !== "undefined" && module.exports;
@@ -47,6 +47,8 @@
 
   function decide(t, i, random) {
     if (t.phase === "pass") return heartsPass(t, i);
+    if (t.phase === "blind") return spadesBlind(t, i);
+    if (t.phase === "swap") return spadesSwap(t, i);
     if (t.phase === "bid") return spadesBid(t, i);
     if (t.phase === "play") return t.game === "hearts" ? heartsPlay(t, i, random) : spadesPlay(t, i);
     return null;
@@ -197,6 +199,38 @@
       (p.bid === 0 ? `, plus one more because ${p.name} bid nil and needs you to win tricks for them` : "") +
       ". It's better to bid a little low than to be set.";
     return { type: "bid", bid: b, why };
+  }
+
+  /* Blind nil, decided without looking at the cards (the computer never peeks):
+     only when the team is far behind, or the others are close to winning. */
+  function spadesBlind(t, i) {
+    const k = T.team(i);
+    const us = t.teams[k].score, them = t.teams[1 - k].score;
+    const behind = them - us;
+    const p = t.players[T.partner(i)];
+    const scared = behind >= 200 || (behind >= 100 && them >= t.target - 120);
+    if (scared && !p.blind) {
+      return { type: "blind", blind: true, why: `Your team is ${behind} points behind${them >= t.target - 120 ? ` and the others are close to ${t.target}` : ""}. Blind nil is a gamble: 200 points if you take no tricks, minus 200 if you take any, and you swap 2 cards with ${p.name} to help.` };
+    }
+    if (p.blind) return { type: "blind", blind: false, why: `${p.name} already bid blind nil, and only one player on a team can.` };
+    return { type: "blind", blind: false, why: behind >= 200
+      ? `Your team is ${behind} points behind, but ${p.name} may bid it; look at your cards and bid normally.`
+      : `Your team is ${behind} points behind: that's not desperate enough for a blind nil, which loses 200 points if you take even one trick. Look at your cards and bid normally.` };
+  }
+  // After a blind nil: the bidder gives away their two most dangerous cards; the partner gives two low ones back.
+  function spadesSwap(t, i) {
+    const me = t.players[i];
+    const pi = T.partner(i);
+    const pn = t.players[pi].name;
+    const val = (c) => hi(c) + (suit(c) === SPADES ? 14 : 0);
+    if (me.blind) {
+      const give = me.hand.slice().sort((a, b) => val(b) - val(a)).slice(0, 2);
+      return { type: "pass", cards: give, why: `You bid blind nil: give ${pn} your two most dangerous cards, the ${Cards.list(give.map(name))}. High cards and spades are what win tricks.` };
+    }
+    const side = me.hand.filter((c) => suit(c) !== SPADES);
+    const pool = side.length >= 2 ? side : me.hand;
+    const give = pool.slice().sort((a, b) => hi(a) - hi(b)).slice(0, 2);
+    return { type: "pass", cards: give, why: `${pn} bid blind nil: give them your two lowest cards, the ${Cards.list(give.map(name))}, which are easy to lose tricks with.` };
   }
 
   function spadesPlay(t, i) {

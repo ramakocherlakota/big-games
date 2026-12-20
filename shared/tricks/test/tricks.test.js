@@ -14,7 +14,8 @@ const t0 = Date.now();
 const t = (name, fn) => { const s = Date.now(); fn(); console.log(`  ok  ${name} (${Date.now() - s} ms)`); };
 const four = () => ["You", "Rose", "Hank", "Mae"].map((name) => ({ name }));
 const randomMove = (tb, i) => {
-  if (tb.phase === "pass") { const h = tb.players[i].hand.slice().sort(() => rnd() - 0.5); return { type: "pass", cards: h.slice(0, 3) }; }
+  if (tb.phase === "pass" || tb.phase === "swap") { const h = tb.players[i].hand.slice().sort(() => rnd() - 0.5); return { type: "pass", cards: h.slice(0, tb.phase === "pass" ? 3 : 2) }; }
+  if (tb.phase === "blind") return { type: "blind", blind: rnd() < 0.3 && !tb.players[T.partner(i)].blind };
   if (tb.phase === "bid") return { type: "bid", bid: 1 + Math.floor(rnd() * 4) };
   const L = T.legal(tb, i);
   return { type: "play", card: L[Math.floor(rnd() * L.length)] };
@@ -173,6 +174,54 @@ t("Spades: spades can't be led until broken; the game ends at 500 or -200", () =
     assert.deepEqual(x.winners, a > b ? [0, 2] : [1, 3]);
     for (const h of x.handLog) assert.equal(h.taken.reduce((s, k) => s + k, 0), 13);
   }
+});
+
+t("Spades blind nil: offered only when 100 behind, cards hidden until decided, ±200, then a 2-card swap", () => {
+  const tb = T.newTable(four(), { game: "spades" });
+  T.startHand(tb, rnd);
+  assert.equal(tb.phase, "bid", "level scores: no blind nil");
+  // Finish that hand, then put team 1 (seats 1 and 3) 150 behind.
+  while (!T.isOver(tb)) { const i = T.pending(tb)[0]; T.act(tb, i, AI.decide(tb, i)); }
+  tb.teams[0].score = 150; tb.teams[1].score = 0;
+  T.startHand(tb, rnd);
+  assert.equal(tb.phase, "blind");
+  assert.deepEqual(T.pending(tb), [1, 3]);
+  // Deciding means not having seen your cards.
+  assert.deepEqual(V.view(tb, 1).players[1].hand, []);
+  assert.equal(V.view(tb, 1).players[1].count, 13);
+  assert.equal(V.view(tb, 0).players[0].hand.length, 13);
+  assert.throws(() => T.act(tb, 0, { type: "blind", blind: true }));
+  T.act(tb, 1, { type: "blind", blind: true });
+  assert.equal(V.view(tb, 1).players[1].hand.length, 13, "decided: the cards show");
+  assert.throws(() => T.act(tb, 3, { type: "blind", blind: true }), /partner already/);
+  T.act(tb, 3, { type: "blind", blind: false });
+  assert.equal(tb.phase, "bid");
+  assert.equal(tb.players[1].bid, 0);
+  while (tb.phase === "bid") { const i = T.pending(tb)[0]; assert.notEqual(i, 1, "a blind nil bidder isn't asked again"); T.act(tb, i, AI.decide(tb, i)); }
+  assert.equal(tb.phase, "swap");
+  assert.deepEqual(T.pending(tb), [1, 3]);
+  const give1 = AI.decide(tb, 1).cards, give3 = AI.decide(tb, 3).cards;
+  assert.equal(give1.length, 2);
+  assert.throws(() => T.act(tb, 0, { type: "pass", cards: tb.players[0].hand.slice(0, 2) }));
+  assert.throws(() => T.act(tb, 1, { type: "pass", cards: tb.players[1].hand.slice(0, 3) }));
+  T.act(tb, 1, { type: "pass", cards: give1 });
+  T.act(tb, 3, { type: "pass", cards: give3 });
+  assert.equal(tb.phase, "play");
+  for (const c of give1) assert.ok(tb.players[3].hand.includes(c));
+  for (const c of give3) assert.ok(tb.players[1].hand.includes(c));
+  assert.deepEqual(tb.players[1].received, give3.slice().sort(T.byHand));
+  tb.players.forEach((p) => assert.equal(p.hand.length, 13));
+  while (!T.isOver(tb)) { const i = T.pending(tb)[0]; T.act(tb, i, AI.decide(tb, i)); }
+  const nil = tb.result.teams[1].nils[0];
+  assert.equal(nil.blind, true);
+  const other = tb.players[3].taken, p3 = tb.players[3].bid;
+  const contract = other >= p3 ? 10 * p3 + (other - p3) : -10 * p3;
+  assert.equal(tb.result.teams[1].points, (nil.made ? 200 : -200) + nil.taken + contract - 100 * tb.result.teams[1].bagPenalty);
+  // Switched off: never offered.
+  const off = T.newTable(four(), { game: "spades", blindNil: false });
+  off.phase = "done"; off.teams[0].score = 300;
+  T.startHand(off, rnd);
+  assert.equal(off.phase, "bid");
 });
 
 t("the computer players beat players who play at random", () => {

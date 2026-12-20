@@ -8,10 +8,12 @@
    A table is plain data:
      game: "hearts" | "spades", target: points that end the game
      players[i]: { name, style, hand, taken (tricks), points (Hearts, this hand),
-                   score (Hearts, the game), bid (Spades), pick (cards chosen to pass),
-                   received (cards passed to you) }
+                   score (Hearts, the game), bid (Spades), blind (Spades: null = still
+                   deciding on blind nil, true = bid it, false = not), pick (cards chosen to
+                   pass), received (cards passed to you) }
      teams (Spades): [{ score, bags }, { score, bags }] — seats 0 and 2 are partners, 1 and 3
-     phase: "waiting" | "pass" | "bid" | "play" | "done" (hand over) | "over" (game over)
+     blindNil (Spades: blind nil allowed), swappers (Spades: who exchanges cards after a blind nil)
+     phase: "waiting" | "pass" | "blind" | "bid" | "swap" | "play" | "done" (hand over) | "over" (game over)
      dealer, handNo, passDir, toAct, leader, trick [{ player, card }],
      tricks (this hand's finished tricks), lastTrick, broken (hearts or spades played),
      handLog (one entry per hand), result (the last hand's entry), winners, events
@@ -20,7 +22,12 @@
 
    Tricks.newTable(players, { game, target }), Tricks.startHand(t, random),
    Tricks.pending(t) (seats that may act now), Tricks.legal(t, i),
-   Tricks.act(t, i, { type: "pass", cards } | { type: "bid", bid } | { type: "play", card }) */
+   Tricks.act(t, i, { type: "pass", cards } | { type: "blind", blind } | { type: "bid", bid } | { type: "play", card })
+
+   Blind nil (Spades): a player whose team is behind by 100 or more may bid nil
+   before looking at their cards. It scores 200 if they take no tricks, minus 200 if
+   they take any. After the bidding, the blind nil bidder and their partner each give
+   the other 2 cards. */
 (function (root) {
   "use strict";
   const isNode = typeof module !== "undefined" && module.exports;
@@ -33,6 +40,7 @@
   const DIR_OFFSET = { left: 1, right: 3, across: 2 };
   const TARGETS = { hearts: [100, 50], spades: [500, 300, 200] };
   const LOSE_AT = -200;           // Spades: a team this far down loses
+  const BLIND_BEHIND = 100;       // Spades: how far behind a team must be to bid blind nil
 
   const suit = Cards.suit;
   // 2 is 1 ... king 12, ace 13.
@@ -51,7 +59,8 @@
     if (players.length !== 4) throw new Error("Hearts and Spades need four players.");
     return {
       game, target,
-      players: players.map((p) => ({ name: p.name, style: p.style || null, hand: [], taken: 0, points: 0, score: 0, bid: null, pick: null, received: [] })),
+      players: players.map((p) => ({ name: p.name, style: p.style || null, hand: [], taken: 0, points: 0, score: 0, bid: null, blind: false, pick: null, received: [] })),
+      blindNil: game === "spades" && !(opts && opts.blindNil === false), swappers: [],
       teams: game === "spades" ? [{ score: 0, bags: 0 }, { score: 0, bags: 0 }] : null,
       handNo: 0, gameNo: 1, dealer: 3, phase: "waiting", passDir: "none",
       toAct: -1, leader: -1, trick: [], tricks: [], lastTrick: null, broken: false,
@@ -76,8 +85,9 @@
     const deck = Cards.shuffled(random);
     t.players.forEach((p, i) => {
       p.hand = deck.slice(i * 13, i * 13 + 13).sort(byHand);
-      p.taken = 0; p.points = 0; p.bid = null; p.pick = null; p.received = [];
+      p.taken = 0; p.points = 0; p.bid = null; p.blind = false; p.pick = null; p.received = [];
     });
+    t.swappers = [];
     t.trick = []; t.tricks = []; t.lastTrick = null; t.broken = false; t.result = null;
     t.toAct = -1; t.leader = -1;
     if (t.game === "hearts") {
@@ -87,10 +97,41 @@
       else t.phase = "pass";
     } else {
       t.passDir = "none";
-      t.phase = "bid";
-      t.toAct = (t.dealer + 1) % 4;
       t.events.push({ type: "hand", handNo: t.handNo, dealer: t.dealer, passDir: "none" });
+      // Players on a team far enough behind decide on blind nil before seeing their cards.
+      const able = [0, 1, 2, 3].filter((i) => mayBlind(t, i));
+      if (able.length) {
+        for (const i of able) t.players[i].blind = null;
+        t.phase = "blind";
+      } else beginBidding(t);
     }
+  }
+
+  function mayBlind(t, i) {
+    if (t.game !== "spades" || !t.blindNil) return false;
+    const k = team(i);
+    return t.teams[k].score <= t.teams[1 - k].score - BLIND_BEHIND;
+  }
+
+  function beginBidding(t) {
+    t.phase = "bid";
+    t.players.forEach((p) => { if (p.blind) p.bid = 0; else p.blind = false; });
+    t.toAct = nextBidder(t, t.dealer);
+    if (t.toAct < 0) afterBidding(t);
+  }
+  // The next player to the left of seat i who still has to bid, or -1.
+  function nextBidder(t, i) {
+    for (let k = 1; k <= 4; k++) { const j = (i + k) % 4; if (t.players[j].bid === null) return j; }
+    return -1;
+  }
+  // After a blind nil, the bidder and their partner swap 2 cards; then play begins.
+  function afterBidding(t) {
+    const blind = [0, 1, 2, 3].filter((i) => t.players[i].blind);
+    if (!blind.length) { beginPlay(t); return; }
+    t.swappers = blind.flatMap((i) => [i, partner(i)]).sort();
+    t.phase = "swap";
+    t.toAct = -1;
+    t.events.push({ type: "swap", players: t.swappers.slice() });
   }
 
   function beginPlay(t) {
@@ -102,7 +143,10 @@
 
   // Seats that may act now: everyone still choosing cards to pass, or the one whose turn it is.
   function pending(t) {
-    if (t.phase === "pass") return [0, 1, 2, 3].filter((i) => !t.players[i].pick && !t.players[i].picked);   // "picked": as a view shows it
+    // "picked": as a view shows it
+    if (t.phase === "pass") return [0, 1, 2, 3].filter((i) => !t.players[i].pick && !t.players[i].picked);
+    if (t.phase === "swap") return t.swappers.filter((i) => !t.players[i].pick && !t.players[i].picked);
+    if (t.phase === "blind") return [0, 1, 2, 3].filter((i) => t.players[i].blind === null);
     if ((t.phase === "bid" || t.phase === "play") && t.toAct >= 0) return [t.toAct];
     return [];
   }
@@ -162,12 +206,23 @@
     if (!a || typeof a !== "object") throw new Error("No move.");
     const p = t.players[i];
     if (a.type === "pass") {
-      if (t.phase !== "pass" || p.pick) throw new Error("Not passing now.");
+      const swap = t.phase === "swap";
+      if ((t.phase !== "pass" && !swap) || p.pick || (swap && !t.swappers.includes(i))) throw new Error("Not passing now.");
+      const n = swap ? 2 : 3;
       const cards = Array.isArray(a.cards) ? a.cards.map(Number) : [];
-      if (cards.length !== 3 || new Set(cards).size !== 3 || !cards.every((c) => p.hand.includes(c))) throw new Error("Pass three of your own cards.");
+      if (cards.length !== n || new Set(cards).size !== n || !cards.every((c) => p.hand.includes(c))) throw new Error(`Pass ${n === 2 ? "two" : "three"} of your own cards.`);
       p.pick = cards.sort(byHand);
       t.events.push({ type: "picked", player: i });
-      if (t.players.every((q) => q.pick)) doPass(t);
+      if (swap ? t.swappers.every((k) => t.players[k].pick) : t.players.every((q) => q.pick)) (swap ? doSwap : doPass)(t);
+      return;
+    }
+    if (a.type === "blind") {
+      if (t.phase !== "blind" || p.blind !== null) throw new Error("Not deciding on blind nil now.");
+      const yes = !!a.blind;
+      if (yes && t.players[partner(i)].blind) throw new Error("Your partner already bid blind nil.");
+      p.blind = yes;
+      t.events.push({ type: "blind", player: i, blind: yes });
+      if (pending(t).length === 0) beginBidding(t);
       return;
     }
     if (a.type === "bid") {
@@ -176,8 +231,8 @@
       if (!Number.isInteger(b) || b < 0 || b > 13) throw new Error("Bid 0 to 13.");
       p.bid = b;
       t.events.push({ type: "bid", player: i, bid: b });
-      if (t.players.every((q) => q.bid !== null)) beginPlay(t);
-      else t.toAct = (i + 1) % 4;
+      t.toAct = nextBidder(t, i);
+      if (t.toAct < 0) afterBidding(t);
       return;
     }
     if (a.type === "play") {
@@ -220,6 +275,14 @@
     beginPlay(t);
   }
 
+  function doSwap(t) {
+    for (const i of t.swappers) { const p = t.players[i]; p.hand = p.hand.filter((c) => !p.pick.includes(c)); }
+    for (const i of t.swappers) t.players[partner(i)].received = t.players[i].pick.slice();
+    for (const i of t.swappers) { const p = t.players[i]; p.hand = p.hand.concat(p.received).sort(byHand); }
+    t.events.push({ type: "swapped", players: t.swappers.slice() });
+    beginPlay(t);
+  }
+
   // Spades: one team's score for the hand.
   function teamHand(t, k) {
     const ms = [k, k + 2];
@@ -228,8 +291,9 @@
       const p = t.players[m];
       if (p.bid === 0) {
         const ok = p.taken === 0;
-        out.nils.push({ player: m, made: ok, taken: p.taken });
-        out.points += ok ? 100 : -100;
+        const worth = p.blind ? 200 : 100;
+        out.nils.push({ player: m, made: ok, taken: p.taken, blind: !!p.blind });
+        out.points += ok ? worth : -worth;
         out.bagsAdded += p.taken;              // a nil bidder's tricks count as bags
       } else {
         out.bid += p.bid;
@@ -289,8 +353,8 @@
   }
 
   const api = {
-    SPADES, HEARTS, DIAMONDS, CLUBS, QS, TWO_C, DIRS, DIR_OFFSET, TARGETS, LOSE_AT, SUIT_ORDER,
-    hi, byHand, cardPoints, team, partner, isOver,
+    SPADES, HEARTS, DIAMONDS, CLUBS, QS, TWO_C, DIRS, DIR_OFFSET, TARGETS, LOSE_AT, BLIND_BEHIND, SUIT_ORDER,
+    hi, byHand, cardPoints, team, partner, isOver, mayBlind,
     newTable, startHand, pending, legal, whyNot, winningPlay, act,
   };
   if (isNode) module.exports = api;

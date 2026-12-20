@@ -14,7 +14,7 @@
   const GAME = document.documentElement.dataset.game === "spades" ? "spades" : "hearts";
   const HEARTS = GAME === "hearts";
   const TITLE = HEARTS ? "Hearts" : "Spades";
-  const ui = window.CardUI.create({ prefix: GAME + ".v1.", defaults: { pace: "normal", target: T.TARGETS[GAME][0] } });
+  const ui = window.CardUI.create({ prefix: GAME + ".v1.", defaults: { pace: "normal", target: T.TARGETS[GAME][0], blindNil: true } });
   const { settings, load, save, speak, stopSpeech, cardEl, showZoom, openPanel, closePanels } = ui;
 
   let ME = 0;
@@ -55,7 +55,11 @@
   const partnerOf = (i) => (i + 2) % 4;
   const isPartner = (i) => !HEARTS && i === partnerOf(ME);
   const over = () => T.isOver(t());
-  const myTurn = () => !game.queue.length && T.pending(t()).includes(ME) && !(t().phase === "pass" && t().players[ME].picked);
+  // Choosing cards to pass (Hearts) or swap (after a blind nil): done once you've picked.
+  const choosing = (tb) => tb.phase === "pass" || tb.phase === "swap";
+  const myTurn = () => !game.queue.length && T.pending(t()).includes(ME) && !(choosing(t()) && t().players[ME].picked);
+  const passCount = () => (t().phase === "swap" ? 2 : 3);
+  const bidWord = (p) => (p.blind ? "blind nil" : p.bid === 0 ? "nil" : String(p.bid));
   const dirTo = (dir) => (dir === "left" ? 1 : dir === "right" ? 3 : 2);
 
   function say(text) {
@@ -100,7 +104,7 @@
     game.queue = [];
     game.sel = [];
     closePanels();
-    table.newGame({ target: Number(settings.target) });
+    table.newGame({ target: Number(settings.target), blindNil: settings.blindNil !== false });
   }
   function nextHand() {
     if (game.queue.length || !over()) return;
@@ -202,9 +206,20 @@
       const to = tb.players[(ME + dirTo(tb.passDir)) % 4].name;
       return { show: `Choose 3 cards to pass to ${to}.`, say: `Choose 3 cards to pass to ${to}, | then tap Pass.` };
     }
+    if (tb.phase === "blind") {
+      const k = ME % 2;
+      const behind = tb.teams[1 - k].score - tb.teams[k].score;
+      return { show: `Your team is ${behind} behind, so you may bid blind nil before looking at your cards.`,
+        say: `Your team is ${behind} points behind, so you may bid blind nil, before looking at your cards. | It scores 200 if you take no tricks, and loses 200 if you take any. | Tap Bid blind nil, or Look at my cards.` };
+    }
+    if (tb.phase === "swap") {
+      const pn = tb.players[partnerOf(ME)].name;
+      const w = tb.players[ME].blind ? `Give ${pn} 2 cards you don't want: your highest.` : `${pn} bid blind nil. Give them 2 low cards.`;
+      return { show: w + " Then tap Give.", say: w + " | Then tap Give." };
+    }
     if (tb.phase === "bid") {
-      const pb = tb.players[partnerOf(ME)].bid;
-      const pw = pb === null ? "" : ` ${tb.players[partnerOf(ME)].name} bid ${pb === 0 ? "nil" : pb}.`;
+      const pp = tb.players[partnerOf(ME)];
+      const pw = pp.bid === null ? "" : ` ${pp.name} bid ${bidWord(pp)}.`;
       return { show: `Your bid: how many tricks will you take?${pw}`, say: `Your turn to bid.${pw} | How many tricks do you think you'll take?` };
     }
     if (!tb.trick.length) {
@@ -239,6 +254,18 @@
       } else if (e.type === "bid") {
         const b = e.bid === 0 ? "nil" : String(e.bid);
         both(`${who(e.player)} ${e.player === ME ? "bid" : "bids"} ${b}.`);
+      } else if (e.type === "blind") {
+        if (e.blind) both(`${who(e.player)} ${e.player === ME ? "bid" : "bids"} blind nil!`);
+        else if (e.player === ME) both("You look at your cards.");
+      } else if (e.type === "swap") {
+        const b = e.players.filter((i) => tb.players[i].blind);
+        both(b.map((i) => `${who(i)} bid blind nil, so ${whoLower(i)} and ${whoLower(partnerOf(i))} swap 2 cards.`).join(" "));
+      } else if (e.type === "swapped") {
+        if (e.players.includes(ME)) {
+          const got = tb.players[ME].received;
+          const pn = who(partnerOf(ME));
+          both(`${pn} gave you ${got.map(short).join(" ")}.`, `${pn} gave you the ${list(got.map(lname))}.`);
+        } else both("The cards were swapped.");
       } else if (e.type === "play") {
         both(`${who(e.player)} ${e.player === ME ? "play" : "plays"} ${short(e.card)}.`, `${who(e.player)}: | ${lname(e.card)}.`);
         if (e.broke) both(HEARTS ? "Hearts are broken." : "Spades are broken.");
@@ -314,7 +341,7 @@
     } else {
       const m = r.teams[ME % 2];
       sub = m.bid ? (m.set ? `Your team was set: ${m.made} tricks of the ${m.bid} you bid.` : `Your team made its bid: ${m.made} tricks of ${m.bid}.`) : "";
-      for (const n of m.nils) sub += ` ${who(n.player)} ${n.made ? "made" : "missed"} nil.`;
+      for (const n of m.nils) sub += ` ${who(n.player)} ${n.made ? "made" : "missed"} ${n.blind ? "blind nil" : "nil"}.`;
       if (m.bagPenalty) sub += " Ten bags: minus 100.";
       if (tb.phase !== "over") cls = m.points > 0 ? "won" : "lost";
     }
@@ -354,7 +381,7 @@
       for (const h of log) {
         const c = (k) => {
           const x = h.teams[k];
-          const bits = [`bid ${x.bid}${x.nils.length ? " + nil" : ""}, took ${h.taken[k] + h.taken[k + 2]}`];
+          const bits = [`bid ${x.bid}${x.nils.map((n) => (n.blind ? " + blind nil" : " + nil")).join("")}, took ${h.taken[k] + h.taken[k + 2]}`];
           if (x.bagPenalty) bits.push("10 bags −100");
           return cell("td", `${x.points >= 0 ? "+" : ""}${x.points}`, (k === mine ? "you " : "") + (x.points < 0 ? "bad" : ""), bits.join(", "));
         };
@@ -380,7 +407,7 @@
     $("scores-summary").textContent = scoreWords();
     $("scores-rule").textContent = HEARTS
       ? "Each heart you take is 1 point and the queen of spades is 13. Take all 26 (shoot the moon) and everyone else gets 26 instead."
-      : "Making your team's bid scores 10 a trick, plus 1 for each extra trick (a bag). Falling short loses 10 a trick. Every 10 bags costs 100. Nil: plus or minus 100.";
+      : "Making your team's bid scores 10 a trick, plus 1 for each extra trick (a bag). Falling short loses 10 a trick. Every 10 bags costs 100. Nil: plus or minus 100. Blind nil: plus or minus 200.";
     openPanel("panel-scores");
     tell(scoreWords());
   }
@@ -427,8 +454,9 @@
     const tb = t();
     const p = tb.players[i];
     if (HEARTS) return `${plural(p.taken, "trick")} · ${plural(p.points, "point")}`;
-    if (p.bid === null) return tb.phase === "bid" ? "Bid: —" : "";
-    return `Bid ${p.bid === 0 ? "nil" : p.bid} · Won ${p.taken}`;
+    if (p.blind && p.bid === null) return "Blind nil";
+    if (p.bid === null) return tb.phase === "bid" || tb.phase === "blind" ? "Bid: —" : "";
+    return `Bid ${bidWord(p)} · Won ${p.taken}`;
   }
   function seatLabel(i) {
     const s = lobby && lobby.seats[i];
@@ -445,17 +473,17 @@
       const p = tb.players[i];
       const seat = el("button", "seat");
       seat.type = "button";
-      const turn = !over() && T.pending(tb).includes(i) && !(tb.phase === "pass" && p.picked);
+      const turn = !over() && T.pending(tb).includes(i) && !(choosing(tb) && p.picked);
       if (turn) seat.classList.add("turn");
       if (isPartner(i)) seat.classList.add("partner");
       if (tb.phase === "over" && tb.winners.includes(i)) seat.classList.add("winner");
       const where = el("span", "seat-where", WHERE[k] + (isPartner(i) ? " · your partner" : ""));
       const nm = el("span", "seat-name", p.name);
-      const line = el("span", "seat-line", over() || tb.phase === "pass" || tb.phase === "bid" ? playerLine(i) || `${p.count} cards` : `${p.count} cards · ${playerLine(i)}`);
+      const line = el("span", "seat-line", tb.phase === "play" ? `${p.count} cards · ${playerLine(i)}` : playerLine(i) || `${p.count} cards`);
       const away = seatLabel(i);
       let act = "";
-      if (turn) act = tb.phase === "pass" ? "Choosing…" : tb.phase === "bid" ? "Bidding…" : "Thinking…";
-      else if (tb.phase === "pass") act = p.picked ? "Ready to pass" : "";
+      if (turn) act = { pass: "Choosing…", swap: "Swapping…", blind: "Deciding…", bid: "Bidding…" }[tb.phase] || "Thinking…";
+      else if (choosing(tb)) act = p.picked ? (tb.phase === "swap" ? "Ready to swap" : "Ready to pass") : "";
       const actEl = el("span", "seat-act", away || act || (HEARTS ? `Score ${p.score}` : ""));
       if (away) actEl.classList.add("seat-style", "away");
       seat.append(where, nm, line, actEl);
@@ -465,7 +493,7 @@
         if (away) bits.push(away + ".");
         bits.push(`${plural(p.count, "card")} left.`);
         if (HEARTS) bits.push(`${plural(p.taken, "trick")} and ${plural(p.points, "point")} this hand. Score: ${p.score}.`);
-        else if (p.bid !== null) bits.push(`Bid ${p.bid === 0 ? "nil" : p.bid}, won ${plural(p.taken, "trick")} so far.`);
+        else if (p.bid !== null) bits.push(`Bid ${bidWord(p)}, won ${plural(p.taken, "trick")} so far.`);
         if (tb.dealer === i) bits.push("Dealer this hand.");
         note(bits.join(" | "));
       });
@@ -489,23 +517,28 @@
   function renderMiddle() {
     const tb = t();
     let label = "", slots = [];
-    if (tb.phase === "pass") {
-      const to = (ME + dirTo(tb.passDir)) % 4;
+    if (tb.phase === "swap" && !tb.swappers.includes(ME)) {
+      label = `${list(tb.swappers.map(who))} are swapping cards`;
+    } else if (choosing(tb)) {
+      const swap = tb.phase === "swap";
+      const to = swap ? partnerOf(ME) : (ME + dirTo(tb.passDir)) % 4;
       const mine = tb.players[ME].pick || game.sel;
-      label = tb.players[ME].picked ? `You're passing these to ${who(to)}` : `Pass 3 cards ${PASS_WORDS[tb.passDir]}, to ${who(to)}`;
-      for (let k = 0; k < 3; k++) {
+      label = tb.players[ME].picked ? `You're ${swap ? "giving" : "passing"} these to ${who(to)}` : swap ? `Give 2 cards to ${who(to)}, your partner` : `Pass 3 cards ${PASS_WORDS[tb.passDir]}, to ${who(to)}`;
+      for (let k = 0; k < passCount(); k++) {
         const box = el("div", "play mine");
         box.appendChild(mine[k] !== undefined ? cardWithZoom(mine[k]) : el("span", "slot", String(k + 1)));
         slots.push(box);
       }
-    } else if (tb.phase === "bid" || (tb.phase === "waiting")) {
-      label = "Bids";
+    } else if (tb.phase === "bid" || tb.phase === "blind" || tb.phase === "waiting") {
+      label = tb.phase === "blind" ? "Blind nil? Deciding before looking at the cards" : "Bids";
       const order = [1, 2, 3, 4].map((k) => (tb.dealer + k) % 4);
       slots = order.map((i) => {
-        const b = tb.players[i].bid;
-        const box = el("div", "play" + (i === ME ? " mine" : "") + (tb.toAct === i ? " next" : ""));
-        box.appendChild(el("span", "slot", b === null ? (tb.toAct === i ? "Bidding…" : "") : b === 0 ? "Nil" : String(b)));
-        box.lastChild.style.fontSize = b === null ? "" : "calc(var(--card-w) * 0.5)";
+        const p = tb.players[i];
+        const b = p.blind ? 0 : p.bid;
+        const now = tb.phase === "blind" ? p.blind === null : tb.toAct === i;
+        const box = el("div", "play" + (i === ME ? " mine" : "") + (now ? " next" : ""));
+        box.appendChild(el("span", "slot", b === null ? (now ? (tb.phase === "blind" ? "Deciding…" : "Bidding…") : "") : p.blind ? "Blind nil" : b === 0 ? "Nil" : String(b)));
+        box.lastChild.style.fontSize = b === null ? "" : p.blind ? "calc(var(--card-w) * 0.24)" : "calc(var(--card-w) * 0.5)";
         box.lastChild.style.fontWeight = "700";
         box.appendChild(el("span", "who", who(i)));
         return box;
@@ -536,7 +569,7 @@
     const tb = t();
     const me = tb.players[ME];
     const legal = legalSet();
-    const fresh = HEARTS && tb.phase === "play" && tb.tricks.length === 0 ? new Set(me.received) : new Set();
+    const fresh = tb.phase === "play" && tb.tricks.length === 0 ? new Set(me.received) : new Set();
     const cards = me.hand.map((c) => {
       const cls = [];
       if (game.sel.includes(c)) cls.push("selected");
@@ -547,14 +580,16 @@
       b.addEventListener("click", (e) => { e.stopPropagation(); tapCard(c); });
       return b;
     });
+    // Deciding on blind nil: your cards are still face down.
+    if (!me.hand.length && me.count) for (let k = 0; k < me.count; k++) cards.push(el("span", "card back"));
     $("hand").replaceChildren(...cards);
     let status;
     if (HEARTS) status = `You: ${plural(me.taken, "trick")}, ${plural(me.points, "point")} this hand · Score ${me.score}`;
     else {
       const p = tb.players[partnerOf(ME)];
       const tbid = teamBid(ME), took = me.taken + p.taken;
-      status = me.bid === null ? `Your team: ${tb.teams[ME % 2].score} points, ${plural(tb.teams[ME % 2].bags, "bag")}`
-        : `You bid ${me.bid === 0 ? "nil" : me.bid}, won ${me.taken} · Team: ${took} of ${tbid}`;
+      status = me.bid === null ? (me.blind === null ? "Your cards are face down until you decide" : `Your team: ${tb.teams[ME % 2].score} points, ${plural(tb.teams[ME % 2].bags, "bag")}`)
+        : `You bid ${bidWord(me)}, won ${me.taken} · Team: ${took} of ${tbid}`;
     }
     $("me-status").textContent = status + (settings.silent ? "" : "  🔊");
     document.querySelector(".me").classList.toggle("turn", myTurn() && !over());
@@ -564,10 +599,11 @@
     const tb = t();
     if (settings.speakCards) speak(name(c));
     if (!myTurn() || over()) return;
-    if (tb.phase === "pass") {
+    if (choosing(tb)) {
+      const n = passCount();
       if (game.sel.includes(c)) game.sel = game.sel.filter((x) => x !== c);
-      else if (game.sel.length < 3) game.sel = game.sel.concat(c);
-      else { tell("You've chosen 3 already. Tap one of them to put it back."); return; }
+      else if (game.sel.length < n) game.sel = game.sel.concat(c);
+      else { tell(`You've chosen ${n} already. Tap one of them to put it back.`); return; }
       render();
       return;
     }
@@ -606,6 +642,15 @@
       const b = actButton(n === 3 ? `Pass these 3 to ${to}` : `Choose ${3 - n} more card${3 - n === 1 ? "" : "s"}`, n === 3 ? "go" : "info", n === 3 ? () => send({ type: "pass", cards: game.sel.slice() }) : null);
       a.push(b);
       if (clockText()) a.push(clockButton());
+    } else if (myTurn() && tb.phase === "swap") {
+      const to = tb.players[partnerOf(ME)].name;
+      const n = game.sel.length;
+      a.push(actButton(n === 2 ? `Give these 2 to ${to}` : `Choose ${2 - n} more card${2 - n === 1 ? "" : "s"}`, n === 2 ? "go" : "info", n === 2 ? () => send({ type: "pass", cards: game.sel.slice() }) : null));
+      if (clockText()) a.push(clockButton());
+    } else if (myTurn() && tb.phase === "blind") {
+      a.push(actButton("Look at my cards", "primary", () => send({ type: "blind", blind: false })));
+      if (!tb.players[partnerOf(ME)].blind) a.push(actButton("Bid blind nil", "go", () => send({ type: "blind", blind: true })));
+      if (clockText()) a.push(clockButton());
     } else if (myTurn() && tb.phase === "bid") {
       a.push(actButton("Make your bid…", "primary", openBid));
       if (clockText()) a.push(clockButton());
@@ -614,13 +659,13 @@
       if (c !== undefined) a.push(actButton(`Play ${short(c)}`, "go", () => send({ type: "play", card: c }), `Play the ${name(c)}`));
       else a.push(actButton(T.legal(tb, ME).length === 1 ? "Tap your card, then Play" : "Choose a card, then tap Play", "info", null));
       if (clockText()) a.push(clockButton());
-    } else if (tb.phase === "pass" && tb.players[ME].picked) {
+    } else if (choosing(tb) && T.pending(tb).length && !T.pending(tb).includes(ME) || (choosing(tb) && tb.players[ME].picked)) {
       const slow = T.pending(tb).map(who);
       a.push(actButton(slow.length ? `Waiting for ${list(slow)} to choose…` : "One moment…", "info", null));
       if (!game.queue.length && clockText()) a.push(clockButton());
     } else if (T.pending(tb).length) {
       const i = T.pending(tb)[0];
-      a.push(actButton(`${who(i)} is ${tb.phase === "bid" ? "bidding" : "thinking"}…`, "info", null));
+      a.push(actButton(tb.phase === "blind" ? `Waiting for ${list(T.pending(tb).map(whoLower))} to decide on blind nil…` : `${who(i)} is ${tb.phase === "bid" ? "bidding" : "thinking"}…`, "info", null));
       if (!game.queue.length && clockText() && isPerson(i)) a.push(clockButton());
     } else a.push(actButton("One moment…", "info", null));
     if (mode === "online" && table && table.status !== "connected") a.unshift(actButton("📶 Reconnecting…", "info", null));
@@ -659,7 +704,7 @@
   // ---------- Bidding ----------
   function openBid() {
     const tb = t();
-    const bids = tb.players.map((p, i) => (p.bid === null ? null : `${who(i)} ${p.bid === 0 ? "nil" : p.bid}`)).filter(Boolean);
+    const bids = tb.players.map((p, i) => (p.bid === null ? null : `${who(i)} ${bidWord(p)}`)).filter(Boolean);
     $("bid-context").textContent = (bids.length ? `Bids so far: ${list(bids)}. ` : "You bid first. ") + `You have ${tb.players[ME].hand.filter((c) => Cards.suit(c) === T.SPADES).length} spades.`;
     const btns = [];
     for (let b = 0; b <= 13; b++) {
@@ -680,9 +725,10 @@
     if (!game.shown) return;
     const tb = t();
     if (over()) { note(scoreWords(), "Scores"); return; }
-    if (!myTurn()) { note(tb.phase === "pass" && tb.players[ME].picked ? "You've passed your cards. Waiting for the others." : "It isn't your turn yet. Ask for a hint when it is."); return; }
+    if (!myTurn()) { note(choosing(tb) && tb.players[ME].picked ? "You've passed your cards. Waiting for the others." : "It isn't your turn yet. Ask for a hint when it is."); return; }
     const d = AI.decide(tb, ME);
     if (d.type === "pass") { game.sel = d.cards.slice(); render(); note(d.why, "Hint", d.cards); return; }
+    if (d.type === "blind") { note(`${d.blind ? "Bid blind nil" : "Look at your cards"}. | ${d.why}`, "Hint"); return; }
     if (d.type === "bid") {
       // Asked from the bid screen: mark the suggestion there and explain it above the numbers.
       if (!$("panel-bid").hidden) {
@@ -722,10 +768,10 @@
       rows.push(r);
       if (k === 0) sayIt.push(`The last trick: ${list(tr.cards.map((x) => `${whoLower(x.player)}, ${lname(x.card)}`))}. ${tr.winner === ME ? "You" : who(tr.winner)} took it.`);
     });
-    if (!rows.length) rows.push(el("p", "note", tb.phase === "pass" ? "No tricks yet: everyone is choosing cards to pass." : tb.phase === "bid" ? "No tricks yet: everyone is bidding." : "No tricks played yet this hand."));
+    if (!rows.length) rows.push(el("p", "note", choosing(tb) ? "No tricks yet: cards are being passed." : tb.phase === "bid" || tb.phase === "blind" ? "No tricks yet: everyone is bidding." : "No tricks played yet this hand."));
     if (tb.phase === "play" || over()) {
       const p = el("p", "note", HEARTS ? `Points taken: ${list([0, 1, 2, 3].map((i) => `${whoLower(i)} ${tb.players[i].points}`))}.`
-        : `Tricks won: ${list([0, 1, 2, 3].map((i) => `${whoLower(i)} ${tb.players[i].taken} (bid ${tb.players[i].bid === 0 ? "nil" : tb.players[i].bid})`))}.`);
+        : `Tricks won: ${list([0, 1, 2, 3].map((i) => `${whoLower(i)} ${tb.players[i].taken} (bid ${bidWord(tb.players[i])})`))}.`);
       rows.unshift(p);
       sayIt.push(p.textContent);
     }
@@ -764,7 +810,7 @@
     $("friends-status").textContent = "Connecting…";
     if (pending) pending.close();
     pending = remoteTable();
-    if (kind === "create") pending.create({ name: nm, target: Number(settings.target) });
+    if (kind === "create") pending.create({ name: nm, target: Number(settings.target), blindNil: settings.blindNil !== false });
     else pending.join({ code, name: nm });
   }
   function switchToOnline() {
@@ -887,6 +933,8 @@
     "| Scoring. If your team takes at least as many tricks as it bid, it scores 10 points for each trick bid, plus 1 for each extra trick. " +
     "Extra tricks are called bags; every 10 bags costs your team 100 points. If your team takes fewer tricks than it bid, it loses 10 points for each trick bid. " +
     "A nil bid scores 100 if that player takes no tricks, and loses 100 if they take any; a nil bidder's tricks count as bags and don't help the partner's bid. " +
+    "| Blind nil. When your team is 100 or more points behind, you may bid blind nil before looking at your cards: your cards stay face down until you choose Bid blind nil or Look at my cards. " +
+    "Blind nil scores 200 if you take no tricks and loses 200 if you take any. After the bidding, you give your partner 2 cards and your partner gives you 2. Only one player on a team can bid it. You can turn it off in the Menu. " +
     "The first team to reach 500 wins. A team that falls to minus 200 loses. " +
     "| On screen. The three other players are at the top; your partner is in the middle, with a double border. The trick being played is in the middle, " +
     "with each card's player under it. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. Tap Hint for a suggestion and the reason. " +
@@ -903,6 +951,7 @@
     if (game && game.shown) render();
     if (key === "silent" && value) setMessage("Playing silently. Hints will appear here.");
     if (key === "target") { speak(`Play to ${value}, from your next new game.`); return false; }
+    if (key === "blindNil") { speak(value ? "Blind nil is allowed, from your next new game." : "No blind nil, from your next new game."); return false; }
     return undefined;
   }
 
@@ -976,7 +1025,7 @@
     });
     $("btn-lobby-start").addEventListener("click", () => {
       $("lobby-status").textContent = "Starting…";
-      table.start({ partners: GAME === "spades" && partners, target: Number(settings.target) });
+      table.start({ partners: GAME === "spades" && partners, target: Number(settings.target), blindNil: settings.blindNil !== false });
     });
     $("btn-lobby-leave").addEventListener("click", () => {
       if (lobby && lobby.status === "lobby") leaveOnline();

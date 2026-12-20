@@ -268,6 +268,11 @@ trick. You play against three computer players (Rose, Hank and Mae), or with fri
   team's bid scores 10 a trick plus 1 per extra trick (a bag); falling short loses 10 a
   trick; every 10 bags costs 100; nil is ±100 (a nil bidder's tricks count as bags). First
   team to 500 (or 300 or 200) wins; a team at −200 loses.
+  **Blind nil**: when your team is 100 or more behind, you decide before seeing your cards
+  (they stay face down: *Look at my cards* or *Bid blind nil*). It's ±200; after the bidding
+  the blind nil bidder and their partner each give the other 2 cards. One per team; Menu →
+  Blind nil turns it off. The computer players only go blind when 200 behind or when the
+  other team is close to winning, deciding from the score alone (they never peek).
 
 The screen: the three other players across the top (on your left, across, on your right;
 your Spades partner with a double border), each with cards left, tricks and points or bid;

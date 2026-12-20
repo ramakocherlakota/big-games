@@ -74,7 +74,7 @@
       </div>
       <p id="bid-context" class="note"></p>
       <div id="bid-grid" class="bid-grid"></div>
-      <p class="note">Nil means you bid to take no tricks at all: 100 points if you take none, minus 100 if you take any. Your partner's bid is separate.</p>
+      <p class="note">Nil means you bid to take no tricks at all: 100 points if you take none, minus 100 if you take any. Your partner's bid is separate. (Blind nil, worth 200, is offered before you see your cards, when your team is 100 or more behind.)</p>
       <button id="btn-bid-hint" class="big-btn wide" type="button">💡 What should I bid?</button>
     </div>
   </div>
@@ -123,6 +123,14 @@
         <p class="note">The first team to reach this score wins (or a team that falls to minus 200 loses). Takes effect when you start a new game.</p>
       </div>
 
+      <div class="setting">
+        <h3>Blind nil</h3>
+        <div class="choices" data-setting="blindNil">
+          <button type="button" data-value="true">Allowed</button>
+          <button type="button" data-value="false">Not played</button>
+        </div>
+        <p class="note">When your team is 100 or more behind, you may bid nil before looking at your cards: 200 points if you take no tricks, minus 200 if you take any. Then you and your partner swap 2 cards. Takes effect when you start a new game.</p>
+      </div>
       <div class="setting">
         <h3>How fast the others play</h3>
         <div class="choices" data-setting="pace">
@@ -183,7 +191,7 @@
       </div>
 
       <p id="menu-stats" class="note"></p>
-      <p class="note version">Version 2026-12-20a</p>
+      <p class="note version">Version 2026-12-20b</p>
     </div>
   </div>
 
