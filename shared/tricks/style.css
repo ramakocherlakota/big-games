@@ -24,6 +24,16 @@
   }
 }
 
+/* A phone held sideways is too short for everything: keep the cards a usable size
+   and let the page scroll instead. */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  :root, :root[data-size="huge"] {
+    --hand-w: min(84px, calc((100vw - 90px) / 7.3));
+    --trick-w: min(64px, calc((100vw - 90px) / 9));
+  }
+  body { height: auto; min-height: 100dvh; overflow-y: auto; }
+}
+
 body {
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas: "top" "table" "me" "actions";
@@ -68,17 +78,15 @@ body {
 }
 .seat-e .seat-text { text-align: right; align-items: flex-end; }
 /* Across and you: the same width of text, so the two cards sit one above the other. */
-.seat-n .seat-text, .seat-s .seat-text { width: clamp(110px, 15vw, 190px); }
+.seat-n .seat-text, .seat-s .seat-text { width: clamp(80px, 12vw, 160px); }
 .seat-s { background: none; }
 .seat.turn { border: 5px solid var(--line); }
 .seat.partner { border-style: double; border-width: 6px; }
 .seat.partner.turn { border-style: solid; }
 .seat.winner, .seat.took { border: 5px solid var(--good); }
-.seat-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.seat-text { min-width: 0; max-width: 100%; display: flex; flex-direction: column; gap: 2px; }
 .seat-name { font-size: clamp(22px, 2.8vw, 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.seat-tag { font-size: clamp(15px, 1.8vw, 20px); font-weight: 400; color: var(--dim); }
-.seat-line { font-size: clamp(16px, 2vw, 24px); font-weight: 400; }
-.seat-act { font-size: clamp(17px, 2.1vw, 25px); }
+.seat-act { font-size: clamp(16px, 1.9vw, 22px); }
 .seat-act.away { color: var(--hearts); }
 .seat-play { flex: none; display: flex; }
 .seat-play .slot {
@@ -259,12 +267,13 @@ body {
     grid-template-areas: "w n e" "w s e" "info info info" "msg msg msg";
     gap: 6px; padding: 6px 8px 0;
   }
-  .seat, .seat-e { flex-direction: column; gap: 3px; padding: 4px; border-width: 2px; }
+  /* Room above the card for its LEAD badge, so it never covers the name. */
+  .seat, .seat-e { flex-direction: column; gap: 12px; padding: 4px; border-width: 2px; }
   .seat-w, .seat-e { justify-self: stretch; }
   .seat-text, .seat-e .seat-text { align-items: center; text-align: center; }
   .seat-n .seat-text, .seat-s .seat-text { width: auto; }
   .seat-name { font-size: 17px; }
-  .seat-tag, .seat-line, .seat-act { font-size: 14px; }
+  .seat-act { font-size: 14px; }
   .dealer { min-width: 24px; height: 24px; padding: 0 5px; font-size: 14px; top: -8px; right: -6px; }
   .picks { gap: 3px; }
   .picks .card, .picks .slot { --card-w: calc(var(--trick-w) * 0.62); }

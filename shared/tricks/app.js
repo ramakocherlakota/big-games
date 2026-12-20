@@ -448,15 +448,6 @@
     return b;
   }
 
-  // One line about a player: Hearts points, or Spades bid and tricks.
-  function playerLine(i) {
-    const tb = t();
-    const p = tb.players[i];
-    if (HEARTS) return `${plural(p.taken, "trick")} · ${plural(p.points, "point")}`;
-    if (p.blind && p.bid === null) return "Blind nil";
-    if (p.bid === null) return tb.phase === "bid" || tb.phase === "blind" ? "Bid: —" : "";
-    return `Bid ${bidWord(p)} · Won ${p.taken}`;
-  }
   function seatLabel(i) {
     const s = lobby && lobby.seats[i];
     if (!s || s.kind === "computer") return "";
@@ -470,14 +461,9 @@
      bottom. The card each one plays shows in their own box; the card that led the
      trick is marked LEAD, and after a trick the winner's card is outlined. */
   const PLACE = ["s", "w", "n", "e"];                   // by rel(i): you, left, across, right
-  function seatStatus(i, turn) {
-    const tb = t();
-    const p = tb.players[i];
+  function seatStatus(i) {
     const away = seatLabel(i);
-    if (away) return { text: away, away: true };
-    if (turn) return { text: i === ME ? "Your turn" : ({ pass: "Choosing…", swap: "Swapping…", blind: "Deciding…", bid: "Bidding…" }[tb.phase] || "Thinking…") };
-    if (choosing(tb) && p.picked) return { text: tb.phase === "swap" ? "Ready to swap" : "Ready to pass" };
-    return { text: HEARTS ? `Score ${p.score}` : "" };
+    return away ? { text: away, away: true } : { text: "" };
   }
   // What goes in a player's card space.
   function seatPlay(i, turn) {
@@ -526,13 +512,12 @@
       if (isPartner(i)) seat.classList.add("partner");
       if (tb.phase === "over" && tb.winners.includes(i)) seat.classList.add("winner");
       if (showLast && tb.lastTrick.winner === i && tb.phase === "play") seat.classList.add("took");
+      // Just the name (and "Not connected" for a friend who dropped out): tapping
+      // the player tells the rest, so the boxes stay small and nothing overlaps.
       const text = el("span", "seat-text");
       text.appendChild(el("span", "seat-name", mine ? "You" : p.name));
-      if (isPartner(i)) text.appendChild(el("span", "seat-tag", "Partner"));
-      const line = mine ? playerLine(i) : tb.phase === "play" ? `${p.count} cards · ${playerLine(i)}` : playerLine(i) || `${p.count} cards`;
-      if (line) text.appendChild(el("span", "seat-line", line));
-      const st = seatStatus(i, turn);
-      if (st.text) { const a = el("span", "seat-act" + (st.away ? " away" : ""), st.text); text.appendChild(a); }
+      const st = seatStatus(i);
+      if (st.away) text.appendChild(el("span", "seat-act away", st.text));
       const play = el("span", "seat-play");
       play.appendChild(seatPlay(i, turn));
       seat.append(text, play);
@@ -935,7 +920,7 @@
     "Hearts can't be led until a heart has been played, which is called breaking hearts. " +
     "| Shooting the moon. If you take every heart and the queen of spades, all 26 points, you score nothing and everyone else gets 26. " +
     "| On screen. Everyone keeps the same place around the table: the player across from you at the top, the players on your left and right at the sides, and you at the bottom. " +
-    "Each card played shows in its player's box. The card that led the trick is marked LEAD, and the next player's place is outlined. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. " +
+    "Each card played shows in its player's box. The card that led the trick is marked LEAD, and the next player's place is outlined. Tap a player to hear their cards left, tricks, points and score. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. " +
     "Tap Hint for a suggestion and the reason. Tap Tricks to see every trick so far, and Scores for the score of every hand. " +
     "Hold any card to see it big. To play with friends on their own phones or computers, tap Menu, then Play with friends.";
   const HELP_SPADES = "Spades, for four players in two teams. Your partner sits across from you. Everyone gets 13 cards. " +
@@ -952,7 +937,7 @@
     "Blind nil scores 200 if you take no tricks and loses 200 if you take any. After the bidding, you give your partner 2 cards and your partner gives you 2. Only one player on a team can bid it. You can turn it off in the Menu. " +
     "The first team to reach 500 wins. A team that falls to minus 200 loses. " +
     "| On screen. Everyone keeps the same place around the table: your partner across from you at the top, with a double border, the other team on your left and right, and you at the bottom. " +
-    "Each card played shows in its player's box, and the card that led the trick is marked LEAD. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. Tap Hint for a suggestion and the reason. " +
+    "Each card played shows in its player's box, and the card that led the trick is marked LEAD. Tap a player to hear their cards left, bid and tricks. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. Tap Hint for a suggestion and the reason. " +
     "Tap Tricks to see every trick so far, and Scores for the score of every hand. Hold any card to see it big. " +
     "To play with friends on their own phones or computers, tap Menu, then Play with friends. Two friends can sit as partners.";
 

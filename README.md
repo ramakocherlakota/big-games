@@ -277,7 +277,8 @@ trick. You play against three computer players (Rose, Hank and Mae), or with fri
 The screen: everyone keeps a fixed place around the table, like north, east, south and
 west: the player across from you at the top (your Spades partner, with a double border),
 the players on your left and right at the sides, and you at the bottom. Each box shows
-cards left, tricks and points or bid, and the card that player put on the trick; the card
+just the name and the card that player put on the trick (or their bid); tapping a player
+tells their cards left, tricks, points or bid, and score. The card
 that led is marked LEAD and the next player's place is outlined (a finished trick stays up
 for a moment with the winner outlined);
 your hand in up to two rows, with cards you may not play dimmed (tapping one says why).
