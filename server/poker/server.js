@@ -1,15 +1,16 @@
-/* Handles WebSocket connections and messages for poker with friends.
+/* Handles WebSocket connections and messages for games with friends (poker, hearts, spades).
 
    Independent of AWS: give it a store (games and connections) and a send function.
    handler.js wires it to API Gateway and DynamoDB; dev-server.js to a local
    WebSocket server and memory, for testing.
 
    Messages from a device, all JSON with "op":
-     create { name, computers }       make a game; you're the host
-     join   { code, name }            take a seat in a game that hasn't started
+     create { name, computers, game, target }  make a game; you're the host (game: poker (the default), hearts or spades)
+     join   { code, name, game }      take a seat in a game that hasn't started (game: refused if the table is for another game)
      resume { code, token }           come back to your seat (after a reload or a dropped line)
-     start  { code, token, computers } host only: begin, filling empty seats with computer players
-     act    { code, token, action }   your move: { type: fold|check|call|raise, to }
+     start  { code, token, computers, partners, target } host only: begin, filling empty seats with computer players
+     act    { code, token, action }   your move: poker { type: fold|check|call|raise, to };
+                                      hearts/spades { type: pass, cards } | { type: bid, bid } | { type: play, card }
      next   { code, token }           ready for the next hand
      tick   { code, token }           a deadline passed: let the game move on
      leave  { code, token }           leave the game (your seat folds from now on)
@@ -108,8 +109,9 @@ function createServer({ store, send, now = () => Date.now(), log = () => {} }) {
     await store.deleteConn(connId);
     if (!c) return;
     const { game, saved } = await update(c.code, (g) => {
-      const s = g.seats[c.seat];
-      if (!s || !s.conns.includes(connId)) return false;
+      // Look in every seat: seats can be rearranged when a game starts (spades partners).
+      const s = g.seats.find((x) => x.conns && x.conns.includes(connId));
+      if (!s) return false;
       s.conns = s.conns.filter((x) => x !== connId);
       return true;
     }).catch(() => ({}));
@@ -124,7 +126,7 @@ function createServer({ store, send, now = () => Date.now(), log = () => {} }) {
   const ops = {
     async create(connId, m) {
       for (let attempt = 0; attempt < 5; attempt++) {
-        const { game, token, seat } = G.create({ name: m.name, computers: m.computers, now: now() });
+        const { game, token, seat } = G.create({ name: m.name, computers: m.computers, game: m.game, target: m.target, now: now() });
         attach(game, seat, connId);
         try {
           await store.putGame(game, null);         // only if that code is free
@@ -141,7 +143,7 @@ function createServer({ store, send, now = () => Date.now(), log = () => {} }) {
       const code = String(m.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
       let token, seat;
       const { game } = await update(code, (g) => {
-        ({ token, seat } = G.join(g, { name: m.name, now: now() }));
+        ({ token, seat } = G.join(g, { name: m.name, type: m.game, now: now() }));
         attach(g, seat, connId);
       });
       await joined(connId, game, seat, token);
@@ -158,7 +160,7 @@ function createServer({ store, send, now = () => Date.now(), log = () => {} }) {
       await deliverLobby(game, connId);
     },
     async start(connId, m) {
-      const { game, result } = await update(m.code, (g) => G.start(g, { seat: G.seatOf(g, m.token), computers: m.computers, now: now() }));
+      const { game, result } = await update(m.code, (g) => G.start(g, { seat: G.seatOf(g, m.token), computers: m.computers, partners: m.partners, target: m.target, now: now() }));
       await deliverLobby(game);
       await deliver(game, result);
     },

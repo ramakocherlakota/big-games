@@ -64,8 +64,9 @@ echo "==> Packaging the function"
 BUILD="$(mktemp -d)"
 trap 'rm -rf "$BUILD"' EXIT
 ( cd "$REPO_ROOT" && zip -q -X "$BUILD/function.zip" \
-    server/poker/handler.js server/poker/server.js server/poker/game.js server/poker/dynamo-store.js \
-    poker/engine.js poker/ai.js poker/view.js shared/cards.js )
+    server/poker/handler.js server/poker/server.js server/poker/game.js server/poker/kinds.js server/poker/dynamo-store.js \
+    poker/engine.js poker/ai.js poker/view.js shared/cards.js \
+    shared/tricks/engine.js shared/tricks/ai.js shared/tricks/view.js )
 
 echo "==> Uploading the code to $FUNCTION"
 aws lambda update-function-code --region "$REGION" --function-name "$FUNCTION" \
@@ -74,8 +75,8 @@ aws lambda wait function-updated-v2 --region "$REGION" --function-name "$FUNCTIO
 
 echo
 echo "The game server is at: $URL"
-if ! grep -qF "$URL" "$REPO_ROOT/poker/online-config.js" 2>/dev/null; then
-  echo "::warning::poker/online-config.js doesn't have this address yet. Put $URL in it so the game can find the server."
+if ! grep -qF "$URL" "$REPO_ROOT/shared/online-config.js" 2>/dev/null; then
+  echo "::warning::shared/online-config.js doesn't have this address yet. Put $URL in it so the games can find the server."
 fi
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   echo "Poker server: \`$URL\`" >> "$GITHUB_STEP_SUMMARY"

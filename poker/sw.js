@@ -1,9 +1,9 @@
 // Offline support: the app's files are saved so it works without internet.
-const CACHE = "poker-v4";
+const CACHE = "poker-v5";
 const FILES = [
-  "./", "index.html", "style.css", "engine.js", "ai.js", "math.js", "view.js", "table-local.js", "table-remote.js", "online-config.js", "app.js", "manifest.webmanifest",
+  "./", "index.html", "style.css", "engine.js", "ai.js", "math.js", "view.js", "table-local.js", "app.js", "manifest.webmanifest",
   "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png",
-  "../shared/cards.css", "../shared/cards.js", "../shared/ui.js",
+  "../shared/cards.css", "../shared/cards.js", "../shared/ui.js", "../shared/table-remote.js", "../shared/online-config.js",
   "../shared/fonts/atkinson-hyperlegible-latin-400-normal.woff2",
   "../shared/fonts/atkinson-hyperlegible-latin-700-normal.woff2",
 ];

@@ -1,0 +1,263 @@
+/* Hearts and Spades layout (shared by hearts/ and spades/). Shared card-game
+   styles are in ../cards.css.
+
+   From the top: the bar, the three other players (to your left, across, to your
+   right), the trick being played with the message box, your hand, the buttons. */
+
+/* ---------- Sizes ----------
+   Your hand: thirteen cards in two rows of seven at most; the trick: four cards,
+   a little smaller. Both are limited by the screen's height too. */
+:root {
+  --hand-w: min(128px, calc((100vw - 90px) / 7.3), calc((100vh - 400px) / 4.3));
+  --trick-w: min(110px, calc(var(--hand-w) * 0.95), calc((100vw - 340px) / 4.6));
+  --act-h: clamp(64px, 9vh, 96px);
+}
+:root[data-size="huge"] {
+  --hand-w: min(160px, calc((100vw - 60px) / 7.1), calc((100vh - 380px) / 4.1));
+}
+@media (max-aspect-ratio: 1/1) and (min-width: 601px) {
+  :root, :root[data-size="huge"] {
+    --hand-w: min(150px, calc((100vw - 70px) / 7.2), calc((100vh - 470px) / 4.2));
+    --trick-w: min(140px, calc((100vw - 80px) / 4.6), calc(var(--hand-w) * 1.05));
+  }
+}
+
+body {
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "top" "seats" "middle" "me" "actions";
+}
+.topbar { grid-area: top; }
+.seats { grid-area: seats; }
+.middle { grid-area: middle; }
+.me { grid-area: me; }
+.actions { grid-area: actions; }
+:root[data-game="hearts"] .only-spades, :root[data-game="spades"] .only-hearts { display: none !important; }
+
+/* ---------- The other players ---------- */
+.seats { display: flex; gap: 10px; padding: 10px 16px 0; }
+.seat {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 10px;
+  background: var(--key-bg);
+  border: 3px solid var(--soft-line);
+  border-radius: 14px;
+  text-align: center;
+  position: relative;
+}
+.seat.turn { border: 5px solid var(--line); }
+.seat.partner { border-style: double; border-width: 6px; }
+.seat.partner.turn { border-style: solid; }
+.seat.winner { border: 5px solid var(--good); }
+.seat-where { font-size: clamp(14px, 1.7vw, 19px); font-weight: 400; color: var(--dim); }
+.seat-name { font-size: clamp(22px, 2.8vw, 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.seat-line { font-size: clamp(17px, 2.2vw, 26px); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.seat-act { font-size: clamp(18px, 2.2vw, 26px); }
+.seat-style.away { color: var(--hearts); }
+.dealer {
+  position: absolute; top: -10px; right: -8px; min-width: 30px; height: 30px; padding: 0 7px;
+  display: flex; align-items: center; justify-content: center; border-radius: 15px;
+  background: var(--fg); color: var(--bg); font-size: 18px;
+}
+
+/* ---------- The trick ---------- */
+.middle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 16px;
+  padding: 8px 16px 0;
+}
+.trick-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.trick-label { margin: 0; font-size: clamp(18px, 2.2vw, 26px); font-weight: 400; min-height: 1.2em; }
+.trick { --card-w: var(--trick-w); display: flex; gap: 10px; }
+.play { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.play .who { font-size: clamp(16px, 2vw, 24px); max-width: calc(var(--card-w) + 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.play.mine .who { color: var(--good); }
+.play .slot {
+  width: var(--card-w); height: calc(var(--card-w) * 1.38);
+  border: 3px dashed var(--soft-line); border-radius: 12px;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  color: var(--dim); font-size: calc(var(--card-w) * 0.17); font-weight: 400; padding: 4px;
+}
+.play.next .slot { border: 4px dashed var(--line); color: var(--fg); }
+.play.won .card { border: 6px solid var(--good); }
+.play.won .who::before { content: "✓ "; color: var(--good); }
+.card.lead-mark { box-shadow: inset 0 0 0 3px var(--soft-line); }
+
+.info-row { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 8px; align-self: stretch; }
+.info-row .info-btn { flex: 1 1 auto; }
+.info-btns { display: flex; flex-wrap: wrap; gap: 8px; flex: none; }
+.info-row .message {
+  min-height: 2.6em;
+  max-height: calc(var(--trick-w) * 1.38 - 10px);
+  overflow-y: auto;
+  align-items: flex-start;
+  font-size: clamp(20px, 2.4vw, 30px);
+}
+
+/* ---------- Your hand ---------- */
+.me {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  min-height: 0;
+}
+.hand {
+  --card-w: var(--hand-w);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 8px;
+  max-width: calc(var(--hand-w) * 7 + 8px * 6 + 4px);
+  padding-top: calc(var(--hand-w) * 0.12);
+}
+.hand .card.no { opacity: 0.35; }
+.me.turn .hand .card:not(.no) { border-color: var(--line); }
+.me.turn .hand .card.selected { border-color: var(--line); }
+.me-status {
+  background: none; border: 0; padding: 0;
+  font-size: clamp(20px, 2.6vw, 30px); font-weight: 400; text-align: center;
+}
+.act.go:disabled, .act:disabled { opacity: 0.45; cursor: default; }
+
+/* ---------- Bid ---------- */
+.bid-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; }
+.bid-grid .big-btn { min-height: 96px; font-size: clamp(30px, 4.4vw, 46px); padding: 6px; }
+.bid-grid .big-btn small { display: block; font-size: 0.45em; font-weight: 400; }
+.bid-grid .big-btn.suggested { border-color: var(--good); border-width: 6px; }
+
+/* ---------- Tricks this hand ---------- */
+.tricks-list { display: flex; flex-direction: column; gap: 12px; font-size: clamp(20px, 2.6vw, 28px); }
+.trick-row { padding: 10px 14px; background: var(--key-bg); border: 3px solid var(--soft-line); border-radius: 14px; display: flex; flex-direction: column; gap: 8px; }
+.trick-row h3 { margin: 0; font-size: 1.05em; }
+.trick-row .plays { --card-w: 60px; display: flex; flex-wrap: wrap; gap: 8px; }
+.trick-row .play .who { font-size: 18px; }
+.note-cards { --card-w: min(90px, 18vw); display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+/* ---------- Scores ---------- */
+.table-scroll { overflow-x: auto; }
+.score-table { border-collapse: collapse; width: 100%; font-size: clamp(20px, 2.6vw, 30px); }
+.score-table th, .score-table td { padding: 6px 8px; border-top: 2px solid var(--soft-line); text-align: center; }
+.score-table th { font-size: 0.85em; }
+.score-table td.label, .score-table th.label { text-align: left; }
+.score-table tr.total td { font-weight: 700; border-top: 4px solid var(--line); }
+.score-table td.you, .score-table th.you { color: var(--good); }
+.score-table td.bad { color: var(--hearts); }
+.score-table small { display: block; font-size: 0.7em; font-weight: 400; }
+
+/* ---------- The result of a hand ---------- */
+.outcome {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 8;                      /* above the table, below panels and the big card */
+  width: min(620px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 18px 16px;
+  background: var(--bg);
+  border: 6px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55);
+  text-align: center;
+}
+.outcome[hidden] { display: none; }
+.outcome.won { border-color: var(--good); }
+.outcome.lost { border-color: var(--hearts); }
+.outcome-head { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-size: clamp(34px, 6vw, 60px); font-weight: 700; line-height: 1.1; }
+.outcome.won .outcome-head { color: var(--good); }
+.outcome-sub { margin: 0; font-size: clamp(24px, 3.6vw, 38px); font-weight: 700; }
+.outcome-cards { --card-w: min(84px, 16vw); display: flex; gap: 6px; justify-content: center; }
+.outcome-cards[hidden], .outcome-pots[hidden] { display: none; }
+.outcome-caption { margin: -4px 0 0; font-size: clamp(16px, 2vw, 20px); color: var(--dim); }
+.outcome-caption[hidden] { display: none; }
+.outcome-pots { margin: 0; padding: 0; list-style: none; font-size: clamp(18px, 2.4vw, 24px); }
+.outcome-chips { margin: 0; font-size: clamp(26px, 4vw, 40px); font-weight: 700; }
+.outcome.lost .outcome-chips { color: var(--hearts); }
+.outcome.won .outcome-chips { color: var(--good); }
+.outcome-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 4px; }
+.outcome-btns .big-btn { font-size: clamp(20px, 2.8vw, 28px); }
+
+
+/* ---------- Playing with friends ---------- */
+.friends-intro { margin: 0; font-size: clamp(22px, 2.8vw, 30px); line-height: 1.35; }
+.field { display: grid; gap: 6px; font-size: clamp(24px, 3vw, 32px); font-weight: 700; }
+.big-input {
+  font: inherit; font-size: clamp(28px, 4vw, 40px); padding: 10px 16px; min-height: 72px;
+  background: var(--key-bg); color: var(--fg); border: 4px solid var(--soft-line); border-radius: 14px; width: 100%;
+}
+.big-input:focus { border-color: var(--fg); outline: none; }
+.code-input { text-transform: uppercase; letter-spacing: 0.25em; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.friends-status { margin: 0; font-size: clamp(24px, 3vw, 32px); font-weight: 700; line-height: 1.35; }
+.friends-status:empty { display: none; }
+.lobby-code { margin: 0; font-size: clamp(28px, 4vw, 42px); }
+.lobby-code strong { letter-spacing: 0.2em; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.3em; }
+.lobby-link { word-break: break-all; user-select: all; }
+.lobby-seats { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lobby-seats li {
+  font-size: clamp(26px, 3.4vw, 36px); padding: 10px 16px; border: 3px solid var(--soft-line); border-radius: 12px;
+  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.lobby-seats li small { color: var(--dim); font-size: 0.75em; }
+.lobby-seats li.you { border-color: var(--fg); }
+.act.clock { font-variant-numeric: tabular-nums; min-width: 4.2em; }
+.act.clock.low { border-color: var(--hearts); color: var(--hearts); }
+.seat-style.away { color: var(--hearts); }
+
+
+/* ---------- A short note on screen: hints, chips, a player's seat ---------- */
+.note-pop {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  z-index: 9;                      /* above the result box, below panels and the big card */
+  width: min(620px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 18px; background: var(--bg); border: 6px solid var(--line); border-radius: 22px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55); text-align: center;
+}
+.note-pop[hidden], .note-title[hidden] { display: none; }
+.note-title { margin: 0; font-size: clamp(32px, 5.5vw, 52px); line-height: 1.1; }
+.note-body { display: flex; flex-direction: column; gap: 8px; font-size: clamp(24px, 3.6vw, 36px); line-height: 1.3; }
+.note-body p { margin: 0; }
+.note-body p.lead { font-weight: 700; }
+.note-pop .big-btn { min-width: min(100%, 260px); }
+
+/* ---------- Phones ---------- */
+@media (max-width: 600px) {
+  :root, :root[data-size="huge"] {
+    --hand-w: min(100px, calc((100vw - 40px) / 5.4), calc((100vh - 380px) / 4.4));
+    --trick-w: min(76px, calc((100vw - 60px) / 4.4));
+  }
+  .seats { gap: 6px; padding: 6px 8px 0; }
+  .seat { padding: 4px 4px; border-width: 2px; }
+  .seat-name { font-size: 17px; }
+  .seat-line, .seat-act { font-size: 14px; }
+  .seat-where { display: none; }
+  .dealer { min-width: 24px; height: 24px; padding: 0 5px; font-size: 14px; top: -8px; right: -6px; }
+  .middle { flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 6px 8px 0; }
+  .trick { gap: 6px; }
+  .info-row { flex: none; width: 100%; gap: 6px; }
+  .info-row .message { max-height: 4.2em; font-size: 17px; padding: 6px 8px; }
+  .info-btns { flex-direction: row; gap: 6px; }
+  .info-btns .info-btn { flex: 1 1 0; white-space: nowrap; font-size: 15px; padding: 4px 6px; }
+  .hand { max-width: calc(var(--hand-w) * 5 + 8px * 4 + 4px); gap: 8px 6px; }
+  .me { padding: 4px 6px; gap: 4px; }
+  .me-status { font-size: 16px; }
+  .actions { padding: 6px 8px 10px; gap: 8px; }
+  .act { font-size: 19px; padding: 4px 6px; }
+  .bid-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .bid-grid .big-btn { min-height: 72px; font-size: 28px; }
+}

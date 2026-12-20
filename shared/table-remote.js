@@ -1,9 +1,11 @@
 /* The online table: the game runs on the server (server/poker), with friends on
-   other devices. It sends the same frames as the offline table (table-local.js),
-   so the screen plays them back the same way.
+   other devices. It sends the same frames as the offline tables (poker/table-local.js,
+   shared/tricks/table-local.js), so the screen plays them back the same way. Used by
+   poker, hearts and spades; "game" says which (the server refuses an invitation to
+   another game's table).
 
-   Usage: const table = RemoteTable.create({ url, load, save, onFrames, onLobby, onStatus, onError });
-          table.create({ name, computers }), table.join({ code, name }), table.start({ computers }),
+   Usage: const table = RemoteTable.create({ url, game, load, save, onFrames, onLobby, onStatus, onError });
+          table.create({ name, computers }), table.join({ code, name }), table.start({ computers, partners, target }),
           table.act(action), table.nextHand(), table.leave(), table.resume()
           table.hasGame(), table.current(), table.lobby, table.code, table.deadline() (this device's clock)
    onFrames(frames, { reset }) — reset: true means "this is the table as it is now; drop anything queued"
@@ -29,6 +31,7 @@
     const onStatus = opts.onStatus || noop, onError = opts.onError || noop;
     const WS = opts.WebSocket || root.WebSocket;
     const url = opts.url;
+    const game = opts.game;                // "poker", "hearts" or "spades"; none means poker
 
     let st = load("online", null);         // { code, token, seat, name } once you have a seat
     let ws = null, status = "offline", backoff = 1000, retryTimer = null, pingTimer = null;
@@ -125,6 +128,8 @@
         }
         case "lobby":
           lobby = m.lobby;
+          // Seats can move when a game starts (spades partners).
+          if (st && typeof lobby.you === "number" && st.seat !== lobby.you) { st.seat = lobby.you; persist(); }
           onLobby(lobby);
           clock(m);
           break;
@@ -165,10 +170,10 @@
       hasSeat: () => !!(st && st.token),
       current: () => view,
       deadline: () => deadline,
-      create(o) { st = null; persist(); raw({ op: "create", name: o.name, computers: o.computers }); },
-      join(o) { st = null; persist(); raw({ op: "join", code: o.code, name: o.name }); },
+      create(o) { st = null; persist(); raw({ op: "create", name: o.name, computers: o.computers, game, target: o.target }); },
+      join(o) { st = null; persist(); raw({ op: "join", code: o.code, name: o.name, game }); },
       resume() { mine({ op: "resume" }); },
-      start(o) { mine({ op: "start", computers: o && o.computers }); },
+      start(o) { mine({ op: "start", computers: o && o.computers, partners: o && o.partners, target: o && o.target }); },
       act(action) { mine({ op: "act", action }); },
       nextHand() {
         mine({ op: "next" });

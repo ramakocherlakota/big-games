@@ -3,7 +3,7 @@
    (table-local.js, offline against the computer) runs the game and sends "frames",
    { view, events }, where the view is only what your seat may see (view.js). Frames
    are played back one move at a time. Playing with friends, the table is on a server
-   (table-remote.js, server/poker) and sends the same frames. Rules are in engine.js, the computer players
+   (../shared/table-remote.js, server/poker) and sends the same frames. Rules are in engine.js, the computer players
    and the hand review in ai.js, exact counts in math.js, shared pieces (speech,
    cards, panels, settings) in ../shared. Progress is kept in localStorage. */
 (function () {
@@ -18,7 +18,7 @@
   let ME = 0;                      // your seat: comes with each view
   // "local": against the computer on this device. "online": a table with friends, on the server.
   let mode = load("mode", "local");
-  const SERVER = new URLSearchParams(location.search).get("server") || window.POKER_SERVER || "";
+  const SERVER = new URLSearchParams(location.search).get("server") || window.GAME_SERVER || "";
   let lobby = null;                // online: who's at the table
   let waitingNext = false;         // online: you pressed Next hand, others haven't yet
   const OPPONENTS = [
@@ -1395,7 +1395,7 @@
 
   // ---------- Playing with friends ----------
   function remoteTable() {
-    return window.RemoteTable.create({ url: SERVER, load, save, onFrames, onLobby, onStatus, onError: onOnlineError });
+    return window.RemoteTable.create({ url: SERVER, game: "poker", load, save, onFrames, onLobby, onStatus, onError: onOnlineError });
   }
   // A row of number buttons, like the settings choices.
   function choiceRow(el, max, value, onPick) {

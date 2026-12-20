@@ -176,7 +176,7 @@ Resources:
 
 Outputs:
   WebSocketUrl:
-    Description: Put this in poker/online-config.js
+    Description: Put this in shared/online-config.js
     Value: !Sub "wss://${Api}.execute-api.${AWS::Region}.amazonaws.com/${Stage}"
   FunctionName:
     Value: !Ref Function

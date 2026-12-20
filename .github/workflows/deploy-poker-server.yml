@@ -13,6 +13,9 @@ on:
       - "poker/ai.js"
       - "poker/view.js"
       - "shared/cards.js"
+      - "shared/tricks/engine.js"
+      - "shared/tricks/ai.js"
+      - "shared/tricks/view.js"
       - ".github/workflows/deploy-poker-server.yml"
   workflow_dispatch:
 
@@ -34,7 +37,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
         working-directory: server/poker
       - name: Game tests
-        run: for f in poker/test/*.test.js; do node "$f"; done
+        run: |
+          for f in poker/test/*.test.js; do node "$f"; done
+          node shared/tricks/test/tricks.test.js
       - name: Server tests
         run: npm test
         working-directory: server/poker

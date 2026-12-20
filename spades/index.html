@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en" data-theme="yellow" data-size="large" data-game="spades">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Spades</title>
+  <meta name="description" content="Spades with a partner, against computer players or with friends, with giant cards, spoken play and hints, for low vision.">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Spades">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="../shared/cards.css">
+  <link rel="stylesheet" href="../shared/tricks/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <button id="btn-score" class="bar-btn score-btn" type="button"><span id="score-text"></span></button>
+    <button id="btn-hint" class="bar-btn" type="button"><span class="bar-icon" aria-hidden="true">💡</span> <span>Hint</span></button>
+    <button id="btn-tricks" class="bar-btn" type="button"><span class="bar-icon" aria-hidden="true">📜</span> <span>Tricks</span></button>
+    <button id="btn-menu" class="bar-btn" type="button"><span class="bar-icon" aria-hidden="true">⚙</span> <span>Menu</span></button>
+  </header>
+
+  <section id="seats" class="seats" aria-label="The other players"></section>
+
+  <section class="middle">
+    <div class="trick-wrap">
+      <p id="trick-label" class="trick-label"></p>
+      <div id="trick" class="trick" aria-label="Cards played to this trick"></div>
+    </div>
+    <div class="info-row">
+      <div class="info-btns">
+        <button id="btn-info" class="hand-label info-btn" type="button"></button>
+        <button id="btn-scores" class="hand-label info-btn" type="button">🏁 Scores</button>
+      </div>
+      <button id="message" class="message" type="button" aria-live="polite"></button>
+    </div>
+  </section>
+
+  <section class="me">
+    <div id="hand" class="hand" aria-label="Your cards"></div>
+    <button id="me-status" class="me-status" type="button"></button>
+  </section>
+
+  <nav id="actions" class="actions"></nav>
+
+  <div id="note-pop" class="note-pop" role="dialog" aria-live="assertive" aria-labelledby="note-title" hidden>
+    <h2 id="note-title" class="note-title" hidden></h2>
+    <div id="note-body" class="note-body"></div>
+    <div id="note-cards" class="note-cards" hidden></div>
+    <button id="btn-note-ok" class="big-btn primary" type="button">OK</button>
+  </div>
+
+  <div id="outcome" class="outcome" role="dialog" aria-live="assertive" aria-label="How the hand ended" hidden>
+    <button id="outcome-head" class="outcome-head" type="button"></button>
+    <p id="outcome-sub" class="outcome-sub"></p>
+    <table id="outcome-table" class="score-table"></table>
+    <div class="outcome-btns">
+      <button id="btn-outcome-next" class="big-btn primary" type="button">Next hand</button>
+      <button id="btn-outcome-scores" class="big-btn" type="button">All the scores</button>
+      <button id="btn-outcome-ok" class="big-btn" type="button">OK, show the table</button>
+    </div>
+  </div>
+
+  <!-- Full-screen panels -->
+  <div id="panel-bid" class="panel" hidden>
+    <div class="panel-body">
+      <div class="panel-head">
+        <h2>How many tricks?</h2>
+        <button class="big-btn close" data-close type="button">Cancel</button>
+      </div>
+      <p id="bid-context" class="note"></p>
+      <div id="bid-grid" class="bid-grid"></div>
+      <p class="note">Nil means you bid to take no tricks at all: 100 points if you take none, minus 100 if you take any. Your partner's bid is separate.</p>
+      <button id="btn-bid-hint" class="big-btn wide" type="button">💡 What should I bid?</button>
+    </div>
+  </div>
+
+  <div id="panel-tricks" class="panel" hidden>
+    <div class="panel-body">
+      <div class="panel-head">
+        <h2>Tricks this hand</h2>
+        <button class="big-btn close" data-close type="button">Close</button>
+      </div>
+      <div id="tricks-list" class="tricks-list"></div>
+    </div>
+  </div>
+
+  <div id="panel-scores" class="panel" hidden>
+    <div class="panel-body">
+      <div class="panel-head">
+        <h2>Scores</h2>
+        <button class="big-btn close" data-close type="button">Close</button>
+      </div>
+      <p id="scores-summary" class="summary"></p>
+      <button id="btn-scores-hear" class="big-btn wide speech-only" type="button">🔊 Read it to me</button>
+      <div class="table-scroll"><table id="scores-table" class="score-table"></table></div>
+      <p id="scores-rule" class="note"></p>
+    </div>
+  </div>
+
+  <div id="panel-menu" class="panel" hidden>
+    <div class="panel-body">
+      <div class="panel-head">
+        <h2>Menu</h2>
+        <button class="big-btn close" data-close type="button">Close</button>
+      </div>
+
+      <button id="btn-new" class="big-btn primary wide" type="button">Start a new game</button>
+      <button id="btn-help" class="big-btn wide" type="button">🔊 How to play</button>
+      <button id="btn-friends" class="big-btn wide" type="button">👥 Play with friends</button>
+
+      <div class="setting">
+        <h3>Play to</h3>
+        <div class="choices" data-setting="target">
+          <button type="button" data-value="500">500 points</button>
+          <button type="button" data-value="300">300 points</button>
+          <button type="button" data-value="200">200 points (a short game)</button>
+        </div>
+        <p class="note">The first team to reach this score wins (or a team that falls to minus 200 loses). Takes effect when you start a new game.</p>
+      </div>
+
+      <div class="setting">
+        <h3>How fast the others play</h3>
+        <div class="choices" data-setting="pace">
+          <button type="button" data-value="slow">Slow</button>
+          <button type="button" data-value="normal">Normal</button>
+          <button type="button" data-value="fast">Fast</button>
+        </div>
+      </div>
+
+      <div class="setting">
+        <h3>Colors</h3>
+        <div class="choices" data-setting="theme">
+          <button type="button" data-value="yellow">Yellow on black</button>
+          <button type="button" data-value="white">White on black</button>
+          <button type="button" data-value="light">Black on white</button>
+        </div>
+      </div>
+
+      <div class="setting">
+        <h3>Card size</h3>
+        <div class="choices" data-setting="size">
+          <button type="button" data-value="large">Large</button>
+          <button type="button" data-value="huge">Huge</button>
+        </div>
+      </div>
+
+      <div class="setting">
+        <h3>Speech</h3>
+        <div class="choices" data-setting="silent">
+          <button type="button" data-value="false">🔊 Speech on</button>
+          <button type="button" data-value="true">🔇 Play silently</button>
+        </div>
+        <p class="note">When playing silently, hints and the other things the game would say are shown in the message box instead.</p>
+        <div class="choices speech-only" data-setting="speakCards">
+          <button type="button" data-value="true">Say each card I tap</button>
+          <button type="button" data-value="false">Stay quiet when I tap</button>
+        </div>
+        <div class="choices speech-only" data-setting="autoSpeak">
+          <button type="button" data-value="true">Read every move aloud</button>
+          <button type="button" data-value="false">Only when asked</button>
+        </div>
+      </div>
+
+      <div class="setting speech-only">
+        <h3>Speaking speed</h3>
+        <div class="choices" data-setting="rate">
+          <button type="button" data-value="0.7">Slow</button>
+          <button type="button" data-value="0.85">Medium</button>
+          <button type="button" data-value="1">Normal</button>
+        </div>
+      </div>
+
+      <div class="setting speech-only">
+        <h3>Voice</h3>
+        <select id="voice-select" class="voice-select"></select>
+        <button id="btn-test-voice" class="big-btn" type="button">🔊 Test voice</button>
+        <p class="note">To try other voices on iPad or iPhone: Settings → Accessibility → Read &amp; Speak → Voices → English. Safari often doesn’t offer downloaded “Enhanced” or “Premium” voices to web games, so they may not appear in this list. If one does, it’s chosen automatically.</p>
+      </div>
+
+      <p id="menu-stats" class="note"></p>
+      <p class="note version">Version 2026-12-20a</p>
+    </div>
+  </div>
+
+  <div id="panel-friends" class="panel" hidden>
+    <div class="panel-body">
+      <div class="panel-head">
+        <h2>Play with friends</h2>
+        <button class="big-btn close" data-close type="button">Close</button>
+      </div>
+      <p class="friends-intro">Sit at the same table with friends, each on their own phone or computer. Start a table and send them the invitation, or join a friend's table. Computer players fill the empty seats, up to four.</p>
+      <p id="friends-off" class="friends-status" hidden>Playing with friends isn't switched on yet.</p>
+      <label class="field"><span>Your name</span>
+        <input id="friends-name" class="big-input" maxlength="20" autocomplete="nickname" autocapitalize="words" enterkeyhint="done"></label>
+      <div class="setting">
+        <h3>Start a table</h3>
+        <button id="btn-friends-create" class="big-btn primary wide" type="button">Start a table for friends</button>
+      </div>
+      <div class="setting">
+        <h3>Join a friend's table</h3>
+        <label class="field"><span>Table code</span>
+          <input id="friends-code" class="big-input code-input" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"></label>
+        <button id="btn-friends-join" class="big-btn primary wide" type="button">Join</button>
+      </div>
+      <p id="friends-status" class="friends-status" role="status"></p>
+    </div>
+  </div>
+
+  <div id="panel-lobby" class="panel" hidden>
+    <div class="panel-body">
+      <div class="panel-head">
+        <h2>Your table</h2>
+        <button id="btn-lobby-close" class="big-btn close" type="button" hidden>Close</button>
+      </div>
+      <p class="lobby-code">Table code: <strong id="lobby-code"></strong></p>
+      <div id="lobby-invite">
+        <button id="btn-lobby-share" class="big-btn primary wide" type="button">📤 Send the invitation</button>
+        <p class="note">Or tell your friends to open Spades, tap Menu, Play with friends, and enter the code. The link: <span id="lobby-link" class="lobby-link"></span></p>
+      </div>
+      <h3>At the table</h3>
+      <ul id="lobby-seats" class="lobby-seats"></ul>
+      <div id="lobby-host" class="setting">
+        <div id="lobby-partners" class="choices" hidden>
+          <button type="button" data-partners="true">Sit as partners</button>
+          <button type="button" data-partners="false">Play against each other</button>
+        </div>
+        <button id="btn-lobby-start" class="big-btn primary wide" type="button">Start the game</button>
+      </div>
+      <p id="lobby-wait" class="friends-status"></p>
+      <p id="lobby-status" class="friends-status" role="status"></p>
+      <button id="btn-lobby-leave" class="big-btn wide" type="button">Leave this table</button>
+    </div>
+  </div>
+
+  <div id="panel-confirm" class="panel" hidden>
+    <div class="panel-body center">
+      <p id="confirm-text" class="big-title">Start a new game? The scores go back to 0.</p>
+      <button id="btn-confirm-yes" class="big-btn primary" type="button">Yes, new game</button>
+      <button class="big-btn" data-close type="button">No, keep playing</button>
+    </div>
+  </div>
+
+  <script src="../shared/cards.js"></script>
+  <script src="../shared/ui.js"></script>
+  <script src="../shared/tricks/engine.js"></script>
+  <script src="../shared/tricks/ai.js"></script>
+  <script src="../shared/tricks/view.js"></script>
+  <script src="../shared/tricks/table-local.js"></script>
+  <script src="../shared/table-remote.js"></script>
+  <script src="../shared/online-config.js"></script>
+  <script src="../shared/tricks/app.js"></script>
+</body>
+</html>

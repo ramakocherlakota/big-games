@@ -11,6 +11,8 @@ no server or account.
 | [Gin Rummy](gin/) | Standard gin rummy against the computer. Giant cards, spoken moves, hints. |
 | [Cribbage](cribbage/) | Two-player cribbage against the computer, to 121. Spoken counting, a pegboard. |
 | [Texas Hold'em](poker/) | No-limit hold'em against 1–5 computer players, with a "What did I do wrong?" review. |
+| [Hearts](hearts/) | Hearts against three computer players, or with friends. Passing, shooting the moon, hints. |
+| [Spades](spades/) | Partnership spades with bidding, nil and bags, against the computer or with friends. |
 
 ## Layout
 
@@ -162,7 +164,7 @@ The screen (`poker/app.js`) never touches the real game. A *table* runs the game
 what your seat may see (no deck, other players' cards only once shown, the computer
 players' reasoning only for players who showed). The screen plays frames back at a
 comfortable pace. `poker/table-local.js` is the offline table: the engine and the
-computer players in the browser, saved in localStorage. `poker/table-remote.js` is the
+computer players in the browser, saved in localStorage. `shared/table-remote.js` is the
 table for games with friends: the same frames, from the server below. `node poker/test/view.test.js` checks that views
 give nothing away, including a "swap test": two games that differ only in hidden cards
 must look identical to your seat, move for move, until those cards are shown.
@@ -194,6 +196,11 @@ against the computer, except that "Why did they bet like that?" is only for comp
 
 #### The server (`server/poker/`)
 
+The same server also hosts Hearts and Spades (below): `kinds.js` says, for each game, how
+its table is made, who may move now, how a computer or an absent person moves and what each
+seat may see; `game.js` (seats, turns, deadlines) is the same for all three. A game record's
+`type` says which game it is (none means poker).
+
 ```
 browser ──WebSocket──► API Gateway ──► Lambda (server/poker/handler.js) ──► DynamoDB
 ```
@@ -215,12 +222,14 @@ across everyone). A few evenings of poker a month should cost cents.
 Tests (no AWS needed): `cd server/poker && npm install && npm test` — 150 hands with three
 people and two computer players checking chips, that nobody ever receives another
 player's cards early, out-of-turn and bad messages, missed turns and sitting out,
-simultaneous presses, reconnecting, and the Lambda handler against fake AWS services.
+simultaneous presses, reconnecting, and the Lambda handler against fake AWS services;
+`test/tricks.test.js` plays whole games of Hearts and Spades with friends (passing at
+once, partners, invitations for the wrong game, sitting out).
 
 Trying it locally: `cd server/poker && npm run dev` (a WebSocket server on port 8787 with
 the same code; `POKER_TURN_MS=6000` for short turns), serve the repo with
 `python3 -m http.server 8765`, and open `http://localhost:8765/poker/?server=ws://localhost:8787`
-in two browsers.
+(or `/hearts/`, `/spades/`) in two browsers.
 
 #### Deploying it
 
@@ -242,8 +251,51 @@ with GitHub's OIDC, so no AWS keys are stored in GitHub. One-time setup:
    tags, or the budget has nothing to count. (It can take a day for the tag to appear there.)
 3. Run the workflow (Actions → Deploy poker server → Run workflow). Its summary shows the
    server's address, `wss://….execute-api.us-east-1.amazonaws.com/prod`. Put it in
-   `poker/online-config.js`; until then the game says playing with friends isn't
+   `shared/online-config.js` (used by poker, hearts and spades); until then the games say playing with friends isn't
    switched on yet.
+
+## Hearts and Spades
+
+Four players, thirteen cards each, follow suit, the highest card of the suit led takes the
+trick. You play against three computer players (Rose, Hank and Mae), or with friends.
+
+- **Hearts**: pass 3 cards (left, right, across, then no passing), the 2 of clubs leads, no
+  points on the first trick, hearts can't be led until broken. Each heart is 1 point, the
+  queen of spades 13; take all 26 (shoot the moon) and everyone else gets 26. The game
+  ends at 100 (or 50, Menu → Play to) and the lowest score wins.
+- **Spades**: you and the player across are partners. Everyone bids how many tricks they'll
+  take (or nil, none at all); spades are trumps and can't be led until broken. Making the
+  team's bid scores 10 a trick plus 1 per extra trick (a bag); falling short loses 10 a
+  trick; every 10 bags costs 100; nil is ±100 (a nil bidder's tricks count as bags). First
+  team to 500 (or 300 or 200) wins; a team at −200 loses.
+
+The screen: the three other players across the top (on your left, across, on your right;
+your Spades partner with a double border), each with cards left, tricks and points or bid;
+the trick in the middle in playing order with each card's player under it and the next
+player's place outlined (a finished trick stays up for a moment with the winner outlined);
+your hand in up to two rows, with cards you may not play dimmed (tapping one says why).
+Tap a card, then **Play**. Passing: tap 3 cards, then **Pass**; the cards you received are
+marked NEW until the first trick ends. Bidding: **Make your bid…** opens big number buttons
+0 (nil) to 13. **Hint** chooses for you and says why (from the computer players' own
+reasoning). **Tricks** shows every trick of the hand; **Scores** every hand's score. Every
+move is read aloud; same speech, silent mode, themes, sizes and phone layout as the other
+card games.
+
+The code is shared by both apps (`hearts/` and `spades/` hold only the page, icons and
+service worker): `shared/tricks/engine.js` (the rules of both games),
+`ai.js` (the computer players, which use only their own cards and what's been played, and
+give the Hint), `view.js` (what one seat may see: other hands become card counts),
+`table-local.js` (the offline table) and `app.js` (the screen, the same frames model as
+poker). `node shared/tricks/test/tricks.test.js` checks the rules, passing, scoring (moon,
+sets, bags, nil), that views give nothing away (including a swap test), whole games through
+the offline table, and that the computer players beat random play (Hearts: about 26 points
+a game against 90; Spades: 59 games in 60).
+
+**With friends**: Menu → Play with friends works as in poker, on the same server. The game
+always has four seats; computer players fill the empty ones. In Spades, two friends can
+choose to sit as partners. When you pass cards in Hearts, everyone chooses at once. If time
+runs out (a minute a move), or you're sitting out, the computer plays your move for you.
+An invitation only works in the game it was made for.
 
 ## Cribbage
 

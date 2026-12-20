@@ -1,0 +1,1014 @@
+/* Hearts and Spades, built for low vision: the screen. The page says which game
+   (<html data-game="hearts|spades">). Made like the poker game: the screen never
+   touches the real game. A table runs it and sends frames, { view, events }, where
+   the view is only what your seat may see (view.js): the offline table
+   (table-local.js) against three computer players, or the table with friends on the
+   server (../table-remote.js, server/poker). Frames are played back one move at a
+   time. Rules in engine.js, computer players and hints in ai.js, shared pieces
+   (speech, cards, panels, settings) in ../ui.js and ../cards.js. */
+(function () {
+  "use strict";
+  const T = window.Tricks;
+  const AI = window.TricksAI;
+  const Cards = window.Cards;
+  const GAME = document.documentElement.dataset.game === "spades" ? "spades" : "hearts";
+  const HEARTS = GAME === "hearts";
+  const TITLE = HEARTS ? "Hearts" : "Spades";
+  const ui = window.CardUI.create({ prefix: GAME + ".v1.", defaults: { pace: "normal", target: T.TARGETS[GAME][0] } });
+  const { settings, load, save, speak, stopSpeech, cardEl, showZoom, openPanel, closePanels } = ui;
+
+  let ME = 0;
+  let mode = load("mode", "local");
+  const SERVER = new URLSearchParams(location.search).get("server") || window.GAME_SERVER || "";
+  let lobby = null;
+  let waitingNext = false;
+  const OPPONENTS = [{ name: "Rose" }, { name: "Hank" }, { name: "Mae" }];
+  const PACE = { slow: 2300, normal: 1400, fast: 700 };
+  const stats = Object.assign({ games: 0, won: 0, hands: 0 }, load("stats", {}));
+  /* What the screen keeps: shown (the view on screen), queue (frames still to play),
+     msg, sel (cards you've chosen), hold (a finished trick left showing for a moment). */
+  let game = null;
+  let table = null;
+  let playTimer = null;
+  let holdTimer = null;
+  let speechUntil = 0;
+  let sending = false;             // online: a move sent, waiting for the server
+
+  const $ = (id) => document.getElementById(id);
+  const t = () => game.shown;
+  const name = Cards.cardName;
+  const lname = (c) => name(c).replace(/^./, (x) => x.toLowerCase());
+  const short = Cards.shortName;
+  const list = Cards.list;
+  const plural = Cards.plural;
+  const suitWord = (s) => Cards.SUITS[s].replace(/s$/, "");
+  const fmt = (n) => n.toLocaleString("en-US");
+  const screenKey = () => (mode === "online" ? "screen-online" : "screen");
+  const persist = () => save(screenKey(), Object.assign({}, game, { sel: [] }));
+  const freshScreen = () => ({ shown: null, queue: [], msg: "", sel: [], hold: false });
+  const who = (i) => (i === ME ? "You" : t().players[i].name);
+  const whoLower = (i) => (i === ME ? "you" : t().players[i].name);
+  const narrow = () => window.innerWidth < 600;
+  const infoShown = () => (settings.showInfo === null ? !narrow() : settings.showInfo);
+  const rel = (i) => (i - ME + 4) % 4;                  // 1 left, 2 across, 3 right
+  const WHERE = ["", "On your left", "Across from you", "On your right"];
+  const partnerOf = (i) => (i + 2) % 4;
+  const isPartner = (i) => !HEARTS && i === partnerOf(ME);
+  const over = () => T.isOver(t());
+  const myTurn = () => !game.queue.length && T.pending(t()).includes(ME) && !(t().phase === "pass" && t().players[ME].picked);
+  const dirTo = (dir) => (dir === "left" ? 1 : dir === "right" ? 3 : 2);
+
+  function say(text) {
+    if (!settings.autoSpeak || settings.silent || !text) return;
+    speak(text);
+    const rate = Number(settings.rate) || 0.85;
+    const pieces = text.split(/[|.!?]/).filter((x) => x.trim()).length;
+    speechUntil = Date.now() + (text.length * 62 + pieces * 330) / rate;
+  }
+  function tell(text) {
+    if (settings.silent) setMessage(text.replace(/\s*\|\s*/g, " "));
+    else speak(text);
+  }
+  // A short note on screen, read aloud too. " | " separates paragraphs. Cards, if given, are shown big.
+  function note(text, title, cards) {
+    const paras = text.split(/\s*\|\s*/).filter(Boolean);
+    $("note-body").replaceChildren(...paras.map((x, k) => {
+      const p = document.createElement("p");
+      if (title && k === 0) p.className = "lead";
+      p.textContent = x;
+      return p;
+    }));
+    $("note-title").textContent = title || "";
+    $("note-title").hidden = !title;
+    $("note-cards").replaceChildren(...(cards || []).map((c) => cardWithZoom(c)));
+    $("note-cards").hidden = !(cards && cards.length);
+    $("note-pop").hidden = false;
+    if (!settings.silent) speak(text);
+  }
+  function hideNote() { $("note-pop").hidden = true; }
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  // ---------- The flow of the game ----------
+  function newGame() {
+    stopPlayback();
+    hideOutcome();
+    game.queue = [];
+    game.sel = [];
+    closePanels();
+    table.newGame({ target: Number(settings.target) });
+  }
+  function nextHand() {
+    if (game.queue.length || !over()) return;
+    hideOutcome();
+    closePanels();
+    if (mode === "online") { waitingNext = true; render(); }
+    table.nextHand();
+  }
+  function send(action) {
+    if (!myTurn()) return;
+    if (mode === "online" && sending) return;
+    if (mode === "online") sending = true;
+    game.sel = [];
+    table.act(action);
+  }
+
+  // ---------- Playing frames back ----------
+  let playDelay = null;            // tests can make the others play instantly
+  function onFrames(frames, o) {
+    if (!frames.length) return;
+    sending = false;
+    if (o && o.reset) {
+      stopPlayback();
+      game.queue = [];
+      const first = !game.shown;
+      game.shown = frames[frames.length - 1].view;
+      ME = game.shown.me;
+      game.hold = false;
+      if (first || !over()) hideOutcome();
+      closeLobbyIfPlaying();
+      render();
+      persist();
+      return;
+    }
+    closeLobbyIfPlaying();
+    game.queue.push(...frames);
+    persist();
+    if (!playTimer) playNext();
+  }
+  function playNext() {
+    playTimer = null;
+    const f = game.queue.shift();
+    if (!f) return;
+    const trickDone = showFrame(f);
+    if (game.queue.length) {
+      const base = PACE[settings.pace] || 1400;
+      const wait = Math.max(trickDone ? base * 1.6 : base, speechUntil - Date.now() + 250);
+      playTimer = setTimeout(playNext, playDelay === null ? wait : playDelay);
+    }
+  }
+  function stopPlayback() {
+    clearTimeout(playTimer);
+    playTimer = null;
+  }
+
+  // Put one frame on screen. Returns true if it finished a trick.
+  function showFrame(f) {
+    if (f.events.length) hideNote();
+    const before = game.shown;
+    game.shown = f.view;
+    ME = f.view.me;
+    let trickDone = false;
+    for (const e of f.events) {
+      if (e.type === "hand") { waitingNext = false; game.sel = []; }
+      if (e.type === "trick") trickDone = true;
+    }
+    // A finished trick stays on the table for a moment, so everyone can see who took it.
+    clearTimeout(holdTimer);
+    game.hold = trickDone && !over();
+    if (game.hold) {
+      const base = PACE[settings.pace] || 1400;
+      holdTimer = setTimeout(() => { game.hold = false; if (game.shown) renderMiddle(); }, playDelay === null ? base * 1.6 : 0);
+    }
+    if (before && before.phase !== f.view.phase) game.sel = [];
+    afterMove(f.events);
+    return trickDone;
+  }
+
+  function afterMove(events) {
+    const told = narrate(events);
+    const p = prompt();
+    setMessage((told.show + " " + p.show).trim());
+    if (over()) handOver();
+    render();
+    const tb = t();
+    if (over() && tb.result && game.outcomeFor !== `${tb.gameNo}-${tb.handNo}`) {
+      game.outcomeFor = `${tb.gameNo}-${tb.handNo}`;
+      showOutcome();
+    }
+    persist();
+    say([told.say, p.say].filter(Boolean).join(" | "));
+  }
+
+  // What to tell you when it's your turn.
+  function prompt() {
+    const tb = t();
+    if (!myTurn() || over()) return { show: "", say: "" };
+    if (tb.phase === "pass") {
+      const to = tb.players[(ME + dirTo(tb.passDir)) % 4].name;
+      return { show: `Choose 3 cards to pass to ${to}.`, say: `Choose 3 cards to pass to ${to}, | then tap Pass.` };
+    }
+    if (tb.phase === "bid") {
+      const pb = tb.players[partnerOf(ME)].bid;
+      const pw = pb === null ? "" : ` ${tb.players[partnerOf(ME)].name} bid ${pb === 0 ? "nil" : pb}.`;
+      return { show: `Your bid: how many tricks will you take?${pw}`, say: `Your turn to bid.${pw} | How many tricks do you think you'll take?` };
+    }
+    if (!tb.trick.length) {
+      const first = HEARTS && tb.tricks.length === 0;
+      const w = first ? "Your turn: lead the 2 of clubs." : "Your turn to lead.";
+      return { show: w, say: w };
+    }
+    const led = Cards.suit(tb.trick[0].card);
+    const has = tb.players[ME].hand.some((c) => Cards.suit(c) === led);
+    const w = has ? `Your turn: play a ${suitWord(led)}.` : `Your turn. You have no ${Cards.SUITS[led]}, so play any card.`;
+    return { show: w, say: w };
+  }
+
+  // ---------- Words for what happened ----------
+  const PASS_WORDS = { left: "to the left", right: "to the right", across: "across the table", none: "" };
+  function narrate(events) {
+    const tb = t();
+    const show = [], sayIt = [];
+    const both = (s, sp) => { show.push(s); sayIt.push(sp || Cards.speakable(s)); };
+    for (const e of events) {
+      if (e.type === "newGame") both("A new game. Everyone starts at 0.");
+      else if (e.type === "hand") {
+        if (HEARTS) both(e.passDir === "none" ? `Hand ${e.handNo}. No passing this hand.` : `Hand ${e.handNo}. Pass 3 cards ${PASS_WORDS[e.passDir]}.`);
+        else both(`Hand ${e.handNo}. ${e.dealer === ME ? "You deal" : who(e.dealer) + " deals"}; ${whoLower((e.dealer + 1) % 4)} ${(e.dealer + 1) % 4 === ME ? "bid" : "bids"} first.`);
+      } else if (e.type === "passed") {
+        const got = tb.players[ME].received;
+        const from = tb.players[(ME + 4 - dirTo(e.dir)) % 4].name;
+        both(`The cards were passed. ${from} gave you ${got.map(short).join(" ")}.`, `The cards were passed. | ${from} gave you the ${list(got.map(lname))}.`);
+      } else if (e.type === "lead") {
+        if (HEARTS && tb.tricks.length === 0) both(`${who(e.player)} ${e.player === ME ? "have" : "has"} the 2 of clubs and ${e.player === ME ? "lead" : "leads"}.`);
+        else if (!HEARTS) both(`Bidding is done. ${e.player === ME ? "You lead" : who(e.player) + " leads"}.`, `Bidding is done: | your team bid ${teamBid(ME)}, the others ${teamBid((ME + 1) % 4)}. | ${e.player === ME ? "You lead" : who(e.player) + " leads"}.`);
+      } else if (e.type === "bid") {
+        const b = e.bid === 0 ? "nil" : String(e.bid);
+        both(`${who(e.player)} ${e.player === ME ? "bid" : "bids"} ${b}.`);
+      } else if (e.type === "play") {
+        both(`${who(e.player)} ${e.player === ME ? "play" : "plays"} ${short(e.card)}.`, `${who(e.player)}: | ${lname(e.card)}.`);
+        if (e.broke) both(HEARTS ? "Hearts are broken." : "Spades are broken.");
+      } else if (e.type === "trick") {
+        const pts = HEARTS && e.points ? ` (${plural(e.points, "point")})` : "";
+        both(`${e.winner === ME ? "You take" : who(e.winner) + " takes"} the trick${pts}.`,
+          `${e.winner === ME ? "You take" : who(e.winner) + " takes"} the trick${HEARTS && e.points ? ", with " + plural(e.points, "point") : ""}.`);
+      } else if (e.type === "handEnd") {
+        const w = handWords(e.result);
+        both(w.show, w.say);
+      } else if (e.type === "gameOver") {
+        both(gameOverWords(e.winners));
+      }
+    }
+    return { show: show.join(" "), say: sayIt.join(" | ") };
+  }
+  function teamBid(i) {
+    const tb = t();
+    return [i, partnerOf(i)].reduce((s, k) => s + (tb.players[k].bid || 0), 0);
+  }
+  function handWords(r) {
+    if (HEARTS) {
+      if (r.moon >= 0) {
+        const s = r.moon === ME ? "You shot the moon! Everyone else gets 26 points." : `${who(r.moon)} shot the moon: everyone else gets 26 points.`;
+        return { show: s, say: s };
+      }
+      const s = `End of the hand. You took ${plural(r.points[ME], "point")}.`;
+      return { show: s, say: s };
+    }
+    const mine = r.teams[ME % 2];
+    const s = `End of the hand. Your team ${mine.bid ? (mine.set ? `was set: ${mine.made} of ${mine.bid} tricks` : `made its bid: ${mine.made} of ${mine.bid} tricks`) : "bid only nil"}, ${mine.points >= 0 ? "+" : ""}${mine.points}.`;
+    return { show: s, say: s };
+  }
+  function gameOverWords(winners) {
+    if (HEARTS) {
+      if (winners.includes(ME)) return winners.length > 1 ? `Game over. You tie for the win with ${list(winners.filter((w) => w !== ME).map(who))}!` : "Game over. You win the game!";
+      return `Game over. ${list(winners.map(who))} ${winners.length > 1 ? "win" : "wins"} the game.`;
+    }
+    return winners.includes(ME) ? `Game over. You and ${who(partnerOf(ME))} win the game!` : `Game over. ${who(winners[0])} and ${who(winners[1])} win the game.`;
+  }
+
+  function handOver() {
+    const tb = t();
+    const key = `${tb.gameNo}-${tb.handNo}`;
+    if (game.counted === key) return;
+    game.counted = key;
+    stats.hands++;
+    if (tb.phase === "over") {
+      stats.games++;
+      if (tb.winners.includes(ME)) stats.won++;
+    }
+    save("stats", stats);
+  }
+
+  // ---------- The end of a hand, in a big box ----------
+  function outcomeParts() {
+    const tb = t();
+    const r = tb.result;
+    let head, sub, cls;
+    if (tb.phase === "over") {
+      const won = tb.winners.includes(ME);
+      head = (won ? "🏆 " : "") + gameOverWords(tb.winners).replace(/^Game over\. /, "");
+      cls = won ? "won" : "lost";
+    } else {
+      head = `Hand ${tb.handNo} is over`;
+      cls = "even";
+    }
+    if (HEARTS) {
+      sub = r.moon >= 0 ? (r.moon === ME ? "You shot the moon: all 26 points! Everyone else gets 26." : `${who(r.moon)} shot the moon: everyone else gets 26.`)
+        : `You took ${plural(r.points[ME], "point")} this hand.`;
+      if (tb.phase !== "over") sub += ` The game ends at ${tb.target}; the lowest score wins.`;
+      if (tb.phase !== "over") cls = r.added[ME] === 0 ? "won" : r.added[ME] >= 13 ? "lost" : "even";
+    } else {
+      const m = r.teams[ME % 2];
+      sub = m.bid ? (m.set ? `Your team was set: ${m.made} tricks of the ${m.bid} you bid.` : `Your team made its bid: ${m.made} tricks of ${m.bid}.`) : "";
+      for (const n of m.nils) sub += ` ${who(n.player)} ${n.made ? "made" : "missed"} nil.`;
+      if (m.bagPenalty) sub += " Ten bags: minus 100.";
+      if (tb.phase !== "over") cls = m.points > 0 ? "won" : "lost";
+    }
+    return { head, sub: sub.trim(), cls };
+  }
+  function showOutcome() {
+    const o = outcomeParts();
+    const box = $("outcome");
+    box.className = "outcome " + o.cls;
+    $("outcome-head").textContent = o.head;
+    $("outcome-sub").textContent = o.sub;
+    fillScoreTable($("outcome-table"), true);
+    $("btn-outcome-next").textContent = t().phase === "over" ? "New game" : "Next hand";
+    box.hidden = false;
+  }
+  function hideOutcome() { $("outcome").hidden = true; }
+
+  /* The score table: one column per player (Hearts) or per team (Spades).
+     brief: just this hand and the totals. */
+  function fillScoreTable(tableEl, brief) {
+    const tb = t();
+    const rows = [];
+    const tr = (cells, cls) => { const r = el("tr", cls); for (const c of cells) r.appendChild(c); rows.push(r); };
+    const cell = (tag, text, cls, smallText) => { const c = el(tag, cls, text); if (smallText) c.appendChild(el("small", "", smallText)); return c; };
+    const log = brief ? tb.handLog.slice(-1) : tb.handLog;
+    if (HEARTS) {
+      const order = [ME, (ME + 1) % 4, (ME + 2) % 4, (ME + 3) % 4];
+      tr([cell("th", "Hand", "label")].concat(order.map((i) => cell("th", who(i), i === ME ? "you" : ""))));
+      for (const h of log) {
+        tr([cell("td", String(h.handNo), "label")].concat(order.map((i) => cell("td", h.moon >= 0 ? (h.moon === i ? "🌙 0" : "+26") : String(h.added[i]), (i === ME ? "you " : "") + (h.added[i] >= 13 ? "bad" : "")))));
+      }
+      tr([cell("td", "Total", "label")].concat(order.map((i) => cell("td", String(tb.players[i].score), i === ME ? "you" : ""))), "total");
+    } else {
+      const mine = ME % 2, theirs = 1 - mine;
+      const tname = (k) => (k === mine ? `You & ${who(partnerOf(ME))}` : `${who((ME + 1) % 4)} & ${who((ME + 3) % 4)}`);
+      tr([cell("th", "Hand", "label"), cell("th", tname(mine), "you"), cell("th", tname(theirs))]);
+      for (const h of log) {
+        const c = (k) => {
+          const x = h.teams[k];
+          const bits = [`bid ${x.bid}${x.nils.length ? " + nil" : ""}, took ${h.taken[k] + h.taken[k + 2]}`];
+          if (x.bagPenalty) bits.push("10 bags −100");
+          return cell("td", `${x.points >= 0 ? "+" : ""}${x.points}`, (k === mine ? "you " : "") + (x.points < 0 ? "bad" : ""), bits.join(", "));
+        };
+        tr([cell("td", String(h.handNo), "label"), c(mine), c(theirs)]);
+      }
+      const tot = (k) => cell("td", String(tb.teams[k].score), k === mine ? "you" : "", `bags: ${tb.teams[k].bags}`);
+      tr([cell("td", "Total", "label"), tot(mine), tot(theirs)], "total");
+    }
+    tableEl.replaceChildren(...rows);
+  }
+  function scoreWords() {
+    const tb = t();
+    if (HEARTS) {
+      const order = [0, 1, 2, 3].sort((a, b) => tb.players[a].score - tb.players[b].score);
+      return `Scores, lowest first: ${list(order.map((i) => `${whoLower(i)} ${tb.players[i].score}`))}. The game ends at ${tb.target}; the lowest score wins.`;
+    }
+    const m = ME % 2;
+    return `Your team has ${tb.teams[m].score} points and ${plural(tb.teams[m].bags, "bag")}. ${who((ME + 1) % 4)} and ${who((ME + 3) % 4)} have ${tb.teams[1 - m].score} and ${plural(tb.teams[1 - m].bags, "bag")}. First to ${tb.target} wins.`;
+  }
+  function showScores() {
+    if (!game.shown) return;
+    fillScoreTable($("scores-table"), false);
+    $("scores-summary").textContent = scoreWords();
+    $("scores-rule").textContent = HEARTS
+      ? "Each heart you take is 1 point and the queen of spades is 13. Take all 26 (shoot the moon) and everyone else gets 26 instead."
+      : "Making your team's bid scores 10 a trick, plus 1 for each extra trick (a bag). Falling short loses 10 a trick. Every 10 bags costs 100. Nil: plus or minus 100.";
+    openPanel("panel-scores");
+    tell(scoreWords());
+  }
+
+  // ---------- Rendering ----------
+  function setMessage(text) {
+    game.msg = text;
+    $("message").textContent = text;
+  }
+  function render() {
+    if (!game.shown) {
+      $("actions").replaceChildren(actButton(mode === "online" ? "Waiting for the game to start…" : "One moment…", "info", null));
+      return;
+    }
+    renderTop();
+    renderSeats();
+    renderMiddle();
+    renderMe();
+    renderActions();
+    $("message").textContent = game.msg;
+  }
+  function myScoreText() {
+    const tb = t();
+    if (HEARTS) return narrow() ? `You\n${tb.players[ME].score}` : `Your score: ${tb.players[ME].score}`;
+    const m = ME % 2;
+    return narrow() ? `Us ${tb.teams[m].score}\nThem ${tb.teams[1 - m].score}` : `Us ${tb.teams[m].score} · Them ${tb.teams[1 - m].score}`;
+  }
+  function renderTop() {
+    $("score-text").textContent = myScoreText();
+    const shown = infoShown();
+    document.documentElement.dataset.info = shown ? "shown" : "hidden";
+    $("btn-info").textContent = shown ? "💬 Hide" : narrow() ? "💬 Info" : "💬 What's happening?";
+  }
+
+  function cardWithZoom(c, cls) {
+    const b = cardEl(c, cls);
+    b.addEventListener("pointerdown", () => showZoom(c, b));
+    b.addEventListener("click", (e) => { e.stopPropagation(); if (settings.speakCards) speak(name(c)); });
+    return b;
+  }
+
+  // One line about a player: Hearts points, or Spades bid and tricks.
+  function playerLine(i) {
+    const tb = t();
+    const p = tb.players[i];
+    if (HEARTS) return `${plural(p.taken, "trick")} · ${plural(p.points, "point")}`;
+    if (p.bid === null) return tb.phase === "bid" ? "Bid: —" : "";
+    return `Bid ${p.bid === 0 ? "nil" : p.bid} · Won ${p.taken}`;
+  }
+  function seatLabel(i) {
+    const s = lobby && lobby.seats[i];
+    if (!s || s.kind === "computer") return "";
+    if (s.away) return "Sitting out";
+    if (!s.connected) return "Not connected";
+    return "";
+  }
+
+  function renderSeats() {
+    const tb = t();
+    const els = [1, 2, 3].map((k) => {
+      const i = (ME + k) % 4;
+      const p = tb.players[i];
+      const seat = el("button", "seat");
+      seat.type = "button";
+      const turn = !over() && T.pending(tb).includes(i) && !(tb.phase === "pass" && p.picked);
+      if (turn) seat.classList.add("turn");
+      if (isPartner(i)) seat.classList.add("partner");
+      if (tb.phase === "over" && tb.winners.includes(i)) seat.classList.add("winner");
+      const where = el("span", "seat-where", WHERE[k] + (isPartner(i) ? " · your partner" : ""));
+      const nm = el("span", "seat-name", p.name);
+      const line = el("span", "seat-line", over() || tb.phase === "pass" || tb.phase === "bid" ? playerLine(i) || `${p.count} cards` : `${p.count} cards · ${playerLine(i)}`);
+      const away = seatLabel(i);
+      let act = "";
+      if (turn) act = tb.phase === "pass" ? "Choosing…" : tb.phase === "bid" ? "Bidding…" : "Thinking…";
+      else if (tb.phase === "pass") act = p.picked ? "Ready to pass" : "";
+      const actEl = el("span", "seat-act", away || act || (HEARTS ? `Score ${p.score}` : ""));
+      if (away) actEl.classList.add("seat-style", "away");
+      seat.append(where, nm, line, actEl);
+      if (tb.dealer === i) { const d = el("span", "dealer", "D"); d.setAttribute("aria-label", "the dealer"); seat.appendChild(d); }
+      seat.addEventListener("click", () => {
+        const bits = [`${p.name}, ${WHERE[k].toLowerCase()}${isPartner(i) ? ", your partner" : ""}.`];
+        if (away) bits.push(away + ".");
+        bits.push(`${plural(p.count, "card")} left.`);
+        if (HEARTS) bits.push(`${plural(p.taken, "trick")} and ${plural(p.points, "point")} this hand. Score: ${p.score}.`);
+        else if (p.bid !== null) bits.push(`Bid ${p.bid === 0 ? "nil" : p.bid}, won ${plural(p.taken, "trick")} so far.`);
+        if (tb.dealer === i) bits.push("Dealer this hand.");
+        note(bits.join(" | "));
+      });
+      return seat;
+    });
+    $("seats").replaceChildren(...els);
+  }
+
+  // The order the four players play this trick: whoever leads, then to the left.
+  function trickOrder(tb, plays) {
+    const lead = plays.length ? plays[0].player : tb.toAct >= 0 ? tb.toAct : (tb.dealer + 1) % 4;
+    return [0, 1, 2, 3].map((k) => (lead + k) % 4);
+  }
+  function playSlot(i, c, cls, label) {
+    const box = el("div", "play" + (i === ME ? " mine" : "") + (cls ? " " + cls : ""));
+    if (c === undefined) box.appendChild(el("span", "slot", label || ""));
+    else box.appendChild(cardWithZoom(c));
+    box.appendChild(el("span", "who", who(i)));
+    return box;
+  }
+  function renderMiddle() {
+    const tb = t();
+    let label = "", slots = [];
+    if (tb.phase === "pass") {
+      const to = (ME + dirTo(tb.passDir)) % 4;
+      const mine = tb.players[ME].pick || game.sel;
+      label = tb.players[ME].picked ? `You're passing these to ${who(to)}` : `Pass 3 cards ${PASS_WORDS[tb.passDir]}, to ${who(to)}`;
+      for (let k = 0; k < 3; k++) {
+        const box = el("div", "play mine");
+        box.appendChild(mine[k] !== undefined ? cardWithZoom(mine[k]) : el("span", "slot", String(k + 1)));
+        slots.push(box);
+      }
+    } else if (tb.phase === "bid" || (tb.phase === "waiting")) {
+      label = "Bids";
+      const order = [1, 2, 3, 4].map((k) => (tb.dealer + k) % 4);
+      slots = order.map((i) => {
+        const b = tb.players[i].bid;
+        const box = el("div", "play" + (i === ME ? " mine" : "") + (tb.toAct === i ? " next" : ""));
+        box.appendChild(el("span", "slot", b === null ? (tb.toAct === i ? "Bidding…" : "") : b === 0 ? "Nil" : String(b)));
+        box.lastChild.style.fontSize = b === null ? "" : "calc(var(--card-w) * 0.5)";
+        box.lastChild.style.fontWeight = "700";
+        box.appendChild(el("span", "who", who(i)));
+        return box;
+      });
+    } else {
+      const showLast = (game.hold || over()) && tb.lastTrick;
+      const plays = showLast ? tb.lastTrick.cards : tb.trick;
+      const order = trickOrder(tb, plays);
+      const n = (showLast ? tb.tricks.length : tb.tricks.length + 1);
+      if (showLast) label = `Trick ${n}: ${tb.lastTrick.winner === ME ? "you take it" : who(tb.lastTrick.winner) + " takes it"}`;
+      else label = HEARTS && tb.broken ? `Trick ${n} of 13 · hearts broken` : !HEARTS && tb.broken ? `Trick ${n} of 13 · spades broken` : `Trick ${n} of 13`;
+      slots = order.map((i) => {
+        const pl = plays.find((x) => x.player === i);
+        const cls = showLast && tb.lastTrick.winner === i ? "won" : !showLast && !pl && tb.toAct === i ? "next" : "";
+        return playSlot(i, pl ? pl.card : undefined, cls, !showLast && !pl && tb.toAct === i ? (i === ME ? "Your turn" : "Thinking…") : "");
+      });
+    }
+    $("trick-label").textContent = label;
+    $("trick").replaceChildren(...slots);
+  }
+
+  function legalSet() {
+    const tb = t();
+    if (tb.phase === "play" && myTurn()) return new Set(T.legal(tb, ME));
+    return null;
+  }
+  function renderMe() {
+    const tb = t();
+    const me = tb.players[ME];
+    const legal = legalSet();
+    const fresh = HEARTS && tb.phase === "play" && tb.tricks.length === 0 ? new Set(me.received) : new Set();
+    const cards = me.hand.map((c) => {
+      const cls = [];
+      if (game.sel.includes(c)) cls.push("selected");
+      if (legal && !legal.has(c)) cls.push("no");
+      if (fresh.has(c)) cls.push("new");
+      const b = cardEl(c, cls.join(" "));
+      b.addEventListener("pointerdown", () => showZoom(c, b));
+      b.addEventListener("click", (e) => { e.stopPropagation(); tapCard(c); });
+      return b;
+    });
+    $("hand").replaceChildren(...cards);
+    let status;
+    if (HEARTS) status = `You: ${plural(me.taken, "trick")}, ${plural(me.points, "point")} this hand · Score ${me.score}`;
+    else {
+      const p = tb.players[partnerOf(ME)];
+      const tbid = teamBid(ME), took = me.taken + p.taken;
+      status = me.bid === null ? `Your team: ${tb.teams[ME % 2].score} points, ${plural(tb.teams[ME % 2].bags, "bag")}`
+        : `You bid ${me.bid === 0 ? "nil" : me.bid}, won ${me.taken} · Team: ${took} of ${tbid}`;
+    }
+    $("me-status").textContent = status + (settings.silent ? "" : "  🔊");
+    document.querySelector(".me").classList.toggle("turn", myTurn() && !over());
+  }
+
+  function tapCard(c) {
+    const tb = t();
+    if (settings.speakCards) speak(name(c));
+    if (!myTurn() || over()) return;
+    if (tb.phase === "pass") {
+      if (game.sel.includes(c)) game.sel = game.sel.filter((x) => x !== c);
+      else if (game.sel.length < 3) game.sel = game.sel.concat(c);
+      else { tell("You've chosen 3 already. Tap one of them to put it back."); return; }
+      render();
+      return;
+    }
+    if (tb.phase !== "play") return;
+    const why = T.whyNot(tb, ME, c);
+    if (why) { setMessage(why); tell(why); return; }
+    game.sel = game.sel[0] === c ? [] : [c];
+    render();
+  }
+
+  function actButton(text, cls, onTap, aria) {
+    const b = el("button", "act" + (cls ? " " + cls : ""), text);
+    b.type = "button";
+    if (aria) b.setAttribute("aria-label", aria);
+    if (onTap) b.addEventListener("click", onTap);
+    return b;
+  }
+  function renderActions() {
+    const tb = t();
+    const a = [];
+    const mySeat = mode === "online" && lobby && lobby.seats[ME];
+    if (mySeat && mySeat.away) {
+      a.push(actButton("I'm back", "primary", () => { table.resume(); speak("Welcome back."); }));
+      a.push(actButton("You're sitting out: the computer plays for you until you come back", "info", null));
+    } else if (over() && !game.queue.length && waitingNext) {
+      const slow = lobby ? lobby.seats.filter((x, i) => i !== ME && x.kind === "human" && !x.ready && !x.away && x.connected).map((x) => x.name) : [];
+      a.push(actButton(slow.length ? `Waiting for ${list(slow)}…` : "Dealing…", "info", null));
+    } else if (over() && !game.queue.length) {
+      a.push(actButton(tb.phase === "over" ? "New game" : "Next hand", "primary", nextHand));
+      a.push(actButton("Scores", "", showScores));
+    } else if (game.queue.length && T.pending(tb).includes(ME)) {
+      a.push(actButton("One moment…", "info", null));
+    } else if (myTurn() && tb.phase === "pass") {
+      const to = tb.players[(ME + dirTo(tb.passDir)) % 4].name;
+      const n = game.sel.length;
+      const b = actButton(n === 3 ? `Pass these 3 to ${to}` : `Choose ${3 - n} more card${3 - n === 1 ? "" : "s"}`, n === 3 ? "go" : "info", n === 3 ? () => send({ type: "pass", cards: game.sel.slice() }) : null);
+      a.push(b);
+      if (clockText()) a.push(clockButton());
+    } else if (myTurn() && tb.phase === "bid") {
+      a.push(actButton("Make your bid…", "primary", openBid));
+      if (clockText()) a.push(clockButton());
+    } else if (myTurn() && tb.phase === "play") {
+      const c = game.sel[0];
+      if (c !== undefined) a.push(actButton(`Play ${short(c)}`, "go", () => send({ type: "play", card: c }), `Play the ${name(c)}`));
+      else a.push(actButton(T.legal(tb, ME).length === 1 ? "Tap your card, then Play" : "Choose a card, then tap Play", "info", null));
+      if (clockText()) a.push(clockButton());
+    } else if (tb.phase === "pass" && tb.players[ME].picked) {
+      const slow = T.pending(tb).map(who);
+      a.push(actButton(slow.length ? `Waiting for ${list(slow)} to choose…` : "One moment…", "info", null));
+      if (!game.queue.length && clockText()) a.push(clockButton());
+    } else if (T.pending(tb).length) {
+      const i = T.pending(tb)[0];
+      a.push(actButton(`${who(i)} is ${tb.phase === "bid" ? "bidding" : "thinking"}…`, "info", null));
+      if (!game.queue.length && clockText() && isPerson(i)) a.push(clockButton());
+    } else a.push(actButton("One moment…", "info", null));
+    if (mode === "online" && table && table.status !== "connected") a.unshift(actButton("📶 Reconnecting…", "info", null));
+    $("actions").replaceChildren(...a);
+  }
+  const isPerson = (i) => !!(lobby && lobby.seats[i] && lobby.seats[i].kind === "human");
+
+  // Online, each move has a time limit, shown once it's under a minute.
+  function secondsLeft() {
+    const d = mode === "online" && table && table.deadline ? table.deadline() : null;
+    if (!d || game.queue.length || !game.shown || over()) return null;
+    return Math.max(0, Math.ceil((d - Date.now()) / 1000));
+  }
+  function clockText() {
+    const s = secondsLeft();
+    return s === null || s > 60 ? "" : `⏱ ${s}`;
+  }
+  function clockButton() {
+    const s = secondsLeft();
+    const b = actButton(clockText(), "info clock" + (s <= 15 ? " low" : ""), () =>
+      note(myTurn() ? `${s} seconds left. | If time runs out, the computer moves for you.` : `${s} seconds left for the others.`));
+    b.id = "turn-clock";
+    return b;
+  }
+  let warned = null;
+  function tickClock() {
+    const c = $("turn-clock");
+    const s = secondsLeft();
+    if (!c) { if (s !== null && s <= 60 && game.shown && T.pending(t()).length) renderActions(); return; }
+    c.textContent = clockText();
+    c.classList.toggle("low", s !== null && s <= 15);
+    const key = game.shown && `${t().handNo}-${t().tricks.length}-${t().trick.length}-${t().phase}`;
+    if (s === 15 && myTurn() && warned !== key) { warned = key; say("15 seconds left."); }
+  }
+
+  // ---------- Bidding ----------
+  function openBid() {
+    const tb = t();
+    const bids = tb.players.map((p, i) => (p.bid === null ? null : `${who(i)} ${p.bid === 0 ? "nil" : p.bid}`)).filter(Boolean);
+    $("bid-context").textContent = (bids.length ? `Bids so far: ${list(bids)}. ` : "You bid first. ") + `You have ${tb.players[ME].hand.filter((c) => Cards.suit(c) === T.SPADES).length} spades.`;
+    const btns = [];
+    for (let b = 0; b <= 13; b++) {
+      const btn = el("button", "big-btn", b === 0 ? "Nil" : String(b));
+      btn.type = "button";
+      if (b === 0) btn.appendChild(el("small", "", "none at all"));
+      btn.dataset.bid = String(b);
+      btn.addEventListener("click", () => { closePanels(); send({ type: "bid", bid: b }); });
+      btns.push(btn);
+    }
+    $("bid-grid").replaceChildren(...btns);
+    openPanel("panel-bid");
+    tell($("bid-context").textContent);
+  }
+
+  // ---------- Hint ----------
+  function hint() {
+    if (!game.shown) return;
+    const tb = t();
+    if (over()) { note(scoreWords(), "Scores"); return; }
+    if (!myTurn()) { note(tb.phase === "pass" && tb.players[ME].picked ? "You've passed your cards. Waiting for the others." : "It isn't your turn yet. Ask for a hint when it is."); return; }
+    const d = AI.decide(tb, ME);
+    if (d.type === "pass") { game.sel = d.cards.slice(); render(); note(d.why, "Hint", d.cards); return; }
+    if (d.type === "bid") {
+      // Asked from the bid screen: mark the suggestion there and explain it above the numbers.
+      if (!$("panel-bid").hidden) {
+        for (const b of $("bid-grid").children) b.classList.toggle("suggested", b.dataset.bid === String(d.bid));
+        $("bid-context").textContent = "💡 " + d.why;
+        tell(d.why);
+      } else note(d.why, "Hint");
+      return;
+    }
+    game.sel = [d.card];
+    render();
+    note(`Play the ${lname(d.card)}. | ${d.why}`, "Hint", [d.card]);
+  }
+
+  // ---------- Tricks this hand ----------
+  function showTricks() {
+    if (!game.shown) return;
+    const tb = t();
+    const rows = [];
+    const sayIt = [];
+    if (tb.trick.length) {
+      const r = el("div", "trick-row");
+      r.appendChild(el("h3", "", `Trick ${tb.tricks.length + 1}, being played`));
+      const ps = el("div", "plays");
+      for (const x of tb.trick) ps.appendChild(playSlot(x.player, x.card));
+      r.appendChild(ps);
+      rows.push(r);
+      sayIt.push(`This trick so far: ${list(tb.trick.map((x) => `${whoLower(x.player)}, ${lname(x.card)}`))}.`);
+    }
+    tb.tricks.slice().reverse().forEach((tr, k) => {
+      const n = tb.tricks.length - k;
+      const r = el("div", "trick-row");
+      r.appendChild(el("h3", "", `Trick ${n}: ${tr.winner === ME ? "you took it" : who(tr.winner) + " took it"}${HEARTS && tr.points ? ` (${plural(tr.points, "point")})` : ""}`));
+      const ps = el("div", "plays");
+      for (const x of tr.cards) ps.appendChild(playSlot(x.player, x.card, x.player === tr.winner ? "won" : ""));
+      r.appendChild(ps);
+      rows.push(r);
+      if (k === 0) sayIt.push(`The last trick: ${list(tr.cards.map((x) => `${whoLower(x.player)}, ${lname(x.card)}`))}. ${tr.winner === ME ? "You" : who(tr.winner)} took it.`);
+    });
+    if (!rows.length) rows.push(el("p", "note", tb.phase === "pass" ? "No tricks yet: everyone is choosing cards to pass." : tb.phase === "bid" ? "No tricks yet: everyone is bidding." : "No tricks played yet this hand."));
+    if (tb.phase === "play" || over()) {
+      const p = el("p", "note", HEARTS ? `Points taken: ${list([0, 1, 2, 3].map((i) => `${whoLower(i)} ${tb.players[i].points}`))}.`
+        : `Tricks won: ${list([0, 1, 2, 3].map((i) => `${whoLower(i)} ${tb.players[i].taken} (bid ${tb.players[i].bid === 0 ? "nil" : tb.players[i].bid})`))}.`);
+      rows.unshift(p);
+      sayIt.push(p.textContent);
+    }
+    $("tricks-list").replaceChildren(...rows);
+    openPanel("panel-tricks");
+    tell(sayIt.join(" | ") || rows[0].textContent);
+  }
+
+  // ---------- Playing with friends ----------
+  function remoteTable() {
+    return window.RemoteTable.create({ url: SERVER, game: GAME, load, save, onFrames, onLobby, onStatus, onError: onOnlineError });
+  }
+  const inviteLink = (code) => {
+    const q = new URLSearchParams({ join: code });
+    const srv = new URLSearchParams(location.search).get("server");
+    if (srv) q.set("server", srv);
+    return `${location.origin}${location.pathname}?${q}`;
+  };
+  let pending = null;
+  function showFriends(code) {
+    openPanel("panel-friends");
+    $("friends-off").hidden = !!SERVER;
+    for (const id of ["btn-friends-create", "btn-friends-join"]) $(id).disabled = !SERVER;
+    $("friends-name").value = load("myName", "");
+    $("friends-code").value = code || "";
+    $("friends-status").textContent = "";
+    if (code) tell(`You're invited to a table, code ${code.split("").join(" ")}. | Enter your name, then tap Join.`);
+  }
+  function friendsGo(kind) {
+    const status = (text) => { $("friends-status").textContent = text; speak(text); };
+    const nm = $("friends-name").value.trim();
+    if (!nm) { status("Please enter your name first."); $("friends-name").focus(); return; }
+    save("myName", nm);
+    const code = $("friends-code").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (kind === "join" && code.length !== 6) { status("The table code has 6 letters and numbers."); $("friends-code").focus(); return; }
+    $("friends-status").textContent = "Connecting…";
+    if (pending) pending.close();
+    pending = remoteTable();
+    if (kind === "create") pending.create({ name: nm, target: Number(settings.target) });
+    else pending.join({ code, name: nm });
+  }
+  function switchToOnline() {
+    if (mode === "online" && table !== pending) table.leave();
+    stopPlayback();
+    hideOutcome();
+    mode = "online";
+    save("mode", mode);
+    table = pending;
+    pending = null;
+    game = freshScreen();
+    persist();
+    applySettings();
+  }
+  let lobbyAuto = false;
+  let partners = true;
+  function onLobby(lb) {
+    if (pending && lb) switchToOnline();
+    if (mode !== "online") return;
+    lobby = lb;
+    if (lb.status === "lobby") { lobbyAuto = true; showLobby(); }
+    else {
+      if (!$("panel-lobby").hidden) { if (lobbyAuto) closeLobbyIfPlaying(); else showLobby(); }
+      if (game.shown) { renderSeats(); renderActions(); }
+    }
+  }
+  function closeLobbyIfPlaying() {
+    if (lobbyAuto && !$("panel-lobby").hidden) { $("panel-lobby").hidden = true; lobbyAuto = false; }
+  }
+  function showLobby() {
+    const lb = lobby;
+    if (!lb) return;
+    if ($("panel-lobby").hidden) { openPanel("panel-lobby"); $("lobby-status").textContent = ""; }
+    const waiting = lb.status === "lobby";
+    const host = lb.you === lb.host;
+    $("lobby-code").textContent = lb.code;
+    $("lobby-link").textContent = inviteLink(lb.code);
+    $("lobby-invite").hidden = !waiting;
+    const items = lb.seats.map((x, i) => {
+      const li = el("li", i === lb.you ? "you" : "");
+      li.append(el("span", "", x.name + (i === lb.you ? " (you)" : "")),
+        el("small", "", x.kind === "computer" ? "Computer" : x.away ? "Sitting out" : !x.connected ? "Not connected" : i === lb.host ? "Started the table" : "Here"));
+      return li;
+    });
+    if (waiting && lb.computers) items.push(el("li", "", lb.computers === 1 ? "+ 1 computer player" : `+ ${lb.computers} computer players`));
+    $("lobby-seats").replaceChildren(...items);
+    $("lobby-host").hidden = !host || !waiting;
+    const humans = lb.seats.filter((x) => x.kind === "human").length;
+    const showPartners = GAME === "spades" && host && waiting && humans === 2;
+    $("lobby-partners").hidden = !showPartners;
+    for (const b of $("lobby-partners").children) b.setAttribute("aria-pressed", String((b.dataset.partners === "true") === partners));
+    $("lobby-wait").textContent = waiting && !host ? `Waiting for ${lb.seats[lb.host].name} to start the game.` : "";
+    $("btn-lobby-close").hidden = waiting;
+    $("btn-lobby-leave").textContent = waiting ? "Leave this table" : "Leave the game with friends";
+  }
+  async function shareInvite() {
+    const code = lobby.code;
+    const url = inviteLink(code);
+    const text = `Come play ${TITLE.toLowerCase()} with me! Table code ${code}.`;
+    try {
+      if (navigator.share) { await navigator.share({ title: `${TITLE} with friends`, text, url }); return; }
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      $("lobby-status").textContent = "Copied the invitation. Paste it into a message to your friends.";
+      speak("Copied the invitation. Paste it into a message to your friends.");
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+      $("lobby-status").textContent = "Copy the link above and send it to your friends.";
+    }
+  }
+  function onStatus() { if (mode === "online" && game && game.shown) renderActions(); }
+  function onOnlineError(e) {
+    sending = false;
+    if (pending) {
+      $("friends-status").textContent = e.message;
+      speak(e.message);
+      pending.close();
+      pending = null;
+      return;
+    }
+    if (mode !== "online") return;
+    if (!table.hasSeat()) { save("notice", e.message); goLocal(); return; }
+    if (!$("panel-lobby").hidden) { $("lobby-status").textContent = e.message; speak(e.message); }
+    else note(e.message);
+  }
+  function goLocal() {
+    mode = "local";
+    save("mode", mode);
+    save("screen-online", null);
+    const q = new URLSearchParams(location.search);
+    q.delete("join");
+    location.replace(location.pathname + (q.toString() ? "?" + q : ""));
+  }
+  function leaveOnline() {
+    table.leave();
+    setTimeout(goLocal, 400);
+  }
+
+  // ---------- Help and settings ----------
+  const HELP_HEARTS = "Hearts, for four players. Everyone gets 13 cards. The aim is to take as few points as you can: " +
+    "each heart is 1 point and the queen of spades is 13. The game ends when someone reaches 100 points, and the lowest score wins. " +
+    "| Passing. Before each hand, everyone passes 3 cards: to the left on the first hand, to the right on the second, across the table on the third, " +
+    "and no passing on the fourth, then round again. Tap 3 cards, then tap Pass. The cards you were given are marked NEW until the first trick is over. " +
+    "| Playing. Whoever has the 2 of clubs leads it to the first trick. Then everyone in turn, going to the left, plays one card. " +
+    "You must follow suit: play a card of the suit that was led if you have one. If you don't, you can play any card. " +
+    "The highest card of the suit that was led wins the trick, and whoever wins it leads the next one. Aces are high. " +
+    "Nobody may play a heart or the queen of spades on the first trick, unless they have nothing else. " +
+    "Hearts can't be led until a heart has been played, which is called breaking hearts. " +
+    "| Shooting the moon. If you take every heart and the queen of spades, all 26 points, you score nothing and everyone else gets 26. " +
+    "| On screen. The three other players are at the top: on your left, across from you, and on your right. The trick being played is in the middle, " +
+    "with each card's player under it, and the next player's place outlined. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. " +
+    "Tap Hint for a suggestion and the reason. Tap Tricks to see every trick so far, and Scores for the score of every hand. " +
+    "Hold any card to see it big. To play with friends on their own phones or computers, tap Menu, then Play with friends.";
+  const HELP_SPADES = "Spades, for four players in two teams. Your partner sits across from you. Everyone gets 13 cards. " +
+    "| Bidding. Before play, each player bids how many tricks they think they'll take, starting to the left of the dealer. " +
+    "Your team's bid is your bid and your partner's added together. You can also bid nil: you promise to take no tricks at all. " +
+    "| Playing. The player to the left of the dealer leads first. Everyone in turn, going to the left, plays one card. " +
+    "You must follow suit if you can. If you can't, you can play any card, including a spade. Spades are trumps: any spade beats every card of the other suits. " +
+    "Otherwise the highest card of the suit that was led wins. Aces are high. Whoever wins a trick leads the next. " +
+    "Spades can't be led until a spade has been played, which is called breaking spades, unless you have only spades. " +
+    "| Scoring. If your team takes at least as many tricks as it bid, it scores 10 points for each trick bid, plus 1 for each extra trick. " +
+    "Extra tricks are called bags; every 10 bags costs your team 100 points. If your team takes fewer tricks than it bid, it loses 10 points for each trick bid. " +
+    "A nil bid scores 100 if that player takes no tricks, and loses 100 if they take any; a nil bidder's tricks count as bags and don't help the partner's bid. " +
+    "The first team to reach 500 wins. A team that falls to minus 200 loses. " +
+    "| On screen. The three other players are at the top; your partner is in the middle, with a double border. The trick being played is in the middle, " +
+    "with each card's player under it. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. Tap Hint for a suggestion and the reason. " +
+    "Tap Tricks to see every trick so far, and Scores for the score of every hand. Hold any card to see it big. " +
+    "To play with friends on their own phones or computers, tap Menu, then Play with friends. Two friends can sit as partners.";
+
+  function applySettings() {
+    ui.applySettings();
+    $("btn-new").textContent = mode === "online" ? "Leave the game with friends" : "Start a new game";
+    $("btn-friends").textContent = mode === "online" ? "👥 Your table with friends" : "👥 Play with friends";
+    $("menu-stats").textContent = stats.games ? `Games finished: ${fmt(stats.games)}. You've won ${fmt(stats.won)}.` : "";
+  }
+  function onSettingChange(key, value) {
+    if (game && game.shown) render();
+    if (key === "silent" && value) setMessage("Playing silently. Hints will appear here.");
+    if (key === "target") { speak(`Play to ${value}, from your next new game.`); return false; }
+    return undefined;
+  }
+
+  // ---------- Wiring ----------
+  function init() {
+    applySettings();
+    const params = new URLSearchParams(location.search);
+    const joinCode = (params.get("join") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    if (mode === "online") {
+      table = SERVER ? remoteTable() : null;
+      if (!table || !table.hasSeat()) { if (table) table.close(); mode = "local"; save("mode", mode); }
+    }
+    if (mode === "online") {
+      game = Object.assign(freshScreen(), load("screen-online", null) || {}, { queue: [], sel: [] });
+      if (game.shown) ME = game.shown.me;
+      render();
+    } else initLocal();
+    applySettings();
+    const notice = load("notice", null);
+    if (notice) { save("notice", null); setMessage(notice); render(); }
+    if (joinCode && !(mode === "online" && table.code === joinCode)) showFriends(joinCode);
+    setInterval(tickClock, 1000);
+    wire();
+  }
+  function initLocal() {
+    table = window.TricksLocal.create({ game: GAME, load, save, opponents: OPPONENTS, onFrames });
+    game = Object.assign(freshScreen(), load("screen", null) || {}, { sel: [] });
+    if (!table.hasGame()) { game = freshScreen(); newGame(); }
+    else {
+      if (!game.queue.length || !game.shown) game.shown = table.current();
+      ME = game.shown.me;
+      game.hold = false;
+      render();
+      if (game.queue.length) playTimer = setTimeout(playNext, 400);
+    }
+  }
+
+  function wire() {
+    $("btn-score").addEventListener("click", showScores);
+    $("btn-scores").addEventListener("click", showScores);
+    $("btn-hint").addEventListener("click", hint);
+    $("btn-bid-hint").addEventListener("click", hint);
+    $("btn-tricks").addEventListener("click", showTricks);
+    $("trick").addEventListener("click", showTricks);
+    $("btn-outcome-next").addEventListener("click", nextHand);
+    $("btn-outcome-scores").addEventListener("click", () => { hideOutcome(); showScores(); });
+    $("btn-outcome-ok").addEventListener("click", hideOutcome);
+    $("note-pop").addEventListener("click", () => { stopSpeech(); hideNote(); });
+    $("outcome-head").addEventListener("click", () => { const o = outcomeParts(); tell(`${o.head.replace("🏆 ", "")}. | ${o.sub} | ${scoreWords()}`); });
+    $("btn-scores-hear").addEventListener("click", () => speak(scoreWords()));
+    $("btn-menu").addEventListener("click", () => { applySettings(); openPanel("panel-menu"); });
+    $("btn-help").addEventListener("click", () => ui.showHelp(HEARTS ? HELP_HEARTS : HELP_SPADES));
+    $("btn-new").addEventListener("click", () => {
+      $("confirm-text").textContent = mode === "online" ? "Leave the game with friends, and go back to playing the computer?"
+        : "Start a new game? The scores go back to 0.";
+      $("btn-confirm-yes").textContent = mode === "online" ? "Yes, leave" : "Yes, new game";
+      openPanel("panel-confirm");
+    });
+    $("btn-confirm-yes").addEventListener("click", () => (mode === "online" ? leaveOnline() : newGame()));
+    $("btn-friends").addEventListener("click", () => { if (mode === "online") { lobbyAuto = false; showLobby(); } else showFriends(""); });
+    $("btn-friends-create").addEventListener("click", () => friendsGo("create"));
+    $("btn-friends-join").addEventListener("click", () => friendsGo("join"));
+    $("friends-code").addEventListener("keydown", (e) => { if (e.key === "Enter") friendsGo("join"); });
+    $("btn-lobby-share").addEventListener("click", shareInvite);
+    $("lobby-partners").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-partners]");
+      if (!b) return;
+      partners = b.dataset.partners === "true";
+      showLobby();
+      speak(b.textContent);
+    });
+    $("btn-lobby-start").addEventListener("click", () => {
+      $("lobby-status").textContent = "Starting…";
+      table.start({ partners: GAME === "spades" && partners, target: Number(settings.target) });
+    });
+    $("btn-lobby-leave").addEventListener("click", () => {
+      if (lobby && lobby.status === "lobby") leaveOnline();
+      else $("btn-new").click();
+    });
+    $("btn-lobby-close").addEventListener("click", () => { $("panel-lobby").hidden = true; });
+    $("message").addEventListener("click", () => speak(Cards.speakable(game.msg)));
+    $("btn-info").addEventListener("click", () => {
+      settings.showInfo = !infoShown();
+      save("settings", settings);
+      render();
+      if (settings.showInfo) speak(Cards.speakable(game.msg));
+    });
+    $("me-status").addEventListener("click", () => {
+      const me = t().players[ME];
+      const bySuit = [0, 1, 3, 2].map((s) => me.hand.filter((c) => Cards.suit(c) === s)).filter((x) => x.length);
+      tell(`${$("me-status").textContent.replace("🔊", "").replace(/·/g, ".").trim()} | Your cards: ${bySuit.map((x) => `${Cards.SUITS[Cards.suit(x[0])]}: ${list(x.map((c) => Cards.RANK_NAMES[Cards.rank(c)]))}`).join(". | ")}.`);
+    });
+    let wasNarrow = narrow();
+    window.addEventListener("resize", () => { if (narrow() !== wasNarrow) { wasNarrow = narrow(); if (game.shown) render(); } });
+    for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); });
+    ui.wireChoices(onSettingChange);
+    ui.initVoices($("voice-select"), $("btn-test-voice"), HEARTS ? "Hank plays the queen of spades. Rose takes the trick." : "Hank bids 3. Rose plays the ace of spades.");
+    ui.registerServiceWorker();
+  }
+
+  // Exposed for automated tests only.
+  window.__tricks = {
+    get game() { return game; },
+    setAiDelay(ms) { playDelay = ms; },
+    render() { render(); },
+  };
+
+  init();
+})();

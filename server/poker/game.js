@@ -1,34 +1,32 @@
-/* A poker game with friends: the rules of the room, with no AWS in it.
+/* A game with friends (poker, hearts or spades): the rules of the room, with no AWS in it.
 
    A game record is plain data (stored as one item). It holds the seats, the real
-   table from poker/engine.js (deck and all), and the computer players' reasoning.
+   table (deck and all), and the computer players' reasoning. What differs between
+   the games (how a table is made, who may move, what each seat sees) is in kinds.js;
+   a record's "type" says which game it is (none means poker, as in older records).
    Nothing here talks to the network: each operation takes the record, changes it,
    and returns what each seat should be sent. server.js does the storing and sending.
 
    Seats are taken in the lobby; the host starts the game, filling the empty places
    with computer players. Everyone is identified by a secret token handed out when
    they join; only its hash is kept. Turns have a deadline: when it passes, any
-   player's device can ask for a "tick", and a player who hasn't moved checks or
-   folds. After two missed turns they're marked away and fold or check at once
-   until they come back. */
+   player's device can ask for a "tick", and a player who hasn't moved gets an
+   automatic move (in poker, check or fold; in hearts and spades, the computer's
+   choice). After two missed turns they're marked away and move automatically at
+   once until they come back. */
 "use strict";
 const crypto = require("crypto");
-const H = require("../../poker/engine.js");
-const AI = require("../../poker/ai.js");
-const V = require("../../poker/view.js");
+const { KINDS, kindOf, MoveError } = require("./kinds.js");
 
 const PROTOCOL = 1;
-const MAX_SEATS = 6;
+const MAX_SEATS = 6;                  // the most any game has (poker); see kinds.js
 const TURN_MS = Number(process.env.POKER_TURN_MS) || 60 * 1000;   // time for a person to make a move (the dev server can shorten it)
 const PLAYBACK_MS = 2500;             // allowance per move for the screens to play it back
 const NEXT_HAND_MS = 25 * 1000;       // after the first "Next hand", the rest get this long
 const MISSES_BEFORE_AWAY = 2;
 const EXPIRE_S = 12 * 3600;           // a game nobody touches is deleted after this
 
-const COMPUTERS = [
-  { name: "Rose", style: "careful" }, { name: "Hank", style: "bluffer" }, { name: "Mae", style: "solid" },
-  { name: "Ozzie", style: "wild" }, { name: "Lou", style: "loose" },
-];
+const COMPUTERS = KINDS.poker.computers;
 
 // Codes avoid letters that look alike (no I, L, O, 0, 1).
 const CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -51,14 +49,22 @@ function cleanName(name) {
   return s;
 }
 
-function create({ name, computers, now }) {
+// How many computer players there will be: chosen in poker, whatever fills the table otherwise.
+function computerCount(kind, humans, wanted) {
+  if (kind.exactSeats) return Math.max(0, kind.exactSeats - humans);
+  return Math.max(0, Math.min(kind.maxSeats - humans, Number(wanted) || 0));
+}
+
+function create({ name, computers, game: type, target, now }) {
+  if (type !== undefined && !KINDS[type]) throw new GameError("game", "The server doesn't know that game.");
+  const kind = KINDS[type || "poker"];
   const token = newToken();
   const game = {
-    code: newCode(), protocol: PROTOCOL, version: 0,
+    code: newCode(), protocol: PROTOCOL, version: 0, type: kind.id,
     status: "lobby", created: now, updated: now,
-    computers: Math.max(0, Math.min(MAX_SEATS - 1, Number(computers) || 0)),
+    computers: computerCount(kind, 1, computers),
     seats: [{ name: cleanName(name), kind: "human", tokenHash: hash(token), missed: 0, away: false, conns: [], ready: false }],
-    t: null, aiLog: [], deadline: null, readySince: null,
+    t: null, aiLog: [], deadline: null, readySince: null, target: Number(target) || null,
   };
   touch(game, now);
   return { game, token, seat: 0 };
@@ -77,10 +83,15 @@ function seatOf(game, token) {
   return i;
 }
 
-function join(game, { name, now }) {
+function join(game, { name, type, now }) {
+  const kind = kindOf(game);
+  if (type && type !== kind.id) {
+    const want = KINDS[type] ? KINDS[type].title : "this game";
+    throw new GameError("wronggame", `That table is for ${kind.title}, not ${want}. Open ${kind.title} and join it there.`);
+  }
   if (game.status !== "lobby") throw new GameError("started", "That game has already started.");
   const humans = game.seats.length;
-  if (humans >= MAX_SEATS) throw new GameError("full", "That game is full.");
+  if (humans >= kind.maxSeats) throw new GameError("full", "That game is full.");
   let nm = cleanName(name);
   // Two people with the same name would be confusing: number the second.
   const taken = new Set(game.seats.map((s) => s.name.toLowerCase()));
@@ -88,29 +99,36 @@ function join(game, { name, now }) {
   const token = newToken();
   game.seats.push({ name: nm, kind: "human", tokenHash: hash(token), missed: 0, away: false, conns: [], ready: false });
   // Fewer computer players when the table fills with people.
-  game.computers = Math.min(game.computers, MAX_SEATS - game.seats.length);
+  game.computers = kind.exactSeats ? computerCount(kind, game.seats.length) : Math.min(game.computers, kind.maxSeats - game.seats.length);
   touch(game, now);
   return { token, seat: game.seats.length - 1 };
 }
 
 function lobbyView(game, seat) {
+  const kind = kindOf(game);
   return {
-    code: game.code, status: game.status, you: seat, host: 0,
-    computers: game.computers, maxSeats: MAX_SEATS,
+    code: game.code, game: kind.id, status: game.status, you: seat, host: 0,
+    computers: game.computers, maxSeats: kind.maxSeats, exactSeats: kind.exactSeats, target: game.target || null,
     seats: game.seats.map((s) => ({ name: s.name, kind: s.kind, style: s.style || null, connected: s.kind === "computer" || s.conns.length > 0, away: !!s.away, ready: !!s.ready })),
   };
 }
 
-function start(game, { seat, computers, now }) {
+/* Begin: fill the empty seats with computer players. options.partners (spades, two
+   friends): the two friends sit across from each other, as partners. options.target:
+   the score that ends a game of hearts or spades. */
+function start(game, { seat, computers, partners, target, now }) {
+  const kind = kindOf(game);
   if (seat !== 0) throw new GameError("host", "Only the person who made the game can start it.");
   if (game.status !== "lobby") throw new GameError("started", "The game has already started.");
-  if (computers !== undefined) game.computers = Math.max(0, Math.min(MAX_SEATS - game.seats.length, Number(computers) || 0));
+  if (computers !== undefined || kind.exactSeats) game.computers = computerCount(kind, game.seats.length, computers);
   if (game.seats.length + game.computers < 2) throw new GameError("alone", "Add at least one computer player, or wait for a friend to join.");
   const names = new Set(game.seats.map((s) => s.name.toLowerCase()));
-  for (const c of COMPUTERS.filter((c) => !names.has(c.name.toLowerCase())).slice(0, game.computers)) {
-    game.seats.push({ name: c.name, kind: "computer", style: c.style, conns: [] });
+  for (const c of kind.computers.filter((c) => !names.has(c.name.toLowerCase())).slice(0, game.computers)) {
+    game.seats.push({ name: c.name, kind: "computer", style: c.style || null, conns: [] });
   }
-  game.t = H.newTable(game.seats.map((s) => ({ name: s.name, style: s.kind === "computer" ? s.style : null })));
+  game.seats = kind.arrange(game.seats, { partners: !!partners });
+  if (target !== undefined) game.target = Number(target) || null;
+  game.t = kind.newTable(game.seats.map((s) => ({ name: s.name, style: s.kind === "computer" ? s.style : null })), { target: game.target });
   game.status = "playing";
   const out = beginHand(game, now);
   touch(game, now);
@@ -121,6 +139,7 @@ function start(game, { seat, computers, now }) {
 
 // Collect one frame per move, per seat: { seat: [frames] }.
 function recorder(game) {
+  const kind = kindOf(game);
   const frames = {};
   game.seats.forEach((s, i) => { if (s.kind === "human") frames[i] = []; });
   return {
@@ -128,7 +147,7 @@ function recorder(game) {
     snap() {
       const events = game.t.events.splice(0);
       for (const i of Object.keys(frames)) {
-        frames[i].push({ view: V.view(game.t, Number(i), { aiLog: game.aiLog }), events: V.events(events, game.t) });
+        frames[i].push({ view: kind.view(game, Number(i)), events: kind.events(events, game) });
       }
     },
   };
@@ -138,63 +157,62 @@ function beginHand(game, now) {
   const rec = recorder(game);
   game.seats.forEach((s) => { if (s.kind === "human") s.ready = false; });
   game.readySince = null;
-  H.startHand(game.t, random);
+  game.deadline = null;
+  kindOf(game).startHand(game.t, random);
   game.aiLog = [];
   rec.snap();
   return carryOn(game, rec, now);
 }
 
-// Let computer players and away players move until a present person has to act or
-// the hand ends. Sets the next deadline.
-function carryOn(game, rec, now) {
+/* Let computer players and away players move until present people have to act or
+   the hand ends. Sets the next deadline: fresh when someone new has to move, kept
+   when the same people are still choosing (in hearts, everyone picks cards to pass
+   at once, and one person's choice doesn't give the others more time). */
+function carryOn(game, rec, now, waitingBefore) {
+  const kind = kindOf(game);
   const t = game.t;
   let moves = rec.frames[Object.keys(rec.frames)[0]].length;
-  for (let guard = 0; guard < 500 && t.street !== "done" && t.toAct >= 0; guard++) {
-    const i = t.toAct;
-    const seat = game.seats[i];
-    if (seat.kind === "computer") {
-      const street = t.street;
-      const d = AI.decide(t, i, random);
-      H.act(t, i, d);
-      const h = t.history[t.history.length - 1];
-      game.aiLog.push({ player: i, street, type: h.type, to: h.to, amount: h.amount, allIn: h.allIn, why: d.why });
-    } else if (seat.away) {
-      H.act(t, i, defaultMove(t, i));
-    } else break;
+  for (let guard = 0; guard < 500 && !kind.handDone(t); guard++) {
+    const i = kind.pending(t).find((k) => game.seats[k].kind === "computer" || game.seats[k].away);
+    if (i === undefined) break;
+    if (game.seats[i].kind === "computer") kind.computerMove(game, i, random);
+    else kind.autoMove(game, i);
     rec.snap();
     moves++;
   }
-  if (t.street === "done") { game.deadline = null; }
-  else game.deadline = now + TURN_MS + moves * PLAYBACK_MS;
+  if (kind.handDone(t)) { game.deadline = null; return rec.frames; }
+  const waiting = kind.pending(t);
+  const same = waitingBefore && game.deadline && waiting.every((k) => waitingBefore.includes(k));
+  if (!same) game.deadline = now + TURN_MS + moves * PLAYBACK_MS;
   return rec.frames;
 }
 
-const defaultMove = (t, i) => (H.options(t, i).canCheck ? { type: "check" } : { type: "fold" });
-
 function act(game, { seat, action, now }) {
+  const kind = kindOf(game);
   const t = game.t;
-  if (game.status !== "playing" || t.street === "done") throw new GameError("turn", "The hand is over.");
-  if (t.toAct !== seat) throw new GameError("turn", "It isn't your turn.");
-  const a = action || {};
-  if (!["fold", "check", "call", "raise"].includes(a.type)) throw new GameError("move", "That isn't a move.");
+  if (game.status !== "playing" || kind.handDone(t)) throw new GameError("turn", "The hand is over.");
+  const before = kind.pending(t);
+  if (!before.includes(seat)) throw new GameError("turn", "It isn't your turn.");
+  const a = action && typeof action === "object" ? action : {};
   const s = game.seats[seat];
-  s.missed = 0;
-  s.away = false;
   const rec = recorder(game);
   try {
-    H.act(t, seat, a.type === "raise" ? { type: "raise", to: Number(a.to) } : { type: a.type });
+    kind.act(game, seat, a);
   } catch (e) {
-    throw new GameError("move", "That move isn't allowed right now.");
+    if (e instanceof MoveError) throw new GameError("move", e.message);
+    throw e;
   }
+  s.missed = 0;
+  s.away = false;
   rec.snap();
-  const out = carryOn(game, rec, now);
+  const out = carryOn(game, rec, now, before.filter((k) => k !== seat));
   touch(game, now);
   return out;
 }
 
 // "Next hand": starts when every present person has asked, or a little after the first.
 function next(game, { seat, now }) {
-  if (game.status !== "playing" || game.t.street !== "done") return null;
+  if (game.status !== "playing" || !kindOf(game).handDone(game.t)) return null;
   game.seats[seat].ready = true;
   game.seats[seat].away = false;
   if (!game.readySince) game.readySince = now;
@@ -209,20 +227,25 @@ function next(game, { seat, now }) {
    or null if nothing was due. */
 function tick(game, { now }) {
   if (game.status !== "playing") return null;
+  const kind = kindOf(game);
   const t = game.t;
-  if (t.street === "done") {
+  if (kind.handDone(t)) {
     if (game.readySince && now >= game.readySince + NEXT_HAND_MS) return beginHand(game, now);
     return null;
   }
   if (!game.deadline || now < game.deadline) return null;
-  const i = t.toAct;
-  const s = game.seats[i];
-  if (!s || s.kind !== "human") return null;
-  s.missed = (s.missed || 0) + 1;
-  if (s.missed >= MISSES_BEFORE_AWAY) s.away = true;
+  const late = kind.pending(t).filter((i) => game.seats[i] && game.seats[i].kind === "human");
+  if (!late.length) return null;
   const rec = recorder(game);
-  H.act(t, i, defaultMove(t, i));
-  rec.snap();
+  for (const i of late) {
+    if (!kind.pending(t).includes(i)) continue;
+    const s = game.seats[i];
+    s.missed = (s.missed || 0) + 1;
+    if (s.missed >= MISSES_BEFORE_AWAY) s.away = true;
+    kind.autoMove(game, i);
+    rec.snap();
+    if (kind.handDone(t)) break;
+  }
   const out = carryOn(game, rec, now);
   touch(game, now);
   return out;
@@ -233,7 +256,7 @@ function comeBack(game, { seat, now }) {
   const s = game.seats[seat];
   s.away = false;
   s.missed = 0;
-  if (game.status === "playing" && game.t.street !== "done" && game.t.toAct === seat) {
+  if (game.status === "playing" && !kindOf(game).handDone(game.t) && kindOf(game).pending(game.t).includes(seat)) {
     game.deadline = Math.max(game.deadline || 0, now + TURN_MS);
   }
   touch(game, now);
@@ -242,7 +265,7 @@ function comeBack(game, { seat, now }) {
 // What a seat needs after (re)connecting: the lobby, or the table as it is now.
 function currentFrame(game, seat) {
   if (game.status !== "playing") return null;
-  return { view: V.view(game.t, seat, { aiLog: game.aiLog }), events: [] };
+  return { view: kindOf(game).view(game, seat), events: [] };
 }
 
 module.exports = {
