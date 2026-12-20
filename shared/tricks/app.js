@@ -499,18 +499,21 @@
     return slot("");
   }
   const cap1 = (x) => x.charAt(0).toUpperCase() + x.slice(1);
-  // What tapping a player (you included) says: everything their box leaves out.
+  // What tapping a player (you included) says: their numbers, then everything their
+  // box leaves out.
   function seatNote(i, st, showLast) {
     const tb = t();
     const p = tb.players[i];
     const mine = i === ME;
     const bits = [mine ? "You." : `${p.name}, ${WHERE[rel(i)].toLowerCase()}${isPartner(i) ? ", your partner" : ""}.`];
     if (st.away) bits.push(st.text + ".");
+    // The numbers from the box's corners first, then the rest.
+    if (HEARTS) bits.push(`Tricks taken: ${p.taken}. Points this hand: ${p.points}.`, `Score: ${p.score}.`);
+    else if (p.blind && p.bid === null) bits.push("Bidding blind nil.");
+    else if (p.bid !== null) bits.push(`Bid: ${p.blind ? "blind nil" : bidWord(p)}. Won: ${p.taken}.`);
+    else if (tb.phase === "bid" || tb.phase === "blind") bits.push("Hasn't bid yet.");
     const left = mine ? p.hand.length || p.count : p.count;
     bits.push(`${plural(left, "card")} left.`);
-    if (HEARTS) bits.push(`${plural(p.taken, "trick")} and ${plural(p.points, "point")} this hand. Score: ${p.score}.`);
-    else if (p.blind && p.bid === null) bits.push("Bidding blind nil.");
-    else if (p.bid !== null) bits.push(`Bid ${bidWord(p)}, won ${plural(p.taken, "trick")} so far.`);
     if (tb.dealer === i) bits.push("Dealer this hand.");
     const plays = showLast ? tb.lastTrick.cards : tb.trick;
     const lp = tb.phase === "play" && plays.find((x) => x.player === i);
@@ -525,7 +528,8 @@
       const bySuit = [0, 1, 3, 2].map((su) => p.hand.filter((c) => Cards.suit(c) === su)).filter((x) => x.length);
       bits.push(`Your cards: | ${bySuit.map((x) => `${cap1(Cards.SUITS[Cards.suit(x[0])])}: ${list(x.map((c) => Cards.RANK_NAMES[Cards.rank(c)]))}`).join(". | ")}.`);
     }
-    return bits.join(" | ");
+    // The card they put on this trick is shown big in the note.
+    return { text: bits.join(" | "), cards: lp ? [lp.card] : [] };
   }
   function renderTable() {
     const tb = t();
@@ -812,10 +816,27 @@
       btn.type = "button";
       if (b === 0) btn.appendChild(el("small", "", "none at all"));
       btn.dataset.bid = String(b);
-      btn.addEventListener("click", () => { closePanels(); send({ type: "bid", bid: b }); });
+      // Tapping a number only chooses it; the bid is made with the button below.
+      btn.addEventListener("click", () => {
+        for (const x of btns) x.classList.toggle("chosen", x === btn);
+        const word = b === 0 ? "nil" : String(b);
+        confirm.hidden = false;
+        confirm.textContent = `Bid ${word}`;
+        confirm.onclick = () => { closePanels(); send({ type: "bid", bid: b }); };
+        confirm.scrollIntoView({ block: "nearest" });
+        if (settings.speakCards) speak(`${word}. Tap Bid ${word} to make your bid.`);
+      });
       btns.push(btn);
     }
     $("bid-grid").replaceChildren(...btns);
+    let confirm = $("bid-confirm");
+    if (!confirm) {
+      confirm = el("button", "big-btn wide bid-confirm");
+      confirm.type = "button";
+      confirm.id = "bid-confirm";
+      $("bid-grid").after(confirm);
+    }
+    confirm.hidden = true;
     openPanel("panel-bid");
     tell($("bid-context").textContent);
   }
@@ -1101,7 +1122,8 @@
       const tellAbout = () => {
         if (!game || !game.shown) return;
         const tb = t();
-        note(seatNote((k + ME) % 4, seatStatus((k + ME) % 4), (game.hold || over()) && tb.lastTrick && tb.phase !== "bid"));
+        const n = seatNote((k + ME) % 4, seatStatus((k + ME) % 4), (game.hold || over()) && tb.lastTrick && tb.phase !== "bid");
+        note(n.text, "", n.cards);
       };
       box.addEventListener("click", tellAbout);
       box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tellAbout(); } });

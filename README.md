@@ -294,7 +294,7 @@ to fit the space left on the screen (on a short phone the table's cards shrink t
 nothing overlaps.
 Tap a card, then **Play**. Passing: tap 3 cards, then **Pass**; the cards you received are
 marked NEW until the first trick ends. Bidding: **Make your bid…** opens big number buttons
-0 (nil) to 13. **Hint** chooses for you and says why (from the computer players' own
+0 (nil) to 13; tap one, then the green **Bid N** button to make it (so a stray tap can't). **Hint** chooses for you and says why (from the computer players' own
 reasoning). **Tricks** shows every trick of the hand; **Scores** every hand's score. Every
 move is read aloud; same speech, silent mode, themes, sizes and phone layout as the other
 card games.

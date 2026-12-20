@@ -157,6 +157,8 @@ body {
 .bid-grid .big-btn { min-height: 96px; font-size: clamp(30px, 4.4vw, 46px); padding: 6px; }
 .bid-grid .big-btn small { display: block; font-size: 0.45em; font-weight: 400; }
 .bid-grid .big-btn.suggested { border-color: var(--good); border-width: 6px; }
+.bid-grid .big-btn.chosen { background: var(--fg); color: var(--bg); }
+.bid-confirm { background: var(--good); color: var(--on-good); border-color: var(--good); margin-top: 14px; min-height: 80px; font-size: clamp(26px, 3.6vw, 36px); }
 
 /* ---------- Tricks this hand ---------- */
 .tricks-list { display: flex; flex-direction: column; gap: 12px; font-size: clamp(20px, 2.6vw, 28px); }
