@@ -278,10 +278,12 @@ The screen: everyone keeps a fixed place around the table, like north, east, sou
 west: the player across from you at the top (your Spades partner, with a double border),
 the players on your left and right at the sides, and you at the bottom. Each box shows
 just the name and the card that player put on the trick (or their bid); tapping a player
-tells their cards left, tricks, points or bid, and score. The card
-that led is marked LEAD and the next player's place is outlined (a finished trick stays up
-for a moment with the winner outlined);
-your hand in up to two rows, with cards you may not play dimmed (tapping one says why).
+tells their cards left, tricks, points or bid, and score (your own box does the same, and
+reads out your cards by suit). The card that led is marked LEAD and the next player's place
+is outlined (a finished trick stays up for a moment with the winner outlined); your hand
+below, with cards you may not play dimmed (tapping one says why). The hand's cards shrink
+to fit the space left on the screen (on a short phone the table's cards shrink too), so
+nothing overlaps.
 Tap a card, then **Play**. Passing: tap 3 cards, then **Pass**; the cards you received are
 marked NEW until the first trick ends. Bidding: **Make your bid…** opens big number buttons
 0 (nil) to 13. **Hint** chooses for you and says why (from the computer players' own

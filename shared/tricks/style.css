@@ -142,10 +142,6 @@ body {
 .hand .card.no { opacity: 0.35; }
 .me.turn .hand .card:not(.no) { border-color: var(--line); }
 .me.turn .hand .card.selected { border-color: var(--line); }
-.me-status {
-  background: none; border: 0; padding: 0;
-  font-size: clamp(20px, 2.6vw, 30px); font-weight: 400; text-align: center;
-}
 .act.go:disabled, .act:disabled { opacity: 0.45; cursor: default; }
 
 /* ---------- Bid ---------- */
@@ -283,9 +279,16 @@ body {
   .table > .message { max-height: 4.2em; font-size: 17px; padding: 6px 8px; }
   .hand { max-width: calc(var(--hand-w) * 5 + 8px * 4 + 4px); gap: 8px 6px; }
   .me { padding: 4px 6px; gap: 4px; }
-  .me-status { font-size: 16px; }
   .actions { padding: 6px 8px 10px; gap: 8px; }
   .act { font-size: 19px; padding: 4px 6px; }
   .bid-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .bid-grid .big-btn { min-height: 72px; font-size: 28px; }
+}
+
+/* Short phones: the players across and you put the name beside the card, so the
+   table takes less height and your hand keeps bigger cards. */
+@media (max-width: 600px) and (max-height: 700px) {
+  .seat-n, .seat-s { flex-direction: row; gap: 6px; padding: 8px 6px 4px; }
+  .seat-n .seat-name, .seat-s .seat-name { font-size: 15px; }
+  .trick-label { font-size: 15px; }
 }

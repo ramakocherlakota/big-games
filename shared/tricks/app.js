@@ -176,7 +176,7 @@
     game.hold = trickDone && !over();
     if (game.hold) {
       const base = PACE[settings.pace] || 1400;
-      holdTimer = setTimeout(() => { game.hold = false; if (game.shown) renderMiddle(); }, playDelay === null ? base * 1.6 : 0);
+      holdTimer = setTimeout(() => { game.hold = false; if (game.shown) { renderMiddle(); fitHand(); } }, playDelay === null ? base * 1.6 : 0);
     }
     if (before && before.phase !== f.view.phase) game.sel = [];
     afterMove(f.events);
@@ -427,6 +427,7 @@
     renderMe();
     renderActions();
     $("message").textContent = game.msg;
+    fitHand();
   }
   function myScoreText() {
     const tb = t();
@@ -497,6 +498,35 @@
     if (!showLast && tb.toAct === i) return slot(i === ME ? (plays.length ? "Your turn" : "Your lead") : plays.length ? "…" : "Leads", "next");
     return slot("");
   }
+  const cap1 = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+  // What tapping a player (you included) says: everything their box leaves out.
+  function seatNote(i, st, showLast) {
+    const tb = t();
+    const p = tb.players[i];
+    const mine = i === ME;
+    const bits = [mine ? "You." : `${p.name}, ${WHERE[rel(i)].toLowerCase()}${isPartner(i) ? ", your partner" : ""}.`];
+    if (st.away) bits.push(st.text + ".");
+    const left = mine ? p.hand.length || p.count : p.count;
+    bits.push(`${plural(left, "card")} left.`);
+    if (HEARTS) bits.push(`${plural(p.taken, "trick")} and ${plural(p.points, "point")} this hand. Score: ${p.score}.`);
+    else if (p.blind && p.bid === null) bits.push("Bidding blind nil.");
+    else if (p.bid !== null) bits.push(`Bid ${bidWord(p)}, won ${plural(p.taken, "trick")} so far.`);
+    if (tb.dealer === i) bits.push("Dealer this hand.");
+    const plays = showLast ? tb.lastTrick.cards : tb.trick;
+    const lp = tb.phase === "play" && plays.find((x) => x.player === i);
+    if (lp) bits.push(`Played the ${lname(lp.card)}${plays[0] === lp ? ", leading" : ""}.`);
+    if (!HEARTS && (mine || isPartner(i))) {
+      const team = tb.teams[ME % 2];
+      const q = tb.players[partnerOf(ME)];
+      const bid = tb.players[ME].bid !== null && q.bid !== null ? ` Together you've won ${tb.players[ME].taken + q.taken} of the ${teamBid(ME)} you bid.` : "";
+      bits.push(`Your team: ${team.score} points, ${plural(team.bags, "bag")}.${bid}`);
+    }
+    if (mine && p.hand.length) {
+      const bySuit = [0, 1, 3, 2].map((su) => p.hand.filter((c) => Cards.suit(c) === su)).filter((x) => x.length);
+      bits.push(`Your cards: | ${bySuit.map((x) => `${cap1(Cards.SUITS[Cards.suit(x[0])])}: ${list(x.map((c) => Cards.RANK_NAMES[Cards.rank(c)]))}`).join(". | ")}.`);
+    }
+    return bits.join(" | ");
+  }
   function renderTable() {
     const tb = t();
     const showLast = (game.hold || over()) && tb.lastTrick && tb.phase !== "bid";
@@ -522,18 +552,7 @@
       play.appendChild(seatPlay(i, turn));
       seat.append(text, play);
       if (tb.dealer === i) { const d = el("span", "dealer", "D"); d.setAttribute("aria-label", "the dealer"); seat.appendChild(d); }
-      if (mine) seat.addEventListener("click", showTricks);
-      else seat.addEventListener("click", () => {
-        const bits = [`${p.name}, ${WHERE[k].toLowerCase()}${isPartner(i) ? ", your partner" : ""}.`];
-        if (st.away) bits.push(st.text + ".");
-        bits.push(`${plural(p.count, "card")} left.`);
-        if (HEARTS) bits.push(`${plural(p.taken, "trick")} and ${plural(p.points, "point")} this hand. Score: ${p.score}.`);
-        else if (p.bid !== null) bits.push(`Bid ${bidWord(p)}, won ${plural(p.taken, "trick")} so far.`);
-        if (tb.dealer === i) bits.push("Dealer this hand.");
-        const lp = (showLast ? tb.lastTrick.cards : tb.trick).find((x) => x.player === i);
-        if (lp && tb.phase === "play") bits.push(`Played the ${lname(lp.card)}${(showLast ? tb.lastTrick.cards : tb.trick)[0] === lp ? ", leading" : ""}.`);
-        note(bits.join(" | "));
-      });
+      seat.addEventListener("click", () => note(seatNote(i, st, showLast)));
       $("seat-" + PLACE[k]).replaceWith(seat);
     }
     // The line above the buttons: which trick, or what's being decided.
@@ -583,17 +602,60 @@
     // Deciding on blind nil: your cards are still face down.
     if (!me.hand.length && me.count) for (let k = 0; k < me.count; k++) cards.push(el("span", "card back"));
     $("hand").replaceChildren(...cards);
-    let status;
-    if (HEARTS) status = `You: ${plural(me.taken, "trick")}, ${plural(me.points, "point")} this hand · Score ${me.score}`;
-    else {
-      const p = tb.players[partnerOf(ME)];
-      const tbid = teamBid(ME), took = me.taken + p.taken;
-      status = me.bid === null ? (me.blind === null ? "Your cards are face down until you decide" : `Your team: ${tb.teams[ME % 2].score} points, ${plural(tb.teams[ME % 2].bags, "bag")}`)
-        : `You bid ${bidWord(me)}, won ${me.taken} · Team: ${took} of ${tbid}`;
-    }
-    $("me-status").textContent = status + (settings.silent ? "" : "  🔊");
     document.querySelector(".me").classList.toggle("turn", myTurn() && !over());
   }
+  /* The hand gets the space left between the table and the buttons. The sizes in
+     style.css are a guess from the screen's size; on a real phone the browser's
+     own bars take some of it, so if the cards would spill over the buttons, make
+     them smaller until every row fits. */
+  function fitHand() {
+    const hand = $("hand");
+    const table = $("table");
+    const box = document.querySelector(".me");
+    hand.style.removeProperty("--hand-w");
+    hand.style.maxWidth = "";
+    table.style.removeProperty("--trick-w");
+    const n = hand.children.length;
+    if (!n) return;
+    const max = hand.children[0].getBoundingClientRect().width;
+    const hs = getComputedStyle(hand);
+    const gx = parseFloat(hs.columnGap) || 8, gy = parseFloat(hs.rowGap) || 10;
+    // The biggest card width that fits the hand's space as it is now, with at
+    // most `cap` cards a row.
+    const best = (cap) => {
+      const cs = getComputedStyle(box);
+      const H = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      const W = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const fits = (w) => {
+        const cols = Math.max(1, Math.min(n, cap, Math.floor((W + gx) / (w + gx))));
+        const rows = Math.ceil(n / cols);
+        return rows * w * 1.38 + (rows - 1) * gy + w * 0.12 <= H;
+      };
+      let w = max;
+      while (w > 24 && !fits(w)) w -= 2;
+      return w;
+    };
+    // Phones normally show 5 cards a row; when that's cramped, up to 7.
+    let cap, w;
+    const pick = () => {
+      cap = narrow() ? 5 : 7;
+      w = best(cap);
+      if (w < max && cap < 7 && best(7) > w) { cap = 7; w = best(7); }
+    };
+    pick();
+    // Still cramped (a short phone): make the table's cards smaller too.
+    const want = Math.min(max, 56);
+    const tc = $("seat-n").querySelector(".seat-play > .card, .seat-play > .slot");
+    let tw = tc ? tc.getBoundingClientRect().width : 0;
+    while (w < want && tw > 40) {
+      tw -= 4;
+      table.style.setProperty("--trick-w", tw + "px");
+      pick();
+    }
+    if (w < max) hand.style.setProperty("--hand-w", w + "px");
+    hand.style.maxWidth = cap === 7 && narrow() ? `${w * 7 + gx * 6 + 4}px` : "";
+  }
+
 
   function tapCard(c) {
     const tb = t();
@@ -694,7 +756,7 @@
   function tickClock() {
     const c = $("turn-clock");
     const s = secondsLeft();
-    if (!c) { if (s !== null && s <= 60 && game.shown && T.pending(t()).length) renderActions(); return; }
+    if (!c) { if (s !== null && s <= 60 && game.shown && T.pending(t()).length) { renderActions(); fitHand(); } return; }
     c.textContent = clockText();
     c.classList.toggle("low", s !== null && s <= 15);
     const key = game.shown && `${t().handNo}-${t().tricks.length}-${t().trick.length}-${t().phase}`;
@@ -834,7 +896,7 @@
     if (lb.status === "lobby") { lobbyAuto = true; showLobby(); }
     else {
       if (!$("panel-lobby").hidden) { if (lobbyAuto) closeLobbyIfPlaying(); else showLobby(); }
-      if (game.shown) { renderSeats(); renderActions(); }
+      if (game.shown) { renderSeats(); renderActions(); fitHand(); }
     }
   }
   function closeLobbyIfPlaying() {
@@ -880,7 +942,7 @@
       $("lobby-status").textContent = "Copy the link above and send it to your friends.";
     }
   }
-  function onStatus() { if (mode === "online" && game && game.shown) renderActions(); }
+  function onStatus() { if (mode === "online" && game && game.shown) { renderActions(); fitHand(); } }
   function onOnlineError(e) {
     sending = false;
     if (pending) {
@@ -1039,13 +1101,8 @@
       render();
       if (settings.showInfo) speak(Cards.speakable(game.msg));
     });
-    $("me-status").addEventListener("click", () => {
-      const me = t().players[ME];
-      const bySuit = [0, 1, 3, 2].map((s) => me.hand.filter((c) => Cards.suit(c) === s)).filter((x) => x.length);
-      tell(`${$("me-status").textContent.replace("🔊", "").replace(/·/g, ".").trim()} | Your cards: ${bySuit.map((x) => `${Cards.SUITS[Cards.suit(x[0])]}: ${list(x.map((c) => Cards.RANK_NAMES[Cards.rank(c)]))}`).join(". | ")}.`);
-    });
     let wasNarrow = narrow();
-    window.addEventListener("resize", () => { if (narrow() !== wasNarrow) { wasNarrow = narrow(); if (game.shown) render(); } });
+    window.addEventListener("resize", () => { if (narrow() !== wasNarrow) { wasNarrow = narrow(); if (game.shown) render(); } else fitHand(); });
     for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); });
     ui.wireChoices(onSettingChange);
     ui.initVoices($("voice-select"), $("btn-test-voice"), HEARTS ? "Hank plays the queen of spades. Rose takes the trick." : "Hank bids 3. Rose plays the ace of spades.");
