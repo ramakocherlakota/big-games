@@ -108,9 +108,9 @@ body {
   background: var(--fg); color: var(--bg); font-size: 18px;
 }
 .lead-mark { right: auto; left: -8px; }
-/* Spades: each box keeps a strip along the bottom for the bid (left corner) and
-   tricks won (right corner). */
-:root[data-game="spades"] .seat { padding-bottom: 40px; min-width: 170px; }
+/* Each box keeps a strip along the bottom: Spades, the bid (left corner) and tricks
+   won (right); Hearts, tricks taken (left) and points this hand (right, in red). */
+.seat { padding-bottom: 40px; min-width: 170px; }
 .corner {
   position: absolute; bottom: 5px;
   min-width: 1.6em; padding: 0 7px; border-radius: 1em; line-height: 1.3; text-align: center;
@@ -119,6 +119,7 @@ body {
 }
 .corner-bid { left: 6px; }
 .corner-won { right: 6px; }
+.corner-pts { color: var(--hearts); border-color: var(--hearts); }
 /* In the list of tricks. */
 .play { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .play .who { font-size: clamp(16px, 2vw, 24px); white-space: nowrap; }
@@ -280,7 +281,7 @@ body {
   .seat-act { font-size: 14px; }
   .dealer, .lead-mark { min-width: 24px; height: 24px; padding: 0 5px; font-size: 14px; top: -8px; right: -6px; }
   .lead-mark { right: auto; left: -6px; }
-  :root[data-game="spades"] .seat { padding-bottom: 30px; min-width: 0; }
+  .seat { padding-bottom: 30px; min-width: 0; }
   .corner { font-size: 18px; padding: 0 5px; bottom: 3px; border-width: 1.5px; }
   .corner-bid { left: 3px; }
   .corner-won { right: 3px; }

@@ -273,6 +273,8 @@ trick. You play against three computer players (Rose, Hank and Mae), or with fri
   the blind nil bidder and their partner each give the other 2 cards. One per team; Menu →
   Blind nil turns it off. The computer players only go blind when 200 behind or when the
   other team is close to winning, deciding from the score alone (they never peek).
+  When their partner bids nil they cover it: they lead high cards (sure winners first, or a
+  suit the nil bidder is out of) and win tricks high when the nil bidder plays after them.
   When an opponent bids nil, the computer players try to break it: they lead low cards in
   suits the nil bidder still has, play low and don't trump when the nil bidder plays after
   them, and stay under the nil bidder's card when it's winning (this took them from breaking
@@ -284,7 +286,8 @@ the players on your left and right at the sides, and you at the bottom. Each box
 just the name and the card that player put on the trick (or their bid); tapping a player
 tells their cards left, tricks, points or bid, and score (your own box does the same, and
 reads out your cards by suit). In Spades each box also shows the bid in its bottom left
-corner and the number of tricks won in its bottom right. Whoever leads the trick has an L in the top left corner of their box, from when they have the lead (across from the D for the dealer), and the next player's place
+corner and the number of tricks won in its bottom right; in Hearts, tricks taken (left) and
+points this hand (right, in red). Whoever leads the trick has an L in the top left corner of their box, from when they have the lead (across from the D for the dealer), and the next player's place
 is outlined (a finished trick stays up for a moment with the winner outlined); your hand
 below, with cards you may not play dimmed (tapping one says why). The hand's cards shrink
 to fit the space left on the screen (on a short phone the table's cards shrink too), so

@@ -312,6 +312,25 @@
     }
 
     // ---- Leading ----
+    if (!t.trick.length && partnerNil) {
+      // Partner bid nil: lead high, so they can play under it. Best is a sure winner;
+      // next a high card in a suit they're out of (they can throw anything away);
+      // never a low card that leaves them stuck winning.
+      const v = voids(t)[pi];
+      const side = nonSpade(L);
+      const masters = side.filter((c) => isMaster(c, out));
+      if (masters.length) {
+        const c = highest(masters);
+        return play(c, `${pt.name} bid nil. Lead the ${name(c)}: nobody can beat it, so ${pt.name} is safe this trick.`);
+      }
+      const sp = L.filter((c) => suit(c) === SPADES);
+      if (sp.length && isMaster(highest(sp), out)) return play(highest(sp), `${pt.name} bid nil. Lead the ${name(highest(sp))}, the highest spade left, so ${pt.name} can play under it.`);
+      const pool = side.length ? side : L;
+      const voidSuit = pool.filter((c) => v.has(suit(c)));
+      const c = highest(voidSuit.length ? voidSuit : pool);
+      return play(c, voidSuit.length ? `${pt.name} bid nil and is out of ${suitName(suit(c))}. Lead the ${name(c)} high: they can throw away any card.`
+        : `${pt.name} bid nil. Lead high, the ${name(c)}, so ${pt.name} can play under it.`);
+    }
     if (!t.trick.length) {
       if (wantTricks) {
         const masters = nonSpade(L).filter((c) => isMaster(c, out));
@@ -349,6 +368,12 @@
     if (partnerWinning && partnerNil) {
       if (winners.length) return play(lowest(winners), `${pt.name} bid nil and is winning this trick, so take it from them with the ${name(lowest(winners))}.`);
       return play(lowest(L), `${pt.name} bid nil and is winning, but you can't beat the ${name(win.card)}. Play low.`);
+    }
+    // Partner bid nil and plays after you: win the trick as high as you can, so
+    // they can play under it.
+    if (partnerNil && !t.trick.some((x) => x.player === pi) && winners.length) {
+      const c = suit(L[0]) === led && !trumped ? highest(winners) : lowest(winners);
+      return play(c, `${pt.name} bid nil and plays after you. Take the trick with the ${name(c)} so ${pt.name} can play under it.`);
     }
     if (partnerWinning && winnerSafe) {
       const pool = nonSpade(L).length ? nonSpade(L) : L;

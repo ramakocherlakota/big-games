@@ -559,6 +559,14 @@
       const plays = showLast ? tb.lastTrick.cards : tb.trick;
       const leader = plays.length ? plays[0].player : !showLast && tb.toAct;
       if (tb.phase === "play" && leader === i) { const l = el("span", "lead-mark", "L"); l.setAttribute("aria-label", "led this trick"); parts.push(l); }
+      // Hearts: tricks taken in the bottom left corner, points this hand in the bottom right.
+      if (HEARTS && (tb.phase === "play" || tb.phase === "done" || tb.phase === "over")) {
+        const a = el("span", "corner corner-bid", String(p.taken));
+        a.setAttribute("aria-label", `${plural(p.taken, "trick")} taken`);
+        const b = el("span", "corner corner-won corner-pts", String(p.points));
+        b.setAttribute("aria-label", `${plural(p.points, "point")} this hand`);
+        parts.push(a, b);
+      }
       // Spades: the bid in the bottom left corner, the tricks won in the bottom right.
       if (!HEARTS && (p.bid !== null || p.blind)) {
         const b = el("span", "corner corner-bid", p.blind ? "Blind" : p.bid === 0 ? "Nil" : String(p.bid));
@@ -1012,7 +1020,7 @@
     "Hearts can't be led until a heart has been played, which is called breaking hearts. " +
     "| Shooting the moon. If you take every heart and the queen of spades, all 26 points, you score nothing and everyone else gets 26. " +
     "| On screen. Everyone keeps the same place around the table: the player across from you at the top, the players on your left and right at the sides, and you at the bottom. " +
-    "Each card played shows in its player's box. Whoever leads the trick has an L in the top left corner of their box (from when they have the lead), across from the D for the dealer, and the next player's place is outlined. Tap a player to hear their cards left, tricks, points and score. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. " +
+    "Each card played shows in its player's box. Whoever leads the trick has an L in the top left corner of their box (from when they have the lead), across from the D for the dealer. The next player's place is outlined. The bottom corners show the tricks they've taken (left) and their points this hand (right, in red). Tap a player to hear their cards left, tricks, points and score. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. " +
     "Tap Hint for a suggestion and the reason. Tap Tricks to see every trick so far, and Scores for the score of every hand. " +
     "Hold any card to see it big. To play with friends on their own phones or computers, tap Menu, then Play with friends.";
   const HELP_SPADES = "Spades, for four players in two teams. Your partner sits across from you. Everyone gets 13 cards. " +
