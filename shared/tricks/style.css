@@ -100,25 +100,21 @@ body {
 .seat-play .slot.word { color: var(--fg); font-size: calc(var(--card-w) * 0.22); font-weight: 700; }
 .picks { display: flex; gap: 6px; }
 .card.won { border: 6px solid var(--good); }
-/* The card that led the trick. */
-.card.lead::after {
-  content: "LEAD";
-  position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
-  padding: 2px 8px; border-radius: 8px;
-  font-size: max(13px, calc(var(--card-w) * 0.16));
-  background: var(--fg); color: var(--bg);
-}
-.dealer {
+/* D for the dealer at the top right of a player's box; L for whoever led the
+   trick at the top left. */
+.dealer, .lead-mark {
   position: absolute; top: -10px; right: -8px; min-width: 30px; height: 30px; padding: 0 7px;
   display: flex; align-items: center; justify-content: center; border-radius: 15px;
   background: var(--fg); color: var(--bg); font-size: 18px;
 }
+.lead-mark { right: auto; left: -8px; }
 /* In the list of tricks. */
 .play { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .play .who { font-size: clamp(16px, 2vw, 24px); white-space: nowrap; }
 .play.mine .who { color: var(--good); }
 .play.won .card { border: 6px solid var(--good); }
 .play.won .who::before { content: "✓ "; color: var(--good); }
+.play.lead .who::after { content: " · led"; font-weight: 400; }
 
 /* ---------- Your hand ---------- */
 .me {
@@ -259,18 +255,22 @@ body {
   /* Phones: the players' boxes stack their name over their card; the message box
      and buttons go under the table. */
   .table {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    /* The side players take only the room their card needs; the player across
+       and you get the rest. */
+    grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: "w n e" "w s e" "info info info" "msg msg msg";
     gap: 6px; padding: 6px 8px 0;
   }
   /* Room above the card for its LEAD badge, so it never covers the name. */
   .seat, .seat-e { flex-direction: column; gap: 12px; padding: 4px; border-width: 2px; }
-  .seat-w, .seat-e { justify-self: stretch; }
+  .seat-w, .seat-e { justify-self: stretch; max-width: 30vw; }
+  .seat-n, .seat-s { justify-self: stretch; justify-content: center; }
   .seat-text, .seat-e .seat-text { align-items: center; text-align: center; }
   .seat-n .seat-text, .seat-s .seat-text { width: auto; }
   .seat-name { font-size: 17px; }
   .seat-act { font-size: 14px; }
-  .dealer { min-width: 24px; height: 24px; padding: 0 5px; font-size: 14px; top: -8px; right: -6px; }
+  .dealer, .lead-mark { min-width: 24px; height: 24px; padding: 0 5px; font-size: 14px; top: -8px; right: -6px; }
+  .lead-mark { right: auto; left: -6px; }
   .picks { gap: 3px; }
   .picks .card, .picks .slot { --card-w: calc(var(--trick-w) * 0.62); }
   .table > .info-btns { flex-direction: row; flex-wrap: wrap; gap: 6px; }

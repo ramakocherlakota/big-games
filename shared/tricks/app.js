@@ -460,7 +460,7 @@
   /* The table: every player always sits in the same place, as at a real table:
      across from you at the top, on your left and right at the sides, you at the
      bottom. The card each one plays shows in their own box; the card that led the
-     trick is marked LEAD, and after a trick the winner's card is outlined. */
+     trick has an L in the corner of their box (across from the D for the dealer), and after a trick the winner's card is outlined. */
   const PLACE = ["s", "w", "n", "e"];                   // by rel(i): you, left, across, right
   function seatStatus(i) {
     const away = seatLabel(i);
@@ -490,10 +490,7 @@
     const plays = showLast ? tb.lastTrick.cards : tb.trick;
     const k = plays.findIndex((x) => x.player === i);
     if (k >= 0) {
-      const cls = [];
-      if (k === 0) cls.push("lead");
-      if (showLast && tb.lastTrick.winner === i) cls.push("won");
-      return cardWithZoom(plays[k].card, cls.join(" "));
+      return cardWithZoom(plays[k].card, showLast && tb.lastTrick.winner === i ? "won" : "");
     }
     if (!showLast && tb.toAct === i) return slot(i === ME ? (plays.length ? "Your turn" : "Your lead") : plays.length ? "…" : "Leads", "next");
     return slot("");
@@ -552,6 +549,9 @@
       play.appendChild(seatPlay(i, turn));
       seat.append(text, play);
       if (tb.dealer === i) { const d = el("span", "dealer", "D"); d.setAttribute("aria-label", "the dealer"); seat.appendChild(d); }
+      // L, in the corner across from the D: this player led the trick on the table.
+      const plays = showLast ? tb.lastTrick.cards : tb.trick;
+      if (tb.phase === "play" && plays.length && plays[0].player === i) { const l = el("span", "lead-mark", "L"); l.setAttribute("aria-label", "led this trick"); seat.appendChild(l); }
       seat.addEventListener("click", () => note(seatNote(i, st, showLast)));
       $("seat-" + PLACE[k]).replaceWith(seat);
     }
@@ -574,7 +574,7 @@
   function playSlot(i, c, cls, label) {
     const box = el("div", "play" + (i === ME ? " mine" : "") + (cls ? " " + cls : ""));
     if (c === undefined) box.appendChild(el("span", "slot", label || ""));
-    else box.appendChild(cardWithZoom(c, /\blead\b/.test(cls || "") ? "lead" : ""));
+    else box.appendChild(cardWithZoom(c));
     box.appendChild(el("span", "who", who(i)));
     return box;
   }
@@ -982,7 +982,7 @@
     "Hearts can't be led until a heart has been played, which is called breaking hearts. " +
     "| Shooting the moon. If you take every heart and the queen of spades, all 26 points, you score nothing and everyone else gets 26. " +
     "| On screen. Everyone keeps the same place around the table: the player across from you at the top, the players on your left and right at the sides, and you at the bottom. " +
-    "Each card played shows in its player's box. The card that led the trick is marked LEAD, and the next player's place is outlined. Tap a player to hear their cards left, tricks, points and score. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. " +
+    "Each card played shows in its player's box. Whoever led the trick has an L in the top left corner of their box, across from the D for the dealer, and the next player's place is outlined. Tap a player to hear their cards left, tricks, points and score. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. " +
     "Tap Hint for a suggestion and the reason. Tap Tricks to see every trick so far, and Scores for the score of every hand. " +
     "Hold any card to see it big. To play with friends on their own phones or computers, tap Menu, then Play with friends.";
   const HELP_SPADES = "Spades, for four players in two teams. Your partner sits across from you. Everyone gets 13 cards. " +
@@ -999,7 +999,7 @@
     "Blind nil scores 200 if you take no tricks and loses 200 if you take any. After the bidding, you give your partner 2 cards and your partner gives you 2. Only one player on a team can bid it. You can turn it off in the Menu. " +
     "The first team to reach 500 wins. A team that falls to minus 200 loses. " +
     "| On screen. Everyone keeps the same place around the table: your partner across from you at the top, with a double border, the other team on your left and right, and you at the bottom. " +
-    "Each card played shows in its player's box, and the card that led the trick is marked LEAD. Tap a player to hear their cards left, bid and tricks. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. Tap Hint for a suggestion and the reason. " +
+    "Each card played shows in its player's box, and whoever led the trick has an L in the top left corner of their box (the D is the dealer). Tap a player to hear their cards left, bid and tricks. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. Tap Hint for a suggestion and the reason. " +
     "Tap Tricks to see every trick so far, and Scores for the score of every hand. Hold any card to see it big. " +
     "To play with friends on their own phones or computers, tap Menu, then Play with friends. Two friends can sit as partners.";
 
