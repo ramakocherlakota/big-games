@@ -42,12 +42,13 @@ body {
 :root[data-game="hearts"] .only-spades, :root[data-game="spades"] .only-hearts { display: none !important; }
 
 /* ---------- The table ----------
-   Top row: the message box, the player across, the trick line and buttons.
-   Bottom row: the player on your left, you, the player on your right. */
+   A diamond, as at a real table: the players on your left and right sit halfway
+   between the player across (above) and you (below). The message box and the
+   buttons go in a strip above it, or on a wide screen at its two sides. */
 .table {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  grid-template-areas: "msg n info" "w s e";
+  grid-template-areas: "msg msg info" "w n e" "w s e";
   align-items: center;
   gap: 8px 14px;
   padding: 8px 16px 0;
@@ -120,6 +121,21 @@ body {
 .corner-bid { left: 6px; }
 .corner-won { right: 6px; }
 .corner-pts { color: var(--hearts); border-color: var(--hearts); }
+/* The cards you're passing: small, so your box stays about as wide as the others. */
+.picks .card, .picks .slot { --card-w: calc(var(--trick-w) * 0.62); }
+.seat-s:has(.picks) .seat-text { width: auto; }
+@media (min-width: 601px) and (max-width: 959px), (min-width: 601px) and (max-aspect-ratio: 1/1) {
+  .table > .info-btns { flex-flow: row wrap; }
+  .table > .info-btns .trick-label { flex: 1 1 100%; }
+  .table > .info-btns .info-btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; }
+}
+@media (min-width: 960px) and (min-aspect-ratio: 1/1) {
+  .table {
+    grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
+    grid-template-areas: "msg w n e info" "msg w s e info";
+  }
+  .table > .message { max-height: none; height: 0; min-height: 100%; }  /* never makes the table taller */
+}
 /* In the list of tricks. */
 .play { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .play .who { font-size: clamp(16px, 2vw, 24px); white-space: nowrap; }
