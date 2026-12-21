@@ -89,7 +89,14 @@
     $("note-pop").hidden = false;
     if (!settings.silent) speak(text);
   }
-  function hideNote() { $("note-pop").hidden = true; }
+  // A note stays until OK is tapped. Against the computer the game waits behind it;
+  // online it can't, with other people playing and the clock running.
+  const notePauses = () => mode !== "online" && !$("note-pop").hidden;
+  function hideNote() {
+    if ($("note-pop").hidden) return;
+    $("note-pop").hidden = true;
+    if (game && game.queue.length && !playTimer) playNext();
+  }
   function el(tag, cls, text) {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -103,11 +110,13 @@
     hideOutcome();
     game.queue = [];
     game.sel = [];
+    hideNote();
     closePanels();
     table.newGame({ target: Number(settings.target), blindNil: settings.blindNil !== false });
   }
   function nextHand() {
     if (game.queue.length || !over()) return;
+    hideNote();
     hideOutcome();
     closePanels();
     if (mode === "online") { waitingNext = true; render(); }
@@ -118,6 +127,7 @@
     if (mode === "online" && sending) return;
     if (mode === "online") sending = true;
     game.sel = [];
+    hideNote();
     table.act(action);
   }
 
@@ -146,6 +156,7 @@
   }
   function playNext() {
     playTimer = null;
+    if (notePauses()) return;      // hideNote carries on
     const f = game.queue.shift();
     if (!f) return;
     const trickDone = showFrame(f);
@@ -162,7 +173,6 @@
 
   // Put one frame on screen. Returns true if it finished a trick.
   function showFrame(f) {
-    if (f.events.length) hideNote();
     const before = game.shown;
     game.shown = f.view;
     ME = f.view.me;
@@ -1132,7 +1142,7 @@
     $("btn-outcome-next").addEventListener("click", nextHand);
     $("btn-outcome-scores").addEventListener("click", () => { hideOutcome(); showScores(); });
     $("btn-outcome-ok").addEventListener("click", hideOutcome);
-    $("note-pop").addEventListener("click", () => { stopSpeech(); hideNote(); });
+    $("btn-note-ok").addEventListener("click", () => { stopSpeech(); hideNote(); });
     $("outcome-head").addEventListener("click", () => { const o = outcomeParts(); tell(`${o.head.replace("🏆 ", "")}. | ${o.sub} | ${scoreWords()}`); });
     $("btn-scores-hear").addEventListener("click", () => speak(scoreWords()));
     $("btn-menu").addEventListener("click", () => { applySettings(); openPanel("panel-menu"); });
