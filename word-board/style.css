@@ -85,12 +85,12 @@ body {
 .sq.star .times { opacity: 1; }
 .sq .times { font-size: 0.34em; }
 .sq .what { font-size: 0.215em; margin-top: 0.1em; }
-/* The familiar colors: blue for letters, pink and red for words; pale for double, dark
+/* The familiar colors: blue for letters, pink and red for words; pale for double, strong
    for triple, so they differ in lightness as well as hue. */
 .sq.d { background: #a6d5f2; color: #000; }
-.sq.t { background: #2870e4; color: #fff; }
+.sq.t { background: #438bfa; color: #000; }
 .sq.D { background: #f6b3c2; color: #000; }
-.sq.T { background: #ad0f1c; color: #fff; }
+.sq.T { background: #f04040; color: #000; }
 .sq.star .times { font-size: 0.62em; }
 .sq.D:not(.star)::before, .sq.T::before, .sq.d::before, .sq.t::before {
   content: "";

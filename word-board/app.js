@@ -903,7 +903,7 @@
     "The small map shows where you are; tap it to go somewhere else. " +
     "Hint shows you a good place to play. Tap it again to see the word. It looks for a wise play, not always the highest score: it saves useful letters and avoids leaving big bonus squares open. " +
     "The first word covers the star in the middle. After that, every word must touch one already there, and all the words you make must be real words. " +
-    "Colored squares are worth extra. Pale blue is 2 times the letter, dark blue 3 times the letter, pale pink 2 times the whole word, and dark red 3 times the whole word. Using all seven letters at once is 50 extra. " +
+    "Colored squares are worth extra. Pale blue is 2 times the letter, bright blue 3 times the letter, pale pink 2 times the whole word, and bright red 3 times the whole word. Using all seven letters at once is 50 extra. " +
     "A blank can be any letter, but is worth nothing. " +
     "The game ends when the letters run out and someone uses their last one, or after six turns in a row with no points. The highest score wins.";
 
