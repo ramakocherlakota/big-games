@@ -120,8 +120,8 @@ body {
 }
 .sq.tile.trying .ltr { font-size: 0.78em; }
 
-/* Tapping the big box: the word's colors swap four times, slowly enough to be safe. */
-.sq.tile.flash { animation: flash 0.7s step-end 4; }
+/* Tapping the big box: the word's colors swap once. */
+.sq.tile.flash { animation: flash 0.7s step-end 1; }
 @keyframes flash {
   0% { background: var(--bg); color: var(--fg); }
   50% { background: var(--fg); color: var(--bg); }
