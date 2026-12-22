@@ -85,7 +85,7 @@
 
   let drawn = null;           // what's on screen: { x, y, cell, w, h, near }
   let zooming = null;         // the zoom under way: { frame, end() }
-  // near: 1 up close (bonus squares have words), 0 on the whole board (quiet shapes).
+  // near: 1 up close (bonus squares have words), 0 on the whole board (small shapes).
   const target = () => ({ x: view.x, y: view.y, cell: view.cell, w: view.cols * view.cell, h: view.rows * view.cell, near: view.whole ? 0 : 1 });
   function draw(s, cell) {
     world.style.setProperty("--c", cell + "px");
@@ -903,7 +903,7 @@
     "The small map shows where you are; tap it to go somewhere else. " +
     "Hint shows you a good place to play. Tap it again to see the word. It looks for a wise play, not always the highest score: it saves useful letters and avoids leaving big bonus squares open. " +
     "The first word covers the star in the middle. After that, every word must touch one already there, and all the words you make must be real words. " +
-    "Colored squares are worth extra: 2 times or 3 times the letter, or the whole word. Using all seven letters at once is 50 extra. " +
+    "Colored squares are worth extra. Pale blue is 2 times the letter, dark blue 3 times the letter, pale pink 2 times the whole word, and dark red 3 times the whole word. Using all seven letters at once is 50 extra. " +
     "A blank can be any letter, but is worth nothing. " +
     "The game ends when the letters run out and someone uses their last one, or after six turns in a row with no points. The highest score wins.";
 

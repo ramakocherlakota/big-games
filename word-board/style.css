@@ -79,15 +79,18 @@ body {
 }
 :root[data-theme="light"] .sq { border-color: #b5b5b5; }
 
-/* Bonus squares. Up close they say what they are; on the whole board they are only
-   quiet shapes (solid for words, a ring for letters), so the words stand out. */
+/* Bonus squares. Up close they say what they are; on the whole board, where words would
+   be too small to read, a small shape instead (a square for words, a ring for letters). */
 .sq .times, .sq .what { opacity: var(--near, 1); }
 .sq.star .times { opacity: 1; }
 .sq .times { font-size: 0.34em; }
 .sq .what { font-size: 0.215em; margin-top: 0.1em; }
-.sq.D, .sq.T { color: var(--diamonds); }
-.sq.d, .sq.t { color: var(--clubs); }
-.sq.T, .sq.t { background: color-mix(in srgb, currentColor 20%, var(--bg)); }
+/* The familiar colors: blue for letters, pink and red for words; pale for double, dark
+   for triple, so they differ in lightness as well as hue. */
+.sq.d { background: #a6d5f2; color: #000; }
+.sq.t { background: #1646c4; color: #fff; }
+.sq.D { background: #f6b3c2; color: #000; }
+.sq.T { background: #ad0f1c; color: #fff; }
 .sq.star .times { font-size: 0.62em; }
 .sq.D:not(.star)::before, .sq.T::before, .sq.d::before, .sq.t::before {
   content: "";
@@ -96,7 +99,7 @@ body {
   margin: auto;
   width: 0.3em;
   height: 0.3em;
-  opacity: calc(0.75 * (1 - var(--near, 1)));
+  opacity: calc(1 - var(--near, 1));
 }
 .sq.D::before, .sq.T::before { background: currentColor; }
 .sq.d::before, .sq.t::before { border: 0.06em solid currentColor; border-radius: 50%; }
