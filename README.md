@@ -334,8 +334,10 @@ The deal alternates; the computer deals first. Skunks (under 91) and double skun
 - **The score** sits in the top bar; tapping it opens a **pegboard**: three streets of
   40 holes per player plus the game hole, each player with a front and back peg.
 - **Hint** suggests which two cards to put in the crib (with the kept hand's average
-  score) and which card to play; the same speech, silent mode, message toggle and
+  score) and which card to play; the same speech, silent mode and
   phone layout as Gin Rummy.
+- **Messages** always show. **💬 Earlier messages** lists everything said this game, newest
+  first and grouped by deal; tapping one reads it aloud. The computer waits while it's open.
 
 `cribbage/engine.js` is written for any number of players: the deal and the pegging
 already handle 3 (five cards each, one from the deck to the crib) and 4. The screen is

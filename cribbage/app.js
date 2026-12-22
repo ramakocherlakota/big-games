@@ -11,7 +11,7 @@
 
   const YOU = 0, CPU = 1;
   const stats = Object.assign({ games: 0, won: 0 }, load("stats", {}));
-  let game = load("game", null);   // { st: engine state, msg, showing: step on screen }
+  let game = load("game", null);   // { st: engine state, msg, log: this game's messages, showing: step on screen }
   let selected = [];               // cards chosen (two for the crib, or one to play)
   let cpuTimer = null;
   let cpuDelay = 1300;             // pause before the computer moves, so you can follow along
@@ -38,7 +38,7 @@
   function newGame() {
     clearTimeout(cpuTimer);
     // The computer deals first, so you have the first count and the first look at the cards.
-    game = { st: K.newGame(2, CPU), msg: "", showing: null };
+    game = { st: K.newGame(2, CPU), msg: "", log: [], showing: null };
     closePanels();
     startDeal();
   }
@@ -81,6 +81,8 @@
 
   function cpuAct() {
     const s = st();
+    // Wait while the earlier messages are being read, so the screen doesn't change.
+    if (!$("panel-log").hidden) { scheduleCpu(); return; }
     if (s.phase !== "peg" || s.peg.turn !== CPU) return;
     if (K.mustGo(s, CPU)) K.go(s, CPU);
     else K.play(s, CPU, K.choosePlay(s, CPU, settings.level));
@@ -154,6 +156,7 @@
     if (!step) return;
     s.events = [];
     game.showing = step;
+    logMessage(`${showTitle(step)}: ${plural(step.result.total, "point")}. ${scoreLine()}`);
     persist();
     render();
     showStep(step, true, lead);
@@ -255,6 +258,7 @@
       stats.games++;
       if (won) stats.won++;
       save("stats", stats);
+      logMessage(`${won ? "You" : "I"} won the game. ${scoreLine()}`);
       persist();
     }
     let skunk = "";
@@ -333,11 +337,40 @@
 
   // ---------- Rendering ----------
   const narrow = () => window.innerWidth < 600;
-  const infoShown = () => (settings.showInfo === null ? !narrow() : settings.showInfo);
 
   function setMessage(text) {
     game.msg = text;
     $("message").textContent = text;
+    logMessage(text);
+    persist();
+  }
+  // Keep this game's messages, so they can be read again.
+  function logMessage(text) {
+    const last = game.log[game.log.length - 1];
+    if (!text || (last && last.text === text)) return;
+    game.log.push({ deal: st().handNo, text });
+  }
+
+  // Newest first, so the latest message and the Close button are both at the top.
+  function showLog() {
+    const out = [];
+    let deal = null;
+    for (const m of game.log.slice().reverse()) {
+      if (m.deal !== deal) {
+        deal = m.deal;
+        const h = document.createElement("h3");
+        h.textContent = `Deal ${deal}`;
+        out.push(h);
+      }
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "log-item";
+      b.textContent = m.text;
+      b.addEventListener("click", () => speak(Cards.speakable(m.text)));
+      out.push(b);
+    }
+    $("log-list").replaceChildren(...out);
+    openPanel("panel-log");
   }
   function sayMessage() { speak(Cards.speakable(game.msg)); }
 
@@ -355,9 +388,6 @@
     $("score-text").textContent = narrow()
       ? `You ${s.scores[YOU]}\nMe ${s.scores[CPU]}`
       : `You ${s.scores[YOU]} · Me ${s.scores[CPU]}`;
-    const shown = infoShown();
-    document.documentElement.dataset.info = shown ? "shown" : "hidden";
-    $("btn-info").textContent = shown ? "💬 Hide messages" : "💬 What's happening?";
   }
 
   function backStack(n) {
@@ -588,6 +618,7 @@
     if (!game || !game.st || !game.st.phase) {
       newGame();
     } else {
+      if (!game.log) { game.log = []; logMessage(game.msg); }   // a game saved before messages were kept
       render();
       const s = st();
       if (s.phase === "over") finishGame("");
@@ -610,12 +641,7 @@
     $("btn-result-new").addEventListener("click", newGame);
     $("btn-result-board").addEventListener("click", showBoard);
     $("message").addEventListener("click", sayMessage);
-    $("btn-info").addEventListener("click", () => {
-      settings.showInfo = !infoShown();
-      save("settings", settings);
-      render();
-      if (settings.showInfo) sayMessage();
-    });
+    $("btn-log").addEventListener("click", showLog);
     $("count").addEventListener("click", () => {
       const s = st();
       if (s.phase !== "peg") return;

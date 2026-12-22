@@ -30,7 +30,7 @@
       <button id="pile-cpu" class="pile" type="button" aria-label="My cards"></button>
     </div>
     <div class="info">
-      <button id="btn-info" class="hand-label info-btn" type="button"></button>
+      <button id="btn-log" class="hand-label info-btn" type="button">💬 Earlier messages</button>
       <button id="message" class="message" type="button" aria-live="polite"></button>
     </div>
   </section>
@@ -69,6 +69,17 @@
       <div id="board-scores" class="board-scores"></div>
       <div id="board" class="board"></div>
       <p class="note">Each player has two pegs: the front peg is your score, the back peg is where you were before your last points. First to 121 (the game hole at the end) wins.</p>
+    </div>
+  </div>
+
+  <div id="panel-log" class="panel" hidden>
+    <div class="panel-body">
+      <div class="panel-head">
+        <h2>Messages</h2>
+        <button class="big-btn close" data-close type="button">Close</button>
+      </div>
+      <p class="note">This game, newest first.<span class="speech-only"> Tap a message to hear it.</span></p>
+      <div id="log-list" class="log-list"></div>
     </div>
   </div>
 
@@ -143,7 +154,7 @@
       </div>
 
       <p id="menu-stats" class="note"></p>
-      <p class="note version">Version 2026-12-20a</p>
+      <p class="note version">Version 2026-12-22a</p>
     </div>
   </div>
 
