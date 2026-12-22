@@ -499,7 +499,12 @@
     if (G.over) { timer = setTimeout(gameOver, 2600); return; }
     if (me().kind === "computer") computerSoon();
     else if (twoPeople()) handOver();
-    else if (e.type === "play") message = "Your turn.";
+    else if (e.type === "play") {
+      message = "Your turn.";
+      // The computer's word flashes once the board has reached it, unless you've moved on.
+      const word = looking;
+      setTimeout(() => { if (looking === word) flash(word.cells); }, 450);
+    }
   }
   // Put the last move in the big box and bring it into view.
   function showMove(e) {
@@ -911,14 +916,17 @@
   $("btn-prev").addEventListener("click", () => tour(-1));
   $("btn-next").addEventListener("click", () => tour(1));
   $("btn-dir").addEventListener("click", turnDirection);
+  // Swap a word's colors for a moment.
+  function flash(cells) {
+    for (const d of world.querySelectorAll(".flash")) d.classList.remove("flash");
+    void world.offsetWidth;            // so flashing the same word again starts over
+    for (const at of cells) squares[at].classList.add("flash");
+  }
   // Tapping the big box goes to its word on the board, flashes it, and reads the box.
   function findWord() {
     if (looking) {
-      const cells = looking.cells;
-      centerOn(cells);
-      for (const d of world.querySelectorAll(".flash")) d.classList.remove("flash");
-      void world.offsetWidth;          // so tapping again starts the flashing again
-      for (const at of cells) squares[at].classList.add("flash");
+      centerOn(looking.cells);
+      flash(looking.cells);
     } else if (trying.length) centerOn(trying.map((t) => t.at));
   }
   $("line").addEventListener("click", () => { findWord(); speak(`${$("line-word").textContent.toLowerCase()}. | ${$("line-note").textContent.replace(/[✓→↓·]/g, " ")}`); });

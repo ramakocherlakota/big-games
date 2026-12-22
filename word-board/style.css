@@ -120,7 +120,7 @@ body {
 }
 .sq.tile.trying .ltr { font-size: 0.78em; }
 
-/* Tapping the big box: the word's colors swap once. */
+/* The computer's new word, or tapping the big box: the word's colors swap once. */
 .sq.tile.flash { animation: flash 0.7s step-end 1; }
 @keyframes flash {
   0% { background: var(--bg); color: var(--fg); }
