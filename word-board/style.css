@@ -88,7 +88,7 @@ body {
 /* The familiar colors: blue for letters, pink and red for words; pale for double, dark
    for triple, so they differ in lightness as well as hue. */
 .sq.d { background: #a6d5f2; color: #000; }
-.sq.t { background: #1646c4; color: #fff; }
+.sq.t { background: #2870e4; color: #fff; }
 .sq.D { background: #f6b3c2; color: #000; }
 .sq.T { background: #ad0f1c; color: #fff; }
 .sq.star .times { font-size: 0.62em; }
