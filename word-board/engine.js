@@ -261,23 +261,111 @@
     return all.sort((a, b) => b.score - a.score || a.tiles.length - b.tiles.length);
   }
 
+  /* ---------- Judgment: more than the score ----------
+     In points, roughly: what the letters kept are worth for later turns, and what
+     a play opens up for the next player. */
+  const TUNE = { keep: 1, danger: 0.5 };     // the tests turn these off to compare
+  const KEEP = { "?": 24, s: 8, e: 2, x: 3, z: 3, r: 1, n: 0.5, t: 0.5, a: 0.5, l: 0, h: 0, c: 0, d: 0, m: 0, p: 0,
+    i: -1, y: -1, k: -2, b: -2, j: -2, o: -1.5, f: -2, g: -2.5, u: -3, w: -3.5, v: -5, q: -8 };
+  function keepValue(letters) {
+    let v = 0, vowels = 0, plain = 0;
+    const seen = {};
+    for (const l of letters) {
+      v += KEEP[l];
+      if (l !== "?") { plain++; if ("aeiou".includes(l)) vowels++; }
+      seen[l] = (seen[l] || 0) + 1;
+      if (seen[l] > 1 && l !== "?") v -= l === "s" ? 4 : 2.5;      // doubles are awkward
+    }
+    if (seen.q && seen.u) v += 8;
+    // All vowels or all consonants is awkward too, the more so the more there are.
+    return v - Math.max(0, Math.abs(plain - 2 * vowels) - 1) * 1.5;
+  }
+
+  /* How inviting the empty word squares are to the next player: for each, the fewest
+     letters that would cover it and connect to a word. Fewer letters, more danger. */
+  const WORD_SQUARES = [...BONUS].map((b, at) => at).filter((at) => BONUS[at] === "T" || BONUS[at] === "D");
+  const EASE = [0, 1, 1, 0.9, 0.7, 0.4, 0.15, 0.05];
+  function danger(board) {
+    let sum = 0;
+    for (const at of WORD_SQUARES) {
+      if (board[at]) continue;
+      let best = 0;
+      for (const d of [1, N]) {
+        const x = d === 1 ? N : 1;
+        const same = d === 1 ? row : col, side = d === 1 ? col : row, over = d === 1 ? row : col;
+        const near = (k) => (over(k) > 0 && board[k - x]) || (over(k) < N - 1 && board[k + x]);
+        if (near(at)) best = 1;
+        for (const dir of [-1, 1]) {
+          let letters = 1;
+          for (let k = at; ;) {
+            if (dir < 0 ? side(k) === 0 : side(k) === N - 1) break;
+            k += dir * d;
+            if (same(k) !== same(at)) break;
+            if (board[k]) { best = Math.max(best, EASE[letters]); break; }
+            if (++letters > RACK) break;
+            if (near(k)) { best = Math.max(best, EASE[letters]); break; }
+          }
+        }
+      }
+      sum += best * (BONUS[at] === "T" ? 9 : 2.5);
+    }
+    return sum;
+  }
+
+  // Plays with a value: the score, plus what's kept, minus what's newly opened up.
+  function judge(game, i, list) {
+    const { board, bag } = game, rack = game.players[i].rack;
+    const before = danger(board);
+    // Once nothing is left to draw, everyone can work out what the others hold.
+    const others = game.players.reduce((s, p, k) => s + (k === i ? 0 : p.rack.reduce((t, l) => t + VALUES[l], 0)), 0);
+    const kept = new Map();
+    const b = board.slice();
+    for (const p of list) {
+      const left = takeFrom(rack, p.tiles.map((t) => (t.blank ? "?" : t.l)));
+      const id = left.slice().sort().join("");
+      if (!kept.has(id)) {
+        kept.set(id, bag.length ? keepValue(left) * TUNE.keep
+          : left.length ? -left.reduce((s, l) => s + VALUES[l], 0) : others);
+      }
+      for (const t of p.tiles) b[t.at] = t;
+      p.worth = p.score + kept.get(id) - (danger(b) - before) * TUNE.danger;
+      for (const t of p.tiles) b[t.at] = null;
+    }
+    return list.sort((x, y) => y.worth - x.worth || y.score - x.score);
+  }
+
+  // The best letters to keep when swapping: { letters to give back, worth }.
+  function bestSwap(rack) {
+    let best = null;
+    for (let m = 1; m < 1 << rack.length; m++) {
+      const letters = rack.filter((l, k) => m & (1 << k));
+      const worth = keepValue(rack.filter((l, k) => !(m & (1 << k)))) * TUNE.keep;
+      if (!best || worth > best.worth) best = { letters, worth };
+    }
+    return best;
+  }
+
   /* The computer's move, from its own rack and the board only. Easy picks a
-     middling play; Medium one of its better ones; Hard the highest score. */
+     middling play by score alone. Medium and Hard judge the letters they keep and
+     the bonus squares they open: Medium makes one of its better plays, Hard its best. */
   function decide(game, i, dict, level, random) {
     const rnd = random || Math.random;
     const rack = game.players[i].rack;
     const list = plays(game.board, rack, dict, level);
-    if (!list.length) {
-      return game.bag.length >= RACK ? { type: "swap", letters: rack.slice() } : { type: "pass" };
-    }
-    let k = 0;
+    const canSwap = game.bag.length >= RACK;
+    if (!list.length) return canSwap ? { type: "swap", letters: level === "easy" ? rack.slice() : bestSwap(rack).letters } : { type: "pass" };
     if (level === "easy") {
       const best = list[0].score;
       const modest = list.filter((p) => p.score <= Math.max(8, best * 0.6));
       const pool = modest.length ? modest.slice(0, 12) : list.slice(-3);
       return { type: "play", tiles: pool[Math.floor(rnd() * pool.length)].tiles };
     }
-    if (level === "medium") k = Math.floor(rnd() * Math.min(6, list.length));
+    judge(game, i, list);
+    if (canSwap) {
+      const s = bestSwap(rack);
+      if (s.worth > list[0].worth) return { type: "swap", letters: s.letters };
+    }
+    const k = level === "medium" ? Math.floor(rnd() * Math.min(6, list.length)) : 0;
     return { type: "play", tiles: list[k].tiles };
   }
 
@@ -368,7 +456,7 @@
   }
 
   const api = { N, CENTER, RACK, VALUES, COUNTS, BONUS, LEVELS, row, col, value, buildDictionary, runThrough, wordsOnBoard,
-    isEmpty, check, plays, decide, newGame, act, winners, mix };
+    isEmpty, check, plays, decide, keepValue, danger, TUNE, newGame, act, winners, mix };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WordBoard = api;
 })(this);

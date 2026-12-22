@@ -132,6 +132,11 @@ play finder against a slow independent search, and whole games between the level
 built by `tools/build_board_words.py` from SCOWL (license: `word-board/WORDS-LICENSE.txt`); it's
 close to, but not the same as, the official tournament lists. Easy and Medium only play familiar words.
 
+Easy goes by score alone. Medium and Very hard also weigh the letters they keep (`keepValue`: a
+blank or an S is worth saving, V V U isn't, and a poor rack may be swapped) and the word bonus
+squares a play opens or closes (`danger`). `node word-board/test/strategy.test.js` plays them
+against the same words chosen by score alone, each deal twice with the seats exchanged.
+
 ## Texas Hold'em
 
 No-limit Texas Hold'em against 1 to 5 computer players (chosen in the Menu, default 3),
