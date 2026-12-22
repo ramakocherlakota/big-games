@@ -115,7 +115,7 @@ get lost. The design rests on the fact that **every play is in one line**:
 - **Only the board zooms.** Your letters, and a box with the word you're making (its score, and
   whether it's a real word), are always in the same place at the same large size.
 - **◀ Word / Word ▶** go from word to word on the board, centering, boxing and reading each one.
-  Tapping any word on the board does the same.
+  Tapping any word on the board does the same. Tapping the big box goes to its word and flashes it.
 - **Whole squares, fixed sizes.** The view stops on whole squares at 9, 7, 6, 5 or 4 across
   (+ / −, or pinch), or the **Whole board**, where bonus squares become quiet shapes so words stand
   out. A tap there only goes closer, so small squares never need an exact tap.

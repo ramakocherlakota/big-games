@@ -6,7 +6,10 @@ body {
   --act-h: 68px;
   --gap: 8px;
 }
-.score-btn { white-space: pre-line; line-height: 1.15; flex: 2 1 0; }
+.score-btn { display: flex; flex-direction: row; align-items: center; justify-content: space-evenly; gap: 6px; line-height: 1.15; flex: 2 1 0; }
+.scores { white-space: pre; text-align: left; }
+.bag { display: flex; flex-direction: column; align-items: center; padding-left: 8px; border-left: 2px solid var(--soft-line); font-size: 0.8em; line-height: 1; }
+.bag-n { font-size: 1.55em; }
 
 /* ---------- The board ---------- */
 .stage {
@@ -112,6 +115,13 @@ body {
   border: 0.07em solid var(--fg);
 }
 .sq.tile.trying .ltr { font-size: 0.78em; }
+
+/* Tapping the big box: the word's colors swap four times, slowly enough to be safe. */
+.sq.tile.flash { animation: flash 0.7s step-end 4; }
+@keyframes flash {
+  0% { background: var(--bg); color: var(--fg); }
+  50% { background: var(--fg); color: var(--bg); }
+}
 
 /* Where your next letter goes. */
 .sq.cursor {
@@ -280,7 +290,7 @@ body {
   .topbar, .controls, .strip, .rack:not(.swap-rack), .actions { grid-column: 2; }
   .topbar { grid-row: 1; padding: 8px 8px 0; gap: var(--gap); }
   .bar-btn { font-size: clamp(18px, 2vw, 25px); padding: 0 2px; }
-  .score-btn { flex: 1.3 1 0; }
+  .score-btn { flex: 1.7 1 0; }
   .strip { grid-row: 3; height: auto; min-height: 0; display: grid; grid-template-columns: 1fr auto; grid-template-rows: minmax(0, 1fr) clamp(72px, 15vh, 150px); }
   .line { grid-column: 1 / -1; }
   .map { grid-column: 2; grid-row: 2; }

@@ -847,7 +847,11 @@
     renderLine();
     drawMap();
     const turn = (i) => (!G.over && G.turn === i ? "▸ " : "");
-    $("btn-score").textContent = G.players.map((p, i) => `${turn(i)}${seatName(p)} ${p.score}`).join("\n");
+    const n = G.bag.length;
+    const left = el("bag", "");
+    left.append(el("bag-n", n), "left");
+    $("btn-score").replaceChildren(el("scores", G.players.map((p, i) => `${turn(i)}${seatName(p)} ${p.score}`).join("\n")), left);
+    $("btn-score").setAttribute("aria-label", `Scores: ${G.players.map((p) => `${seatName(p)} ${p.score}`).join(", ")}. ${n} letter${n === 1 ? "" : "s"} left to draw.`);
     $("btn-hint").disabled = !myTurn();
   }
 
@@ -859,6 +863,8 @@
     "Tapped the wrong square? Tap the right one, and the whole word moves there. " +
     "To see more of the board, drag it with a finger, or tap Whole board. On the whole board, tap any spot to see it close up. " +
     "Plus and minus make the squares bigger and smaller. You can pinch, too. " +
+    "Tap the big box to go to its word on the board; the word flashes. " +
+    "The number beside the scores is how many letters are left to draw. " +
     "The two Word buttons go from one word on the board to the next, and read each one. " +
     "The small map shows where you are; tap it to go somewhere else. " +
     "Hint shows you a good place to play. Tap it again to see the word. It looks for a wise play, not always the highest score: it saves useful letters and avoids leaving big bonus squares open. " +
@@ -876,7 +882,17 @@
   $("btn-prev").addEventListener("click", () => tour(-1));
   $("btn-next").addEventListener("click", () => tour(1));
   $("btn-dir").addEventListener("click", turnDirection);
-  $("line").addEventListener("click", () => speak(`${$("line-word").textContent.toLowerCase()}. | ${$("line-note").textContent.replace(/[✓→↓·]/g, " ")}`));
+  // Tapping the big box goes to its word on the board, flashes it, and reads the box.
+  function findWord() {
+    if (looking) {
+      const cells = looking.cells;
+      centerOn(cells);
+      for (const d of world.querySelectorAll(".flash")) d.classList.remove("flash");
+      void world.offsetWidth;          // so tapping again starts the flashing again
+      for (const at of cells) squares[at].classList.add("flash");
+    } else if (trying.length) centerOn(trying.map((t) => t.at));
+  }
+  $("line").addEventListener("click", () => { findWord(); speak(`${$("line-word").textContent.toLowerCase()}. | ${$("line-note").textContent.replace(/[✓→↓·]/g, " ")}`); });
   $("map").addEventListener("click", (e) => {
     const r = $("map").getBoundingClientRect();
     const at = (v, size) => clamp(Math.floor(v / size * N), 0, N - 1);
