@@ -83,28 +83,56 @@
   };
   const transform = (x, y, c, scale) => `translate(${-x * c}px, ${-y * c}px) scale(${scale})`;
 
-  let drawn = null;           // what's on screen: { x, y, cell }
+  let drawn = null;           // what's on screen: { x, y, cell, w, h, near }
+  let zooming = null;         // the zoom under way: { frame, end() }
+  // near: 1 up close (bonus squares have words), 0 on the whole board (quiet shapes).
+  const target = () => ({ x: view.x, y: view.y, cell: view.cell, w: view.cols * view.cell, h: view.rows * view.cell, near: view.whole ? 0 : 1 });
+  function draw(s, cell) {
+    world.style.setProperty("--c", cell + "px");
+    world.style.setProperty("--near", s.near);
+    viewEl.style.width = s.w + "px";
+    viewEl.style.height = s.h + "px";
+    world.style.transform = transform(s.x, s.y, s.cell, s.cell / cell);
+    drawn = s;
+  }
+  // Grow or shrink everything together: the squares, the window and the labels. The
+  // squares are laid out at the larger size and scaled down, so letters stay sharp.
+  function zoomAcross(from, to) {
+    const ms = from.near !== to.near ? 800 : 450, big = Math.max(from.cell, to.cell), t0 = performance.now();
+    const frame = (now) => {
+      const t = clamp((now - t0) / ms, 0, 1);
+      if (t >= 1) { zooming.end(); return; }
+      const e = t * t * (3 - 2 * t);
+      const cell = from.cell * Math.pow(to.cell / from.cell, e);       // an even pace to the eye
+      const k = (cell - from.cell) / (to.cell - from.cell);            // so the glide is straight
+      const mix = (a, b) => a + (b - a) * k;
+      draw({ cell, x: mix(from.x * from.cell, to.x * to.cell) / cell, y: mix(from.y * from.cell, to.y * to.cell) / cell,
+        w: mix(from.w, to.w), h: mix(from.h, to.h), near: from.near + (to.near - from.near) * e }, big);
+      zooming.frame = requestAnimationFrame(frame);
+    };
+    zooming = { frame: 0, end() { cancelAnimationFrame(zooming.frame); zooming = null; draw(to, to.cell); } };
+    draw(from, big);
+    zooming.frame = requestAnimationFrame(frame);
+  }
   // Put the view on screen, gliding from where it was so you can see which way it went.
   function place(o) {
     const glide = !(o && o.jump) && drawn && !calm.matches;
-    world.style.setProperty("--c", view.cell + "px");
-    world.classList.toggle("whole", view.whole);
-    viewEl.style.width = view.cols * view.cell + "px";
-    viewEl.style.height = view.rows * view.cell + "px";
-    const to = transform(view.x, view.y, view.cell, 1);
+    if (zooming) { cancelAnimationFrame(zooming.frame); zooming = null; }
     for (const a of world.getAnimations()) a.cancel();
-    world.style.transform = to;
-    if (glide && (drawn.x !== view.x || drawn.y !== view.y || drawn.cell !== view.cell)) {
-      const from = `translate(${-drawn.x * drawn.cell}px, ${-drawn.y * drawn.cell}px) scale(${drawn.cell / view.cell})`;
-      world.animate([{ transform: from }, { transform: to }], { duration: 320, easing: "ease-in-out" });
+    const from = drawn, to = target();
+    if (glide && from.cell !== to.cell) zoomAcross(from, to);
+    else {
+      draw(to, to.cell);
+      if (glide && (from.x !== to.x || from.y !== to.y)) {
+        world.animate([{ transform: transform(from.x, from.y, from.cell, 1) }, { transform: world.style.transform }], { duration: 320, easing: "ease-in-out" });
+      }
     }
-    drawn = { x: view.x, y: view.y, cell: view.cell };
     drawMap();
     for (const b of document.querySelectorAll(".edge")) {
       const [dx, dy] = b.dataset.move.split(",").map(Number);
       b.disabled = dx < 0 ? view.x <= 0 : dx > 0 ? view.x >= N - view.cols : dy < 0 ? view.y <= 0 : view.y >= N - view.rows;
     }
-    $("btn-whole").textContent = view.whole ? "🔍 Close up" : "Whole board";
+    $("btn-whole").textContent = view.whole ? "Close up" : "Whole board";
     $("btn-out").disabled = view.whole;
     $("btn-in").disabled = !view.whole && view.size === SIZES[SIZES.length - 1];
   }
@@ -170,6 +198,7 @@
   const spot = (e) => { const r = viewEl.getBoundingClientRect(); return { px: e.clientX - r.left, py: e.clientY - r.top }; };
   viewEl.addEventListener("pointerdown", (e) => {
     if (e.button) return;
+    if (zooming) zooming.end();
     viewEl.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, spot(e));
     if (fingers.size === 1) drag = Object.assign(spot(e), { x: view.x, y: view.y, moved: false });
@@ -189,7 +218,7 @@
       pinch.now = now;
       const x = pinch.bx - (a.px + b.px) / 2 / now, y = pinch.by - (a.py + b.py) / 2 / now;
       world.style.transform = transform(x, y, now, now / pinch.cell);
-      drawn = { x, y, cell: now };
+      drawn = Object.assign({}, drawn, { x, y, cell: now });
     } else if (drag) {
       const p = fingers.get(e.pointerId);
       if (!drag.moved && Math.hypot(p.px - drag.px, p.py - drag.py) < 14) return;
@@ -953,7 +982,7 @@
     const keep = focus();
     fitRack();
     measure();
-    centerOn(keep, { jump: true });
+    centerOn(keep, { jump: !zooming });      // a zoom under way carries on to the new size
     renderLine();
   }).observe(space);
 

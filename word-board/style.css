@@ -81,21 +81,25 @@ body {
 
 /* Bonus squares. Up close they say what they are; on the whole board they are only
    quiet shapes (solid for words, a ring for letters), so the words stand out. */
+.sq .times, .sq .what { opacity: var(--near, 1); }
+.sq.star .times { opacity: 1; }
 .sq .times { font-size: 0.34em; }
 .sq .what { font-size: 0.215em; margin-top: 0.1em; }
 .sq.D, .sq.T { color: var(--diamonds); }
 .sq.d, .sq.t { color: var(--clubs); }
 .sq.T, .sq.t { background: color-mix(in srgb, currentColor 20%, var(--bg)); }
 .sq.star .times { font-size: 0.62em; }
-.whole .what, .whole .sq:not(.star) .times { display: none; }
-.whole .sq.D:not(.star)::before, .whole .sq.T::before, .whole .sq.d::before, .whole .sq.t::before {
+.sq.D:not(.star)::before, .sq.T::before, .sq.d::before, .sq.t::before {
   content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
   width: 0.3em;
   height: 0.3em;
-  opacity: 0.75;
+  opacity: calc(0.75 * (1 - var(--near, 1)));
 }
-.whole .sq.D::before, .whole .sq.T::before { background: currentColor; }
-.whole .sq.d::before, .whole .sq.t::before { border: 0.06em solid currentColor; border-radius: 50%; }
+.sq.D::before, .sq.T::before { background: currentColor; }
+.sq.d::before, .sq.t::before { border: 0.06em solid currentColor; border-radius: 50%; }
 
 /* Letters fill their squares; no small numbers on the board. */
 .sq.tile {
