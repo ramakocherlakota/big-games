@@ -13,6 +13,7 @@ no server or account.
 | [Texas Hold'em](poker/) | No-limit hold'em against 1–5 computer players, with a "What did I do wrong?" review. |
 | [Hearts](hearts/) | Hearts against three computer players, or with friends. Passing, shooting the moon, hints. |
 | [Spades](spades/) | Partnership spades with bidding, nil and bags, against the computer or with friends. |
+| [Word Board](word-board/) | A crossword-tile game (15 × 15 board, seven letters) against the computer or for two people sharing a screen. The board zooms and follows your word. |
 
 ## Layout
 
@@ -99,6 +100,37 @@ Low-vision design (same themes, sizes, font and speech settings as Word Guess):
 The word lists are built by `tools/build_flower.py` from SCOWL (common words, no
 names) filtered by everyday frequency, with `tools/flower_blocklist.txt` removing
 rude words.
+
+## Word Board
+
+The classic crossword-tile game: 100 letters, seven on your rack, bonus squares, 50 extra for
+using all seven. Against the computer (Easy, Medium, Very hard) or two people sharing one screen.
+
+The hard part is the board: 225 squares are too small to read, and once zoomed in it's easy to
+get lost. The design rests on the fact that **every play is in one line**:
+
+- **No dragging letters.** Tap one square, then tap your letters. Each goes on the next free
+  square (skipping letters already there) and the board follows by itself. Tap the square again,
+  or the arrow button, to switch across/down; tap a different square to move the whole word there.
+- **Only the board zooms.** Your letters, and a box with the word you're making (its score, and
+  whether it's a real word), are always in the same place at the same large size.
+- **◀ Word / Word ▶** go from word to word on the board, centering, boxing and reading each one.
+  Tapping any word on the board does the same.
+- **Whole squares, fixed sizes.** The view stops on whole squares at 9, 7, 6, 5 or 4 across
+  (+ / −, or pinch), or the **Whole board**, where bonus squares become quiet shapes so words stand
+  out. A tap there only goes closer, so small squares never need an exact tap.
+- **Moving around:** drag, the long bars on each side (iPad), or tap the small map, which shows
+  which part you're looking at. After each move the view goes to the word just played.
+- **Hint** first shows where to play, then (a second tap) puts the word there for you to accept.
+- When two people share the screen, letters are hidden during the handover and each person's
+  board size is remembered.
+- A word that isn't in the list can be changed, or played anyway; nobody loses a turn.
+
+`word-board/engine.js` has the rules, the word list as a trie, and the computer player, which sees
+only its own letters and the board. `node word-board/test/engine.test.js` checks known scores, the
+play finder against a slow independent search, and whole games between the levels. The word list is
+built by `tools/build_board_words.py` from SCOWL (license: `word-board/WORDS-LICENSE.txt`); it's
+close to, but not the same as, the official tournament lists. Easy and Medium only play familiar words.
 
 ## Texas Hold'em
 

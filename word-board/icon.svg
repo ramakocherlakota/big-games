@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#000"/>
+  <g stroke="#5a5a5a" stroke-width="6"><path d="M176 40V472M336 40V472M40 176H472M40 336H472"/></g>
+  <g font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="138" text-anchor="middle">
+    <g fill="#ffe600"><rect x="22" y="182" width="148" height="148" rx="18"/><rect x="182" y="182" width="148" height="148" rx="18"/><rect x="342" y="182" width="148" height="148" rx="18"/><rect x="182" y="342" width="148" height="148" rx="18"/></g>
+    <rect x="188" y="28" width="136" height="136" rx="18" fill="none" stroke="#2bd46b" stroke-width="12"/>
+    <path d="M256 60v66m-28-28 28 30 28-30" fill="none" stroke="#ffe600" stroke-width="14"/>
+    <g fill="#000"><text x="96" y="306">W</text><text x="256" y="306">O</text><text x="416" y="306">W</text><text x="256" y="466">N</text></g>
+  </g>
+</svg>
