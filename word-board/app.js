@@ -533,14 +533,21 @@
   function hint() {
     if (!myTurn()) return;
     if (!hinted) {
-      let list = W.plays(G.board, me().rack, dict, "medium");
-      if (!list.length) list = W.plays(G.board, me().rack, dict, "hard");
+      // The same judgment as the computer players: not just the highest score.
+      let { list, swap } = W.advise(G, G.turn, dict, "medium");
+      if (!list.length) ({ list, swap } = W.advise(G, G.turn, dict, "hard"));
       if (!list.length) { looking = null; tell(G.bag.length >= W.RACK ? "I can't find a word either. Try swapping some letters." : "I can't find a word either. You could pass."); return; }
       const c = W.check(G.board, list[0].tiles, dict);
       hinted = { tiles: list[0].tiles, main: c.words[0], score: c.score };
       trying = [];
       held = null;
       looking = null;
+      if (swap) {
+        cursor = null;
+        changed();
+        tell(`I'd swap ${swap.length === me().rack.length ? "all your letters" : swap.map(lname).join(", ")}. | Or tap Hint again for a word.`);
+        return;
+      }
       cursor = hinted.tiles.map((t) => t.at).sort((a, b) => a - b)[0];
       across = hinted.main.across;
       if (view.whole) zoomTo(false, null, [cursor]); else follow(cursor);
@@ -854,7 +861,7 @@
     "Plus and minus make the squares bigger and smaller. You can pinch, too. " +
     "The two Word buttons go from one word on the board to the next, and read each one. " +
     "The small map shows where you are; tap it to go somewhere else. " +
-    "Hint shows you a good place to play. Tap it again to see the word. " +
+    "Hint shows you a good place to play. Tap it again to see the word. It looks for a wise play, not always the highest score: it saves useful letters and avoids leaving big bonus squares open. " +
     "The first word covers the star in the middle. After that, every word must touch one already there, and all the words you make must be real words. " +
     "Colored squares are worth extra: 2 times or 3 times the letter, or the whole word. Using all seven letters at once is 50 extra. " +
     "A blank can be any letter, but is worth nothing. " +

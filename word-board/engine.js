@@ -345,26 +345,32 @@
     return best;
   }
 
+  /* The plays, wisest first, and the letters to swap if that's wiser than any of them
+     (else null). Used by the computer players and the Hint. */
+  function advise(game, i, dict, level) {
+    const rack = game.players[i].rack;
+    const list = judge(game, i, plays(game.board, rack, dict, level));
+    const s = game.bag.length >= RACK ? bestSwap(rack) : null;
+    return { list, swap: s && (!list.length || s.worth > list[0].worth) ? s.letters : null };
+  }
+
   /* The computer's move, from its own rack and the board only. Easy picks a
      middling play by score alone. Medium and Hard judge the letters they keep and
      the bonus squares they open: Medium makes one of its better plays, Hard its best. */
   function decide(game, i, dict, level, random) {
     const rnd = random || Math.random;
     const rack = game.players[i].rack;
-    const list = plays(game.board, rack, dict, level);
-    const canSwap = game.bag.length >= RACK;
-    if (!list.length) return canSwap ? { type: "swap", letters: level === "easy" ? rack.slice() : bestSwap(rack).letters } : { type: "pass" };
     if (level === "easy") {
+      const list = plays(game.board, rack, dict, level);
+      if (!list.length) return game.bag.length >= RACK ? { type: "swap", letters: rack.slice() } : { type: "pass" };
       const best = list[0].score;
       const modest = list.filter((p) => p.score <= Math.max(8, best * 0.6));
       const pool = modest.length ? modest.slice(0, 12) : list.slice(-3);
       return { type: "play", tiles: pool[Math.floor(rnd() * pool.length)].tiles };
     }
-    judge(game, i, list);
-    if (canSwap) {
-      const s = bestSwap(rack);
-      if (s.worth > list[0].worth) return { type: "swap", letters: s.letters };
-    }
+    const { list, swap } = advise(game, i, dict, level);
+    if (swap) return { type: "swap", letters: swap };
+    if (!list.length) return { type: "pass" };
     const k = level === "medium" ? Math.floor(rnd() * Math.min(6, list.length)) : 0;
     return { type: "play", tiles: list[k].tiles };
   }
@@ -456,7 +462,7 @@
   }
 
   const api = { N, CENTER, RACK, VALUES, COUNTS, BONUS, LEVELS, row, col, value, buildDictionary, runThrough, wordsOnBoard,
-    isEmpty, check, plays, decide, keepValue, danger, TUNE, newGame, act, winners, mix };
+    isEmpty, check, plays, advise, decide, keepValue, danger, TUNE, newGame, act, winners, mix };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WordBoard = api;
 })(this);

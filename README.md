@@ -134,7 +134,8 @@ close to, but not the same as, the official tournament lists. Easy and Medium on
 
 Easy goes by score alone. Medium and Very hard also weigh the letters they keep (`keepValue`: a
 blank or an S is worth saving, V V U isn't, and a poor rack may be swapped) and the word bonus
-squares a play opens or closes (`danger`). `node word-board/test/strategy.test.js` plays them
+squares a play opens or closes (`danger`). Hint uses the same judgment, with familiar words,
+and may suggest a swap. `node word-board/test/strategy.test.js` plays them
 against the same words chosen by score alone, each deal twice with the seats exchanged.
 
 ## Texas Hold'em
