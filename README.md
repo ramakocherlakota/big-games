@@ -1,4 +1,4 @@
-# amd-apps
+# Big Games
 
 Games designed for people with low vision, especially **macular degeneration**
 (loss of central vision). They run in a web browser, work best on an iPad, and need
@@ -21,9 +21,9 @@ Each app lives in its own folder and gets its own web address, under a shared ho
 page that links to all of them:
 
 ```
-https://<your-github-username>.github.io/amd-apps/              ← home page (index.html)
-https://<your-github-username>.github.io/amd-apps/word-guess/   ← Word Guess
-https://<your-github-username>.github.io/amd-apps/<next-app>/   ← future apps
+https://<your-github-username>.github.io/big-games/              ← home page (index.html)
+https://<your-github-username>.github.io/big-games/word-guess/   ← Word Guess
+https://<your-github-username>.github.io/big-games/<next-app>/   ← future apps
 ```
 
 To add an app: create a new folder with its own `index.html`, and add a card for it
@@ -509,8 +509,15 @@ instead (all buttons and tiles have spoken labels).
 
 The site is plain static files, published by GitHub Pages ("Deploy from a branch",
 `main`, root folder) automatically on every push to `main`. It is at
-https://ramakocherlakota.github.io/amd-apps/. The `.nojekyll` file tells GitHub to
+https://ramakocherlakota.github.io/big-games/. The `.nojekyll` file tells GitHub to
 serve the files as-is.
+
+This repository was called `amd-apps`, and the AWS resources still are: they're only names,
+and renaming them would mean making them again. The deploy role trusts the repository under
+both names (`server/poker/infra/github-oidc-trust-policy.json`); GitHub puts the name in the
+token it shows AWS, so after another rename, add the new name there and run
+`setup-github-oidc.sh` again. `tools/old-address/` is what the small repository now called
+`amd-apps` holds: pages that forward old links to the same place here.
 
 To try it locally: `python3 -m http.server` in the repo root, then open
 http://localhost:8000/word-guess/.

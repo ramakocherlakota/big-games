@@ -11,7 +11,10 @@
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:ramakocherlakota@9009159/amd-apps@1468986780:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:sub": [
+            "repo:ramakocherlakota@9009159/big-games@1468986780:ref:refs/heads/main",
+            "repo:ramakocherlakota@9009159/amd-apps@1468986780:ref:refs/heads/main"
+          ]
         }
       }
     }
