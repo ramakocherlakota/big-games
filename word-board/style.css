@@ -7,9 +7,12 @@ body {
   --gap: 8px;
 }
 .score-btn { display: flex; flex-direction: row; align-items: center; justify-content: space-evenly; gap: 6px; line-height: 1.15; flex: 2 1 0; }
-.scores { white-space: pre; text-align: left; }
-.bag { display: flex; flex-direction: column; align-items: center; padding-left: 8px; border-left: 2px solid var(--soft-line); font-size: 0.8em; line-height: 1; }
+/* Only a long name is ever cut short, never a score. */
+.scores { display: grid; grid-template-columns: minmax(0, auto) auto; column-gap: 0.35em; text-align: left; flex: 0 1 auto; min-width: 0; }
+.scores .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bag { flex: none; display: flex; flex-direction: column; align-items: center; padding-left: 8px; border-left: 2px solid var(--soft-line); font-size: 0.8em; line-height: 1; }
 .bag-n { font-size: 1.55em; }
+.bag-who { max-width: 5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15; }
 
 /* ---------- The board ---------- */
 .stage {
@@ -310,6 +313,12 @@ body {
   .rack:not(.swap-rack) { grid-row: 4; grid-template-columns: repeat(4, minmax(0, 1fr)); --rt-h: clamp(54px, 12.5vh, 118px); --rt-f: clamp(46px, 11.5vh, 100px); }
   .actions { grid-row: 5; }
   .act { font-size: clamp(20px, 2.2vw, 30px); }
+}
+@media (orientation: landscape) and (min-width: 700px) and (max-width: 1100px) {
+  .bar-icon { display: none; }
+  .score-btn { flex: 2.9 1 0; gap: 4px; }
+  .score-btn .bag { padding-left: 5px; }
+  .bag-who { font-size: 0.9em; }
 }
 /* A phone on its side: little height, so everything beside the board tightens up. */
 @media (orientation: landscape) and (min-width: 600px) and (max-height: 500px) {

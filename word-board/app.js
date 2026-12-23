@@ -642,6 +642,7 @@
     if (w.length > 1) return "It's a tie!";
     return !twoPeople() && w[0] === 0 ? "You win!" : `${G.players[w[0]].name} wins!`;
   }
+  const holding = (p) => `${p.name} has ${p.rack.length} letter${p.rack.length === 1 ? "" : "s"} left.`;
   const seatName = (p) => (!twoPeople() && p.kind === "human" ? "You" : p.name);
   function showScores() {
     const has = (p) => `${seatName(p)} ${p.score}`;
@@ -650,7 +651,7 @@
     const n = G.bag.length;
     $("scores-bag").textContent = G.over
       ? G.players.filter((p) => p.left).map((p) => `${seatName(p)} had ${points(p.left)} in letters left over, taken off.`).join(" ")
-      : `${n} letter${n === 1 ? "" : "s"} left to draw.`;
+      : n ? `${n} letter${n === 1 ? "" : "s"} left to draw.` : `No letters left to draw. ${holding(G.players[1 - seat()])}`;
     $("btn-scores-new").hidden = !G.over;
     $("scores-log").replaceChildren(...G.log.slice().reverse().map((e) => {
       const d = pair(e.type === "play" ? up(e.word) : e.type === "swap" ? "Swapped letters" : "Passed", e.type === "play" ? e.score : "–");
@@ -883,9 +884,15 @@
     const turn = (i) => (!G.over && G.turn === i ? "▸ " : "");
     const n = G.bag.length;
     const left = el("bag", "");
-    left.append(el("bag-n", n), "left");
-    $("btn-score").replaceChildren(el("scores", G.players.map((p, i) => `${turn(i)}${seatName(p)} ${p.score}`).join("\n")), left);
-    $("btn-score").setAttribute("aria-label", `Scores: ${G.players.map((p) => `${seatName(p)} ${p.score}`).join(", ")}. ${n} letter${n === 1 ? "" : "s"} left to draw.`);
+    // Until the letters run out everyone holds seven; after that, how many the other
+    // player still has is what matters (and at a real table you could see it).
+    const other = G.players[1 - seat()];
+    if (n) left.append(el("bag-n", n), "left");
+    else left.append(el("bag-n", other.rack.length), el("bag-who", `${other.name} has`));
+    const scores = el("scores", "");
+    G.players.forEach((p, i) => scores.append(el("who", turn(i) + seatName(p)), el("pts-n", p.score)));
+    $("btn-score").replaceChildren(scores, left);
+    $("btn-score").setAttribute("aria-label", `Scores: ${G.players.map((p) => `${seatName(p)} ${p.score}`).join(", ")}. ${n ? `${n} letter${n === 1 ? "" : "s"} left to draw.` : holding(other)}`);
     $("btn-hint").disabled = !myTurn();
   }
 
@@ -898,7 +905,7 @@
     "To see more of the board, drag it with a finger, or tap Whole board. On the whole board, tap any spot to see it close up. " +
     "Plus and minus make the squares bigger and smaller. You can pinch, too. " +
     "Tap the big box to go to its word on the board; the word flashes. " +
-    "The number beside the scores is how many letters are left to draw. " +
+    "The number beside the scores is how many letters are left to draw. Once there are none, it shows how many letters the other player still has. " +
     "The two Word buttons go from one word on the board to the next, and read each one. " +
     "The small map shows where you are; tap it to go somewhere else. " +
     "Hint shows you a good place to play. Tap it again to see the word. It looks for a wise play, not always the highest score: it saves useful letters and avoids leaving big bonus squares open. " +
