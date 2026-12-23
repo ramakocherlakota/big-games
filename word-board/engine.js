@@ -104,7 +104,15 @@
       if (behind) best = 100;
       for (let k = at, i = along(at); i < N; i++, k += d) {
         length++;
-        if (board[k]) { if (room <= RACK) best = Math.max(best, 100 - 10 * (room - 1)); continue; }
+        if (board[k]) {
+          // Running into a word means making one that contains all of it: a single
+          // letter is easy to use, a long word hardly ever.
+          let run = 1;
+          while (i + run < N && board[k + run * d]) run++;
+          if (room <= RACK) best = Math.max(best, 100 - 10 * (room - 1) - 30 * (run - 1));
+          i += run - 1; k += (run - 1) * d; length += run - 1;
+          continue;
+        }
         room++;
         if (room > RACK) continue;
         if (beside(k)) best = Math.max(best, 60 - 8 * (room - 1));
