@@ -118,7 +118,7 @@ get lost. The design rests on the fact that **every play is in one line**:
   Tapping any word on the board does the same. Tapping the big box goes to its word and flashes it.
 - **Whole squares, fixed sizes.** The view stops on whole squares at 9, 7, 6, 5 or 4 across
   (+ / −, or pinch), or the **Whole board**, where the bonus squares' labels become small shapes. Bonus squares are
-  pale blue and bright blue (double and triple letter), pale pink and bright red (double and triple word). A tap there only goes closer, so small squares never need an exact tap.
+  light blue and bright blue (double and triple letter), pink and bright red (double and triple word). A tap there only goes closer, so small squares never need an exact tap.
 - **Moving around:** drag, the long bars on each side (iPad), or tap the small map, which shows
   which part you're looking at. After each move the view goes to the word just played.
 - **Hint** first shows where to play, then (a second tap) puts the word there for you to accept.
