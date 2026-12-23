@@ -57,6 +57,35 @@ assert.deepEqual(W.check(cat, lay("q", 7, 9, true), dict).bad, ["catq"]);
 // Words don't run on from the end of one row to the start of the next.
 assert.equal(W.runThrough(after(blank(), lay("at", 3, 13, true).concat(lay("so", 4, 0, true))), at(3, 13), true).word, "at");
 
+// Guessing which way a word goes from a tapped square (whatever way the last one went).
+const guess = (b, r, c, want) => { for (const prefer of [true, false]) assert.equal(W.guessDirection(b, at(r, c), prefer), want, `${r},${c}`); };
+const either = (b, r, c) => { for (const prefer of [true, false]) assert.equal(W.guessDirection(b, at(r, c), prefer), prefer); };
+either(blank(), 7, 7);
+guess(blank(), 4, 7, false); guess(blank(), 7, 5, true);       // toward the star
+guess(cat, 7, 9, true); guess(cat, 7, 5, true);                // before and after a word
+guess(cat, 6, 7, false); guess(cat, 8, 7, false);              // above and below one
+guess(cat, 4, 8, false); guess(cat, 7, 2, true);               // on the way to one
+guess(cat, 14, 7, true); guess(cat, 14, 0, true);              // bottom row: no room to go down
+guess(cat, 0, 14, false); guess(cat, 7, 14, false);            // right edge: no room to go across
+const edge = after(blank(), lay("cat", 7, 11, true));          // CAT, one square from the right edge
+guess(edge, 7, 14, false); guess(edge, 5, 13, false); guess(edge, 6, 14, false);
+const low = after(blank(), lay("cat", 11, 7, false));          // CAT going down, one square from the bottom
+guess(low, 14, 7, true); guess(low, 13, 4, true); guess(low, 10, 7, false);
+const x = after(cat, lay("ow", 8, 6, false));                  // COW down through the C
+guess(x, 10, 6, false); guess(x, 9, 3, true); guess(x, 7, 9, true); guess(x, 9, 7, true);
+// It never picks a way with no room when the other has some, and agrees with itself
+// when the board is turned over its diagonal.
+const turn = (k) => W.col(k) * 15 + W.row(k);
+for (const b of [cat, edge, low, x]) {
+  const t = b.map((_, k) => b[turn(k)]);
+  for (let k = 0; k < 225; k++) if (!b[k]) {
+    const a = W.guessDirection(b, k, true);
+    assert.equal(W.guessDirection(t, turn(k), false), !a, String(k));
+    if (W.col(k) === 14 && W.row(k) < 14 && !b[k - 1]) assert.ok(!a);
+    if (W.row(k) === 14 && W.col(k) < 14 && !b[k - 15]) assert.ok(a);
+  }
+}
+
 // Every play the computer finds is legal and scored the same by check(); and a slow,
 // independent search of short plays finds nothing it missed.
 const key = (tiles) => tiles.map((t) => t.at + t.l + (t.blank ? "*" : "")).sort().join();

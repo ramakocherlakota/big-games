@@ -268,14 +268,7 @@
   const after = (at) => ((across ? W.col(at) : W.row(at)) === N - 1 ? null : at + step());
   const nextFree = (at) => { const k = after(at); return k === null ? null : freeFrom(k); };
 
-  // The likely direction from a square: along the word it would join.
-  function guessDirection(at) {
-    const side = (W.col(at) > 0 && G.board[at - 1]) || (W.col(at) < N - 1 && G.board[at + 1]);
-    const above = (W.row(at) > 0 && G.board[at - N]) || (W.row(at) < N - 1 && G.board[at + N]);
-    if (side && !above) return true;
-    if (above && !side) return false;
-    return across;
-  }
+  const guessDirection = (at) => W.guessDirection(G.board, at, across);
 
   function tapSquare(at) {
     if (view.whole) {

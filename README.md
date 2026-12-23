@@ -110,8 +110,9 @@ The hard part is the board: 225 squares are too small to read, and once zoomed i
 get lost. The design rests on the fact that **every play is in one line**:
 
 - **No dragging letters.** Tap one square, then tap your letters. Each goes on the next free
-  square (skipping letters already there) and the board follows by itself. Tap the square again,
-  or the arrow button, to switch across/down; tap a different square to move the whole word there.
+  square (skipping letters already there) and the board follows by itself. It guesses across or
+  down from the room and the words nearby (`guessDirection`); tap the square again, or the arrow
+  button, to switch; tap a different square to move the whole word there.
 - **Only the board zooms.** Your letters, and a box with the word you're making (its score, and
   whether it's a real word), are always in the same place at the same large size.
 - **◀ Word / Word ▶** go from word to word on the board, centering, boxing and reading each one.

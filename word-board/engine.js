@@ -89,6 +89,35 @@
     return { word: cells.map((k) => board[k].l).join(""), cells, start: s, across };
   }
 
+  /* Which way a word starting on an empty square most likely goes: true for across.
+     It looks at the board only (never at which words the letters could make). For
+     each direction: is there room, and how soon would the word join another? Adding to
+     a word in line counts most, touching one alongside less. prefer settles a tie. */
+  function guessDirection(board, at, prefer) {
+    const empty = isEmpty(board);
+    const rate = (across) => {
+      const d = across ? 1 : N, x = across ? N : 1;
+      const along = across ? col : row, over = across ? row : col;
+      const beside = (k) => (over(k) > 0 && board[k - x]) || (over(k) < N - 1 && board[k + x]);
+      const behind = along(at) > 0 && board[at - d];
+      let room = 0, length = behind ? 1 : 0, best = 0;
+      if (behind) best = 100;
+      for (let k = at, i = along(at); i < N; i++, k += d) {
+        length++;
+        if (board[k]) { if (room <= RACK) best = Math.max(best, 100 - 10 * (room - 1)); continue; }
+        room++;
+        if (room > RACK) continue;
+        if (beside(k)) best = Math.max(best, 60 - 8 * (room - 1));
+        if (empty && k === CENTER) best = 100;       // the first word has to cover the star
+      }
+      if (length < 2) return -1000;                  // no word fits
+      // Room for only one letter: likely only if the other way makes no sense.
+      return best - (room === 1 ? 45 : 0) + Math.min(room, RACK) / 2;
+    };
+    const a = rate(true), b = rate(false);
+    return a === b ? prefer : a > b;
+  }
+
   // Every word on the board, across then down, from the top.
   function wordsOnBoard(board) {
     const out = [];
@@ -461,7 +490,7 @@
     return g.players.map((p, i) => i).filter((i) => g.players[i].score === top);
   }
 
-  const api = { N, CENTER, RACK, VALUES, COUNTS, BONUS, LEVELS, row, col, value, buildDictionary, runThrough, wordsOnBoard,
+  const api = { N, CENTER, RACK, VALUES, COUNTS, BONUS, LEVELS, row, col, value, buildDictionary, guessDirection, runThrough, wordsOnBoard,
     isEmpty, check, plays, advise, decide, keepValue, danger, TUNE, newGame, act, winners, mix };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WordBoard = api;
