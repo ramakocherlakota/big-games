@@ -1,8 +1,15 @@
-/* The games the server can host: poker, hearts and spades. game.js (the room:
+/* The games the server can host: poker, hearts, spades, cribbage and word board. game.js (the room:
    seats, turns, deadlines) is the same for all of them; each kind says how its
    table is made, who may move now, how a computer player or an absent person
    moves, and what each seat may see. The rules themselves are the very files the
-   web pages use (poker/*.js, shared/tricks/*.js). */
+   web pages use (poker/*.js, shared/tricks/*.js, cribbage/*.js, word-board/*.js).
+
+   Optional settings of a kind:
+     friendsOnly  no computer players: it starts once enough people have joined
+     turnTimes    how many times the usual minute each move gets
+     untimed      moves have no time limit at all
+     nextMs       how long the others get after someone taps "Next hand"
+     expireS      how long a game nobody touches is kept */
 "use strict";
 const H = require("../../poker/engine.js");
 const PAI = require("../../poker/ai.js");
@@ -10,6 +17,10 @@ const PV = require("../../poker/view.js");
 const T = require("../../shared/tricks/engine.js");
 const TAI = require("../../shared/tricks/ai.js");
 const TV = require("../../shared/tricks/view.js");
+const K = require("../../cribbage/engine.js");
+const KV = require("../../cribbage/view.js");
+const W = require("../../word-board/engine.js");
+const WV = require("../../word-board/view.js");
 
 class MoveError extends Error {}
 
@@ -82,7 +93,98 @@ function trickKind(id, title) {
   };
 }
 
-const KINDS = { poker, hearts: trickKind("hearts", "Hearts"), spades: trickKind("spades", "Spades") };
+// The engines' own messages ("The game is over.") are fit to show, but not a crash's.
+function refuse(e, fallback) {
+  throw new MoveError(e instanceof TypeError || !e.message ? fallback : e.message);
+}
+
+/* Cribbage for two. The table is the engine's own state plus the names. When the
+   pegging ends the hands are all counted at once; each screen then goes through the
+   count at its own pace, so the wait for "Next deal" is longer than in other games. */
+const cribbage = {
+  id: "cribbage", title: "Cribbage", maxSeats: 2, exactSeats: 2, friendsOnly: true,
+  turnTimes: 2, nextMs: 120 * 1000, computers: [],
+  newTable: (players) => ({ names: players.map((p) => p.name), gameNo: 0, firstDealer: null, phase: "new", events: [] }),
+  startHand(t, random) {
+    if (t.phase === "show") K.nextDeal(t, random);
+    else {
+      // A random first dealer, then take turns dealing first.
+      t.firstDealer = t.firstDealer === null ? Math.floor(random() * 2) : 1 - t.firstDealer;
+      t.gameNo++;
+      Object.assign(t, K.newGame(2, t.firstDealer, random));
+    }
+    t.events.push({ type: "deal", dealer: t.dealer, handNo: t.handNo });
+  },
+  handDone: (t) => t.phase === "over" || t.phase === "show",
+  pending: (t) => (t.phase === "discard" ? [0, 1].filter((p) => !t.discarded[p]) : t.phase === "peg" ? [t.peg.turn] : []),
+  move(t, i, a) {
+    if (a.type === "discard") {
+      t.events.push({ type: "crib", player: i });
+      K.discard(t, i, a.cards);
+    } else if (a.type === "play") K.play(t, i, a.card);
+    else K.go(t, i);
+    K.countAll(t);
+  },
+  // Someone who's away or out of time plays as the computer would.
+  autoMove(game, i) {
+    const t = game.t;
+    if (t.phase === "discard") this.move(t, i, { type: "discard", cards: K.chooseDiscard(t.hands[i], t.dealer === i, "medium", []) });
+    else if (K.mustGo(t, i)) this.move(t, i, { type: "go" });
+    else this.move(t, i, { type: "play", card: K.choosePlay(t, i, "medium") });
+  },
+  act(game, i, a) {
+    if (!["discard", "play", "go"].includes(a.type)) throw new MoveError("That isn't a move.");
+    try {
+      this.move(game.t, i, { type: a.type, card: Number(a.card), cards: Array.isArray(a.cards) ? a.cards.slice(0, 3).map(Number) : [] });
+    } catch (e) {
+      throw new MoveError("That move isn't allowed right now.");
+    }
+  },
+  view: (game, seat) => KV.view(game.t, seat),
+  events: (list, game, seat) => KV.events(list, game.t, seat),
+  arrange: (seats) => seats,
+};
+
+// The word list takes a moment to build, so only when a word game needs it.
+let words = null;
+const dictionary = () => (words = words || W.buildDictionary(require("../../word-board/words.js")));
+
+/* Word Board for two. Thinking takes as long as it takes: no time limit, and a game can
+   be put down and picked up days later. What happened is in the game's own log. */
+const wordboard = {
+  id: "wordboard", title: "Word Board", maxSeats: 2, exactSeats: 2, friendsOnly: true,
+  untimed: true, nextMs: 60 * 1000, expireS: 14 * 24 * 3600, computers: [],
+  newTable: (players) => ({ players: players.map((p) => ({ name: p.name })), gameNo: 0, first: null, over: false, events: [] }),
+  startHand(t, random) {
+    t.first = t.first === null ? Math.floor(random() * 2) : 1 - t.first;
+    t.gameNo++;
+    Object.assign(t, W.newGame(t.players.map((p) => ({ name: p.name, kind: "human" })), { first: t.first, random }));
+  },
+  handDone: (t) => t.over,
+  pending: (t) => (t.over ? [] : [t.turn]),
+  autoMove(game, i) { W.act(game.t, W.decide(game.t, i, dictionary(), "medium"), dictionary()); },
+  act(game, i, a) {
+    let move;
+    if (a.type === "play") {
+      const tiles = Array.isArray(a.tiles) ? a.tiles.slice(0, W.RACK + 1) : [];
+      const good = (x) => x && Number.isInteger(x.at) && x.at >= 0 && x.at < W.N * W.N && typeof x.l === "string" && /^[a-z]$/.test(x.l);
+      if (!tiles.every(good)) throw new MoveError("That isn't a move.");
+      move = { type: "play", tiles: tiles.map((x) => ({ at: x.at, l: x.l, blank: x.blank === true })), anyway: a.anyway === true };
+    } else if (a.type === "swap") move = { type: "swap", letters: Array.isArray(a.letters) ? a.letters.slice(0, W.RACK).map(String) : [] };
+    else if (a.type === "pass") move = { type: "pass" };
+    else throw new MoveError("That isn't a move.");
+    try {
+      W.act(game.t, move, dictionary());
+    } catch (e) {
+      refuse(e, "That move isn't allowed right now.");
+    }
+  },
+  view: (game, seat) => WV.view(game.t, seat),
+  events: () => [],
+  arrange: (seats) => seats,
+};
+
+const KINDS = { poker, hearts: trickKind("hearts", "Hearts"), spades: trickKind("spades", "Spades"), cribbage, wordboard };
 const kindOf = (game) => KINDS[(game && game.type) || "poker"];
 
 module.exports = { KINDS, kindOf, MoveError };

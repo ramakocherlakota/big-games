@@ -261,6 +261,14 @@
     addPoints(st, step.player, step.result.total, step.kind);
     return step;
   }
+  // Count every hand at once, noting the scores after each (games with a friend, where
+  // both look through the count at their own pace).
+  function countAll(st) {
+    for (let step = countNext(st); step; step = countNext(st)) {
+      step.scores = st.scores.slice();
+      step.prev = st.prev.slice();
+    }
+  }
   function showDone(st) { return st.phase === "show" && st.show.next >= st.show.steps.length; }
 
   function nextDeal(st, random) {
@@ -413,7 +421,7 @@
 
   const api = {
     GAME_POINTS, DEAL, value, sum, scoreHand, pegPoints,
-    newGame, deal, discard, legalPlays, mustGo, play, go, countNext, showDone, nextDeal,
+    newGame, deal, discard, legalPlays, mustGo, play, go, countNext, countAll, showDone, nextDeal,
     chooseDiscard, choosePlay, cribGuess, describeItem, countAloud, describePeg,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

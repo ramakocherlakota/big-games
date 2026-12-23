@@ -40,7 +40,7 @@ body {
   align-items: center;
   gap: 4px;
 }
-.pile-label { font-size: clamp(16px, 2.2vw, 24px); white-space: nowrap; }
+.pile-label { font-size: clamp(16px, 2.2vw, 24px); white-space: nowrap; max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
 .pile .stack { position: relative; width: var(--card-w); height: calc(var(--card-w) * 1.38); }
 .pile .stack .card { position: absolute; left: 0; top: 0; }
 .pile .badge {
@@ -183,7 +183,7 @@ body {
   .table { gap: 8px; padding: 8px 8px 0; align-items: stretch; }
   .piles { gap: 6px; }
   .pile { --card-w: calc(min(112px, calc((100vw - 34px) / 4.25), calc((100vh - 300px) / 3.6)) * 0.55); }
-  .pile-label { font-size: 13px; }
+  .pile-label { font-size: 13px; line-height: 1.1; white-space: normal; text-align: center; max-width: 5.6em; overflow: hidden; text-overflow: ellipsis; }
   .info { gap: 6px; }
   .info .hand-label { font-size: 16px; padding: 4px 6px; min-height: 40px; }
   .message { font-size: 17px; padding: 6px 8px; }

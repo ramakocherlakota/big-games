@@ -66,7 +66,9 @@ trap 'rm -rf "$BUILD"' EXIT
 ( cd "$REPO_ROOT" && zip -q -X "$BUILD/function.zip" \
     server/poker/handler.js server/poker/server.js server/poker/game.js server/poker/kinds.js server/poker/dynamo-store.js \
     poker/engine.js poker/ai.js poker/view.js shared/cards.js \
-    shared/tricks/engine.js shared/tricks/ai.js shared/tricks/view.js )
+    shared/tricks/engine.js shared/tricks/ai.js shared/tricks/view.js \
+    cribbage/engine.js cribbage/view.js \
+    word-board/engine.js word-board/view.js word-board/words.js )
 
 echo "==> Uploading the code to $FUNCTION"
 aws lambda update-function-code --region "$REGION" --function-name "$FUNCTION" \

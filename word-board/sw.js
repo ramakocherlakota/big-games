@@ -1,9 +1,10 @@
 // Offline support: the app's files are saved so it works without internet.
-const CACHE = "word-board-v14";
+const CACHE = "word-board-v15";
 const FILES = [
   "./", "index.html", "manifest.webmanifest", "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png",
   "style.css", "words.js", "engine.js", "app.js",
   "../shared/cards.css", "../shared/cards.js", "../shared/ui.js",
+  "../shared/friends.css", "../shared/friends.js", "../shared/table-remote.js", "../shared/online-config.js",
   "../shared/fonts/atkinson-hyperlegible-latin-400-normal.woff2",
   "../shared/fonts/atkinson-hyperlegible-latin-700-normal.woff2",
 ];

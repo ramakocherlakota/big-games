@@ -1,4 +1,6 @@
-/* Word Board: the screen. The rules and the computer player are in engine.js.
+/* Word Board: the screen. The rules and the computer player are in engine.js. A game with
+   a friend on another device runs on the server (../shared/friends.js, server/poker); G is
+   then only what you may see of it (view.js), with you as player 0.
 
    The problem this screen solves: a 15 x 15 board is too small to read, and once it's
    zoomed in it's easy to get lost. So:
@@ -32,16 +34,28 @@
   let hinted = null;          // the play the Hint has pointed at
   let ready = true;           // two people: false while the screen is being handed over
   let timer = null, sayTimer = null;
+  let sending = false;        // with a friend: a move sent, waiting for the server
+  let asked = false;          // with a friend: you've asked for another game
+  let queue = [], queueTimer = null, nextShow = 0;    // moves still to be shown, one at a time
+
+  const friends = window.Friends.create({
+    ui, game: "wordboard", title: "Word Board",
+    note: "There's no hurry: moves have no time limit, and the game is kept for two weeks. Close it whenever you like, and it's here when you come back.",
+    onSwitch() { clearTimeout(timer); sending = asked = false; queue = []; takeOffBoard(); G = null; save("game-online", null); friendsMenu(); },
+    onFrames, onChange() { if (G) render(); },
+    onNotice(text) { if (text && G) { looking = null; tell(text); } },
+    onError(text) { sending = asked = false; if (G) { looking = null; tell(text); render(); } },
+  });
 
   const me = () => G.players[G.turn];
-  // Whose letters are shown: in a game against the computer, always yours.
-  const seat = () => (G.players[G.turn].kind === "computer" ? 0 : G.turn);
-  const myTurn = () => !G.over && ready && me().kind === "human";
+  // Whose letters are shown: yours, unless two people are sharing the screen.
+  const seat = () => (G.players[G.turn].kind === "human" ? G.turn : 0);
+  const myTurn = () => !G.over && ready && !sending && me().kind === "human";
   const twoPeople = () => G.players.every((p) => p.kind === "human");
   const points = (n) => `${n} point${Math.abs(n) === 1 ? "" : "s"}`;
   const up = (w) => w.toUpperCase();
   const lname = (l) => (l === "?" ? "blank" : up(l));
-  const persist = () => save("game", G);
+  const persist = () => save(friends.online ? "game-online" : "game", G);
 
   // Say something and show it. auto: skip the voice if moves are read only on request.
   function tell(text, o) {
@@ -471,28 +485,44 @@
     const who = you ? "You" : p.name;
     if (e.type === "pass") return { text: `${who} passed.` };
     if (e.type === "swap") return { text: `${who} swapped ${e.count} letter${e.count === 1 ? "" : "s"}.` };
+    // With a friend, say when a word was played that isn't in the list.
+    const unlisted = e.unlisted && p.kind === "friend" ? ` ${e.unlisted.map(up).join(" and ")} ${e.unlisted.length > 1 ? "aren't" : "isn't"} in my word list.` : "";
     return {
-      text: `${who} played ${up(e.word)} for ${points(e.score)}.`,
-      note: `${who} · ${points(e.score)}`,
-      say: `${who} played ${e.word}, for ${points(e.score)}.${e.bingo ? " | All seven letters! That's 50 extra." : ""}`,
+      text: `${who} played ${up(e.word)} for ${points(e.score)}.${unlisted}`,
+      note: `${who} · ${points(e.score)}${unlisted ? " · not in my list" : ""}`,
+      say: `${who} played ${e.word}, for ${points(e.score)}.${unlisted}${e.bingo ? " | All seven letters! That's 50 extra." : ""}`,
     };
   }
 
   function make(move) {
     clearTimeout(sayTimer);
+    if (friends.online) {
+      // Your letters stay on the board until the server says the move is made.
+      sending = true;
+      friends.act(move);
+      render();
+      return;
+    }
     let e;
     try { e = W.act(G, move, dict); } catch (err) { tell(err.message); return; }
+    afterMove(e);
+  }
+  function takeOffBoard() {
     trying = [];
     cursor = null;
     held = null;
+    looking = null;
     hinted = null;
     lastLooked = null;
+  }
+  function afterMove(e) {
+    takeOffBoard();
     persist();
     showMove(e);
     if (G.over) { timer = setTimeout(gameOver, 2600); return; }
     if (me().kind === "computer") computerSoon();
     else if (twoPeople()) handOver();
-    else if (e.type === "play") {
+    else if (e.type === "play" && myTurn()) {
       message = "Your turn.";
       // The computer's word flashes once the board has reached it, unless you've moved on.
       const word = looking;
@@ -512,12 +542,73 @@
     }
     render();
   }
+  // How long a move stays on screen before the next one is shown.
+  const movePause = () => (settings.silent || !settings.autoSpeak ? 2200 : 3600);
+
+  /* ----- With a friend: the server sends the game as you may see it after each move ----- */
+  function onFrames(frames, o) {
+    if (o.reset) queue = [];
+    queue.push(...frames);
+    showNextFrame(o.reset);
+  }
+  function showNextFrame(now) {
+    clearTimeout(queueTimer);
+    if (!queue.length) return;
+    const wait = now ? 0 : nextShow - Date.now();
+    if (wait > 0) { queueTimer = setTimeout(showNextFrame, wait); return; }
+    showGame(queue.shift().view);
+    nextShow = Date.now() + movePause();
+    showNextFrame();
+  }
+  function showGame(v) {
+    const old = G;
+    sending = false;
+    const sameGame = old && old.gameNo === v.gameNo;
+    if (sameGame) v.players[0].rack = sameOrder(old.players[0].rack, v.players[0].rack);
+    G = v;
+    persist();
+    // Nothing new (the connection came back): leave everything as it was.
+    if (sameGame && old.log.length === v.log.length) { render(); return; }
+    if (sameGame && v.log.length === old.log.length + 1) { afterMove(v.log[v.log.length - 1]); return; }
+    clearTimeout(timer);
+    asked = false;
+    if (!sameGame && v.log.length === 0) closePanels();
+    beginWithFriend();
+    if (!v.log.length) {
+      const name = v.players[1].name;
+      if (v.turn === 0) speak(`A new game with ${name}. You go first. | ${message}`);
+      else tell(`A new game with ${name}. | ${name} goes first.`);
+    } else if (!v.over && v.turn === 0) speak(`${describe(v.log[v.log.length - 1]).text} | Your turn.`);
+  }
+  // Your letters stay where you had them; new ones go at the end.
+  function sameOrder(old, now) {
+    const left = now.slice(), out = [];
+    for (const l of old) { const i = left.indexOf(l); if (i >= 0) { out.push(l); left.splice(i, 1); } }
+    return out.concat(left);
+  }
+  function beginWithFriend() {
+    takeOffBoard();
+    ready = true;
+    message = "";
+    openingView();
+    startTurn();
+    if (G.turn !== 0) cursor = null;
+    if (G.over) { message = resultText(); looking = null; }
+    render();
+  }
+  function anotherGame() {
+    asked = true;
+    closePanels();
+    friends.next();
+    render();
+  }
+
   function computerSoon() {
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (!G || G.over || me().kind !== "computer") return;
       make(W.decide(G, G.turn, dict, G.level || "easy"));
-    }, settings.silent || !settings.autoSpeak ? 2200 : 3600);
+    }, movePause());
   }
 
   // Two people: hide the letters until the next player has the screen.
@@ -645,7 +736,7 @@
     $("scores-bag").textContent = G.over
       ? G.players.filter((p) => p.left).map((p) => `${seatName(p)} had ${points(p.left)} in letters left over, taken off.`).join(" ")
       : n ? `${n} letter${n === 1 ? "" : "s"} left to draw.` : `No letters left to draw. ${holding(G.players[1 - seat()])}`;
-    $("btn-scores-new").hidden = !G.over;
+    $("btn-scores-new").hidden = !G.over || (friends.online && (asked || friends.asked()));
     $("scores-log").replaceChildren(...G.log.slice().reverse().map((e) => {
       const d = pair(e.type === "play" ? up(e.word) : e.type === "swap" ? "Swapped letters" : "Passed", e.type === "play" ? e.score : "–");
       const s = document.createElement("small");
@@ -669,16 +760,20 @@
   function gameOver() { looking = null; message = resultText(); render(); showScores(); }
 
   function showNew() {
+    if (friends.online) { friends.askLeave(); return; }
     names.forEach((n, i) => { $("name-" + i).value = n; });
-    $("new-warning").hidden = !G || G.over || !G.log.length;
     newChoices();
     openPanel("panel-new");
   }
   function newChoices() {
     $("new-level").hidden = settings.opponent !== "computer";
     $("new-names").hidden = settings.opponent !== "person";
+    const friend = settings.opponent === "friend";
+    $("btn-start").textContent = friend ? "Next" : "Start";
+    $("new-warning").hidden = friend || !G || G.over || !G.log.length;
   }
   function startGame() {
+    if (settings.opponent === "friend") { friends.open(); return; }
     clearTimeout(timer);
     const two = settings.opponent === "person";
     if (two) {
@@ -700,11 +795,7 @@
   // Start, or come back to, a game.
   function begin() {
     ready = true;
-    view.whole = false;
-    view.size = zooms[seat()] || (Math.min(window.innerWidth, window.innerHeight) < 600 ? 6 : 7);
-    fitRack();
-    measure();
-    centerOn([W.CENTER], { jump: true });
+    openingView();
     startTurn();
     if (G.over) { message = resultText(); looking = null; }
     else if (me().kind === "computer") {
@@ -713,6 +804,13 @@
       computerSoon();
     } else if (twoPeople()) handOver();
     render();
+  }
+  function openingView() {
+    view.whole = false;
+    view.size = zooms[seat()] || (Math.min(window.innerWidth, window.innerHeight) < 600 ? 6 : 7);
+    fitRack();
+    measure();
+    centerOn([W.CENTER], { jump: true });
   }
 
   /* ---------- Drawing ---------- */
@@ -825,10 +923,14 @@
     const a = [];
     const act = (text, cls, go) => { const b = button(text, "act " + cls, go); a.push(b); return b; };
     if (G.over) {
-      act("New game", "primary", showNew);
+      if (!friends.online) act("New game", "primary", showNew);
+      else if (asked || friends.asked()) act(friends.waiting(), "info", () => {});
+      else act("New game", "primary", anotherGame);
       act("Scores", "", showScores);
+    } else if (friends.online && friends.offline()) {
+      act("📶 Reconnecting…", "info", () => {});
     } else if (!myTurn()) {
-      act(ready ? `${COMPUTER} is thinking…` : "…", "info", () => {});
+      act(sending ? "Sending…" : friends.online ? friends.waiting() : ready ? `${COMPUTER} is thinking…` : "…", "info", () => {});
     } else if (trying.length) {
       const c = W.check(G.board, trying, dict);
       act(c.ok ? `Play · ${c.score}` : "Play", c.ok ? "go main" : "main", play);
@@ -905,7 +1007,12 @@
     "The first word covers the star in the middle. After that, every word must touch one already there, and all the words you make must be real words. " +
     "Colored squares are worth extra. Light blue is 2 times the letter, bright blue 3 times the letter, pink 2 times the whole word, and bright red 3 times the whole word. Using all seven letters at once is 50 extra. " +
     "A blank can be any letter, but is worth nothing. " +
-    "The game ends when the letters run out and someone uses their last one, or after six turns in a row with no points. The highest score wins.";
+    "The game ends when the letters run out and someone uses their last one, or after six turns in a row with no points. The highest score wins. " +
+    "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend.";
+  function friendsMenu() {
+    $("btn-new").textContent = friends.online ? "Leave the game with your friend" : "Start a new game";
+    $("btn-friends").textContent = friends.online ? "👥 Your table with your friend" : "👥 Play with a friend";
+  }
 
   $("btn-score").addEventListener("click", showScores);
   $("btn-hint").addEventListener("click", hint);
@@ -942,10 +1049,11 @@
   $("btn-handover").addEventListener("click", takeOver);
   $("btn-ask-no").addEventListener("click", () => { closePanels(); stopSpeech(); });
   $("btn-new").addEventListener("click", showNew);
-  $("btn-scores-new").addEventListener("click", showNew);
+  $("btn-scores-new").addEventListener("click", () => (friends.online ? anotherGame() : showNew()));
+  $("btn-friends").addEventListener("click", () => friends.open());
   $("btn-start").addEventListener("click", startGame);
   $("btn-help").addEventListener("click", () => ui.showHelp(HELP));
-  for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); if (!ready) handOver(); });
+  for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); if (G && !ready) handOver(); });
   ui.wireChoices((key) => {
     if (key === "opponent") newChoices();
     render();
@@ -996,14 +1104,21 @@
 
   ui.applySettings();
   ui.registerServiceWorker();
-  if (!G) {
+  const withFriend = friends.start();
+  friendsMenu();
+  if (withFriend) G = load("game-online", null);
+  else if (!G) {
     // The very first time: a game is ready to play straight away.
     G = W.newGame([{ name: "You", kind: "human" }, { name: COMPUTER, kind: "computer" }]);
     G.level = settings.level;
     save("first", 1);
     persist();
   }
-  render();
-  fitRack();
-  begin();
+  if (withFriend && !G) friends.connecting();
+  else {
+    render();
+    fitRack();
+    if (withFriend) beginWithFriend(); else begin();
+  }
+  friends.invited();
 })();

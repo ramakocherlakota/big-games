@@ -14,6 +14,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="stylesheet" href="../shared/cards.css">
+  <link rel="stylesheet" href="../shared/friends.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -117,6 +118,7 @@
         <div class="choices" data-setting="opponent">
           <button type="button" data-value="computer">Me and the computer</button>
           <button type="button" data-value="person">Two people, sharing this screen</button>
+          <button type="button" data-value="friend">Me and a friend, on their own device</button>
         </div>
       </div>
       <div id="new-level" class="setting">
@@ -146,6 +148,7 @@
       </div>
       <button id="btn-new" class="big-btn primary wide" type="button">Start a new game</button>
       <button id="btn-help" class="big-btn wide" type="button">🔊 How to play</button>
+      <button id="btn-friends" class="big-btn wide" type="button">👥 Play with a friend</button>
 
       <div class="setting">
         <h3>Colors</h3>
@@ -187,7 +190,7 @@
         <select id="voice-select" class="voice-select" aria-label="Voice"></select>
         <button id="btn-test-voice" class="big-btn" type="button">🔊 Test voice</button>
       </div>
-      <p class="note version">Version 2026-12-23d</p>
+      <p class="note version">Version 2026-12-23e</p>
     </div>
   </div>
 
@@ -195,6 +198,9 @@
   <script src="../shared/ui.js"></script>
   <script src="words.js"></script>
   <script src="engine.js"></script>
+  <script src="../shared/table-remote.js"></script>
+  <script src="../shared/online-config.js"></script>
+  <script src="../shared/friends.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

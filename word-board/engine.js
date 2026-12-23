@@ -24,6 +24,7 @@
     ".t...t...t...t.", "..d...d.d...d..", "T..d...D...d..T", "..d...d.d...d..", ".t...t...t...t.",
     "....D.....D....", "d..D...d...D..d", "..D...d.d...D..", ".D...t...t...D.", "T..d...T...d..T",
   ].join("");
+  const ALL_VALUE = Object.keys(COUNTS).reduce((s, l) => s + COUNTS[l] * VALUES[l], 0);
   const SCORELESS_LIMIT = 6;      // this many turns in a row without points ends the game
 
   const row = (at) => Math.floor(at / N);
@@ -353,8 +354,9 @@
   function judge(game, i, list) {
     const { board, bag } = game, rack = game.players[i].rack;
     const before = danger(board);
-    // Once nothing is left to draw, everyone can work out what the others hold.
-    const others = game.players.reduce((s, p, k) => s + (k === i ? 0 : p.rack.reduce((t, l) => t + VALUES[l], 0)), 0);
+    // Once nothing is left to draw, everyone can work out what the others hold: whatever
+    // isn't on the board or on your own rack.
+    const others = ALL_VALUE - board.reduce((s, t) => s + (t ? value(t) : 0), 0) - rack.reduce((s, l) => s + VALUES[l], 0);
     const kept = new Map();
     const b = board.slice();
     for (const p of list) {
@@ -465,6 +467,7 @@
       p.score += c.score;
       Object.assign(entry, { score: c.score, word: c.words[0].word, words: c.words.map((r) => r.word),
         cells: c.words[0].cells, across: c.words[0].across, fresh: move.tiles.map((t) => t.at), bingo: c.bingo });
+      if (c.bad.length) entry.unlisted = c.bad;
     } else if (move.type === "swap") {
       if (g.bag.length < RACK) throw new Error("You can swap only while at least 7 letters are left to draw.");
       if (!move.letters.length) throw new Error("Choose the letters to swap.");

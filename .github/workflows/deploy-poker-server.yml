@@ -16,6 +16,11 @@ on:
       - "shared/tricks/engine.js"
       - "shared/tricks/ai.js"
       - "shared/tricks/view.js"
+      - "cribbage/engine.js"
+      - "cribbage/view.js"
+      - "word-board/engine.js"
+      - "word-board/view.js"
+      - "word-board/words.js"
       - ".github/workflows/deploy-poker-server.yml"
   workflow_dispatch:
 
@@ -40,6 +45,8 @@ jobs:
         run: |
           for f in poker/test/*.test.js; do node "$f"; done
           node shared/tricks/test/tricks.test.js
+          node cribbage/test/engine.test.js 100
+          node word-board/test/engine.test.js
       - name: Server tests
         run: npm test
         working-directory: server/poker

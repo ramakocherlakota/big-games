@@ -1,7 +1,7 @@
 /* The online table: the game runs on the server (server/poker), with friends on
    other devices. It sends the same frames as the offline tables (poker/table-local.js,
    shared/tricks/table-local.js), so the screen plays them back the same way. Used by
-   poker, hearts and spades; "game" says which (the server refuses an invitation to
+   all of them (see also friends.js); "game" says which (the server refuses an invitation to
    another game's table).
 
    Usage: const table = RemoteTable.create({ url, game, load, save, onFrames, onLobby, onStatus, onError });
@@ -31,7 +31,7 @@
     const onStatus = opts.onStatus || noop, onError = opts.onError || noop;
     const WS = opts.WebSocket || root.WebSocket;
     const url = opts.url;
-    const game = opts.game;                // "poker", "hearts" or "spades"; none means poker
+    const game = opts.game;                // "poker", "hearts", "spades", "cribbage" or "wordboard"; none means poker
 
     let st = load("online", null);         // { code, token, seat, name } once you have a seat
     let ws = null, status = "offline", backoff = 1000, retryTimer = null, pingTimer = null;
@@ -170,8 +170,8 @@
       hasSeat: () => !!(st && st.token),
       current: () => view,
       deadline: () => deadline,
-      create(o) { st = null; persist(); raw({ op: "create", name: o.name, computers: o.computers, game, target: o.target, blindNil: o.blindNil }); },
-      join(o) { st = null; persist(); raw({ op: "join", code: o.code, name: o.name, game }); },
+      create(o) { st = null; raw({ op: "create", name: o.name, computers: o.computers, game, target: o.target, blindNil: o.blindNil }); },
+      join(o) { st = null; raw({ op: "join", code: o.code, name: o.name, game }); },
       resume() { mine({ op: "resume" }); },
       start(o) { mine({ op: "start", computers: o && o.computers, partners: o && o.partners, target: o && o.target, blindNil: o && o.blindNil }); },
       act(action) { mine({ op: "act", action }); },
@@ -179,12 +179,15 @@
         mine({ op: "next" });
         // If the others don't press it, the server lets the game go on after a while.
         clearTimeout(nextTimer);
-        nextTimer = setTimeout(() => mine({ op: "tick" }), NEXT_HAND_MS + 1500);
+        nextTimer = setTimeout(() => mine({ op: "tick" }), ((lobby && lobby.nextMs) || NEXT_HAND_MS) + 1500);
       },
       leave() {
         mine({ op: "leave" });
+        // Forget this seat, but not one at another table that was joined since.
+        const kept = load("online", null);
+        const other = kept && st && kept.token !== st.token;
         st = null;
-        persist();
+        if (!other) persist();
         setTimeout(() => this.close(), 300);
       },
       close() {

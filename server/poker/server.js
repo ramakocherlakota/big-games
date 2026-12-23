@@ -1,19 +1,21 @@
-/* Handles WebSocket connections and messages for games with friends (poker, hearts, spades).
+/* Handles WebSocket connections and messages for games with friends (poker, hearts, spades, cribbage, word board).
 
    Independent of AWS: give it a store (games and connections) and a send function.
    handler.js wires it to API Gateway and DynamoDB; dev-server.js to a local
    WebSocket server and memory, for testing.
 
    Messages from a device, all JSON with "op":
-     create { name, computers, game, target, blindNil }  make a game; you're the host (game: poker (the default), hearts or spades)
+     create { name, computers, game, target, blindNil }  make a game; you're the host (game: poker (the default), hearts, spades, cribbage or wordboard)
      join   { code, name, game }      take a seat in a game that hasn't started (game: refused if the table is for another game)
      resume { code, token }           come back to your seat (after a reload or a dropped line)
      start  { code, token, computers, partners, target, blindNil } host only: begin, filling empty seats with computer players
      act    { code, token, action }   your move: poker { type: fold|check|call|raise, to };
-                                      hearts/spades { type: pass, cards } | { type: blind, blind } | { type: bid, bid } | { type: play, card }
+                                      hearts/spades { type: pass, cards } | { type: blind, blind } | { type: bid, bid } | { type: play, card };
+                                      cribbage { type: discard, cards } | { type: play, card } | { type: go };
+                                      wordboard { type: play, tiles, anyway } | { type: swap, letters } | { type: pass }
      next   { code, token }           ready for the next hand
      tick   { code, token }           a deadline passed: let the game move on
-     leave  { code, token }           leave the game (your seat folds from now on)
+     leave  { code, token }           leave the game (your seat moves by itself from now on)
      ping                             keep-alive
    Messages to a device:
      joined { code, token, seat, lobby, frame? }   you're in (keep the token)
@@ -185,15 +187,15 @@ function createServer({ store, send, now = () => Date.now(), log = () => {} }) {
       if (result) { await deliverLobby(game); await deliver(game, result); }
     },
     async leave(connId, m) {
-      const { game } = await update(m.code, (g) => {
+      const { game, result } = await update(m.code, (g) => {
         const seat = G.seatOf(g, m.token);
         const s = g.seats[seat];
         s.conns = s.conns.filter((c) => c !== connId);
-        if (g.status === "playing") s.away = true;
-        return true;
+        return G.leave(g, { seat, now: now() });
       });
       await store.deleteConn(connId);
       await deliverLobby(game);
+      if (result) await deliver(game, result);
     },
     async ping(connId) { await post(connId, { op: "pong", now: now() }); },
   };

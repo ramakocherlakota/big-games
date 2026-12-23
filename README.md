@@ -9,11 +9,11 @@ no server or account.
 | [Word Guess](word-guess/) | Guess a hidden 4- or 5-letter word. Giant letters, spoken clues. |
 | [Word Flower](word-flower/) | Make as many words as you can from seven big letters. Spoken hints. |
 | [Gin Rummy](gin/) | Standard gin rummy against the computer. Giant cards, spoken moves, hints. |
-| [Cribbage](cribbage/) | Two-player cribbage against the computer, to 121. Spoken counting, a pegboard. |
-| [Texas Hold'em](poker/) | No-limit hold'em against 1–5 computer players, with a "What did I do wrong?" review. |
+| [Cribbage](cribbage/) | Two-player cribbage against the computer or with a friend, to 121. Spoken counting, a pegboard. |
+| [Texas Hold'em](poker/) | No-limit hold'em against 1–5 computer players, or with friends, with a "What did I do wrong?" review. |
 | [Hearts](hearts/) | Hearts against three computer players, or with friends. Passing, shooting the moon, hints. |
 | [Spades](spades/) | Partnership spades with bidding, nil and bags, against the computer or with friends. |
-| [Word Board](word-board/) | A crossword-tile game (15 × 15 board, seven letters) against the computer or for two people sharing a screen. The board zooms and follows your word. |
+| [Word Board](word-board/) | A crossword-tile game (15 × 15 board, seven letters) against the computer, for two people sharing a screen, or with a friend on another device. The board zooms and follows your word. |
 
 ## Layout
 
@@ -235,9 +235,9 @@ against the computer, except that "Why did they bet like that?" is only for comp
 
 #### The server (`server/poker/`)
 
-The same server also hosts Hearts and Spades (below): `kinds.js` says, for each game, how
+The same server also hosts Hearts and Spades (below), Cribbage and Word Board (see *Two-player games with a friend*): `kinds.js` says, for each game, how
 its table is made, who may move now, how a computer or an absent person moves and what each
-seat may see; `game.js` (seats, turns, deadlines) is the same for all three. A game record's
+seat may see; `game.js` (seats, turns, deadlines) is the same for all of them. A game record's
 `type` says which game it is (none means poker).
 
 ```
@@ -263,12 +263,13 @@ people and two computer players checking chips, that nobody ever receives anothe
 player's cards early, out-of-turn and bad messages, missed turns and sitting out,
 simultaneous presses, reconnecting, and the Lambda handler against fake AWS services;
 `test/tricks.test.js` plays whole games of Hearts and Spades with friends (passing at
-once, partners, invitations for the wrong game, sitting out).
+once, partners, invitations for the wrong game, sitting out); `test/pairs.test.js` plays whole
+games of Cribbage and Word Board between two people.
 
 Trying it locally: `cd server/poker && npm run dev` (a WebSocket server on port 8787 with
 the same code; `POKER_TURN_MS=6000` for short turns), serve the repo with
 `python3 -m http.server 8765`, and open `http://localhost:8765/poker/?server=ws://localhost:8787`
-(or `/hearts/`, `/spades/`) in two browsers.
+(or `/hearts/`, `/spades/`, `/cribbage/`, `/word-board/`) in two browsers.
 
 #### Deploying it
 
@@ -290,7 +291,7 @@ with GitHub's OIDC, so no AWS keys are stored in GitHub. One-time setup:
    tags, or the budget has nothing to count. (It can take a day for the tag to appear there.)
 3. Run the workflow (Actions → Deploy poker server → Run workflow). Its summary shows the
    server's address, `wss://….execute-api.us-east-1.amazonaws.com/prod`. Put it in
-   `shared/online-config.js` (used by poker, hearts and spades); until then the games say playing with friends isn't
+   `shared/online-config.js` (used by every game with friends); until then the games say playing with friends isn't
    switched on yet.
 
 ## Hearts and Spades
@@ -353,6 +354,27 @@ always has four seats; computer players fill the empty ones. In Spades, two frie
 choose to sit as partners. When you pass cards in Hearts, everyone chooses at once. If time
 runs out (a minute a move), or you're sitting out, the computer plays your move for you.
 An invitation only works in the game it was made for.
+
+## Two-player games with a friend
+
+Cribbage and Word Board: Menu → **Play with a friend** (in Word Board also a choice under *New
+game*). As in poker, one person starts a table and sends the invitation, the other joins, and
+the first taps *Start the game*. There are two seats and no computer player to fill one. The
+game against the computer is kept as it was, and comes back when you leave.
+
+- **Cribbage** allows two minutes a move; then the computer plays that move for you, and after
+  two in a row you're sitting out until you tap *I'm back*. After the pegging, each person goes
+  through the count of the hands at their own pace; the next deal starts when both have tapped
+  *Next deal*, or two minutes after the first did.
+- **Word Board** has no time limit. A game is kept for two weeks after the last move, so it can
+  go on for days. (Nothing tells you it's your turn while the page is closed.) A word that isn't
+  in the list can be played anyway, as on a shared screen; your friend is told it isn't listed.
+- If someone leaves for good, the computer plays on for them.
+
+`shared/friends.js` has the panels (start, join, the table, leaving) and the connection, for any
+two-player game. `cribbage/view.js` and `word-board/view.js` make what one person may see:
+hidden cards and letters become `null` (so they can be counted, no more), and the players are
+turned around so that you are always player 0, which is what the screens expect.
 
 ## Cribbage
 
