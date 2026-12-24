@@ -26,7 +26,7 @@ https://<your-github-username>.github.io/big-games/word-guess/   ← Word Guess
 https://<your-github-username>.github.io/big-games/<next-app>/   ← future apps
 ```
 
-Each game's Menu has **All the games**, a link back to the home page. (Each manifest's `scope`
+The Big Games icon at the left of each game's top bar goes back to the home page. (Each manifest's `scope`
 is `../` so that the link stays inside a game opened from the home screen.)
 
 The home page works offline too (`sw.js`), and opening it saves every game listed on it for

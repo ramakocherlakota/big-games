@@ -323,9 +323,22 @@ body {
 }
 @media (orientation: landscape) and (min-width: 700px) and (max-width: 1100px) {
   .bar-icon { display: none; }
-  .score-btn { flex: 2.9 1 0; gap: 4px; }
+  .score-btn { gap: 4px; }
   .score-btn .bag { padding-left: 5px; }
   .bag-who { font-size: 0.9em; }
+}
+/* Room for the icon: the scores get the first row with it, Hint and Menu the next. */
+@media (orientation: landscape) and (min-width: 700px) and (min-height: 501px) {
+  .topbar { flex-wrap: wrap; }
+  .topbar .score-btn { flex: 1 1 calc(100% - 76px - var(--gap)); }
+  .topbar .bar-btn:not(.home-btn, .score-btn) { flex: 1 1 40%; }
+}
+/* That row's height comes from the zoom and word buttons (one row, not two), not from the big word. */
+@media (orientation: landscape) and (min-width: 700px) and (min-height: 501px) and (max-height: 900px) {
+  .controls { flex-wrap: nowrap; }
+  .ctl, .ctl.wide, .ctl.word-btn { flex: 1 1 0; min-width: 0; padding: 0 2px; white-space: normal; line-height: 1.05; }
+  .ctl.wide { flex: 1.7 1 0; }
+  .ctl.wide, .ctl.word-btn { font-size: 19px; }
 }
 /* A phone on its side: little height, so everything beside the board tightens up. */
 @media (orientation: landscape) and (min-width: 600px) and (max-height: 500px) {
@@ -333,6 +346,11 @@ body {
   .stage { display: block; }
   .space { width: 100%; height: 100%; }
   .bar-btn, .ctl { min-height: 40px; font-size: 16px; border-width: 2px; padding: 0 2px; }
+  .topbar .home-btn { width: 44px; }
+  .home-btn img { width: 34px; height: 34px; }
+  .topbar { gap: 5px; }
+  .topbar .bar-btn:not(.home-btn, .score-btn) { flex: 0 0 auto; padding: 0 3px; }
+  .topbar .score-btn { flex: 1 1 0; gap: 4px; }
   .ctl { white-space: normal; line-height: 1; }
   .bar-icon { display: none; }
   .controls { flex-wrap: nowrap; }
@@ -348,4 +366,8 @@ body {
   .act { font-size: 19px; }
   .actions, .controls, .strip, .rack:not(.swap-rack), .topbar { padding-top: 5px; }
   .actions { padding-bottom: 6px; }
+}
+/* Phones: Hint and Menu only as wide as they need, the rest for the scores. */
+@media (max-width: 600px) {
+  .topbar .bar-btn:not(.home-btn, .score-btn) { flex: 0 0 56px; }
 }

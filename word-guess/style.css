@@ -119,6 +119,17 @@ button { cursor: pointer; }
   border-radius: 14px;
   font-size: clamp(22px, 3.2vw, 32px);
 }
+/* The Big Games icon: back to the page with all the games. */
+.topbar .home-btn { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: 76px; padding: 0; }
+.home-btn img { display: block; width: 52px; height: 52px; }
+@media (max-width: 700px) {
+  .topbar .home-btn { width: 50px; }
+  .home-btn img { width: 42px; height: 42px; }
+}
+@media (max-height: 500px) {
+  .topbar .home-btn { width: 56px; }
+  .home-btn img { width: 40px; height: 40px; }
+}
 .bar-icon { font-size: 1.1em; }
 
 /* ---------- Play area ---------- */
@@ -331,7 +342,6 @@ button { cursor: pointer; }
   border-radius: 16px;
 }
 .big-btn.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-a.big-btn { display: flex; align-items: center; justify-content: center; color: inherit; font-weight: 700; text-align: center; text-decoration: none; }
 .big-btn.wide { width: 100%; }
 .big-btn.close { min-width: 180px; }
 

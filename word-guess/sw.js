@@ -1,7 +1,7 @@
 // Offline support: the app's files are saved so it works without internet.
-const CACHE = "word-guess-v4";
+const CACHE = "word-guess-v5";
 const FILES = [
-  "./", "index.html", "style.css", "app.js", "words.js", "manifest.webmanifest",
+  "./", "../icons/icon.svg", "index.html", "style.css", "app.js", "words.js", "manifest.webmanifest",
   "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png",
   "fonts/atkinson-hyperlegible-latin-400-normal.woff2",
   "fonts/atkinson-hyperlegible-latin-700-normal.woff2",
