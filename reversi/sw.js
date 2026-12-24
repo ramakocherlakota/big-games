@@ -1,5 +1,5 @@
 // Offline support: the app's files are saved so it works without internet.
-const CACHE = "reversi-v1";
+const CACHE = "reversi-v2";
 const FILES = [
   "./", "../icons/icon.svg", "index.html", "style.css", "engine.js", "app.js", "manifest.webmanifest",
   "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png",

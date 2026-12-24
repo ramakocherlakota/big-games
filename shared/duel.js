@@ -24,7 +24,10 @@
   const PANELS = `
   <div id="panel-level" class="panel" hidden>
     <div class="panel-body">
-      <h2 class="big-title center-text">How well should the computer play?</h2>
+      <div class="level-head">
+        <a class="bar-btn home-btn" href="../" aria-label="All the games"><img src="../icons/icon.svg" alt=""></a>
+        <h2 class="big-title">How well should the computer play?</h2>
+      </div>
       <div class="levels">
         <button class="big-btn" data-level="easy" type="button">Easy<small></small></button>
         <button class="big-btn" data-level="medium" type="button">Medium<small></small></button>

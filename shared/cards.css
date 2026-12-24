@@ -134,6 +134,11 @@ button { cursor: pointer; }
   .topbar .home-btn { width: 56px; }
   .home-btn img { width: 40px; height: 40px; }
 }
+/* The first page of a game, asking for a level: the same button beside the question. */
+.level-head { display: flex; align-items: center; gap: 16px; }
+.level-head h2 { flex: 1; text-align: center; }
+.level-head .home-btn { flex: none; display: flex; align-items: center; justify-content: center; width: 76px; min-height: 76px; padding: 0; }
+.level-head .home-btn img { width: 56px; height: 56px; }
 .score-btn { flex: 1.6 1 0; }
 
 /* ---------- Cards ---------- */
