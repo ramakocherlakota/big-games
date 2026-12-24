@@ -3,7 +3,7 @@
   "short_name": "Word Guess",
   "description": "A word-guessing game with giant letters and spoken clues, for low vision.",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../",
   "display": "standalone",
   "background_color": "#000000",
   "theme_color": "#000000",

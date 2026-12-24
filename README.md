@@ -26,6 +26,9 @@ https://<your-github-username>.github.io/big-games/word-guess/   ← Word Guess
 https://<your-github-username>.github.io/big-games/<next-app>/   ← future apps
 ```
 
+Each game's Menu has **All the games**, a link back to the home page. (Each manifest's `scope`
+is `../` so that the link stays inside a game opened from the home screen.)
+
 To add an app: create a new folder with its own `index.html`, and add a card for it
 to the root `index.html` (copy the Word Guess `<a class="app">` line) and a row to the
 table above. Each app keeps its own settings and can be added to the iPad Home Screen

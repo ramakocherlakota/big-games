@@ -3,7 +3,7 @@
   "short_name": "Word Flower",
   "description": "Make words from seven big letters, with spoken help, for low vision.",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../",
   "display": "standalone",
   "background_color": "#000000",
   "theme_color": "#000000",

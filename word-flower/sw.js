@@ -1,5 +1,5 @@
 // Offline support: the app's files are saved so it works without internet.
-const CACHE = "word-flower-v2";
+const CACHE = "word-flower-v3";
 const FILES = [
   "./", "index.html", "style.css", "app.js", "words.js", "manifest.webmanifest",
   "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png",

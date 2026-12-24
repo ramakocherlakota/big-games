@@ -331,6 +331,7 @@ button { cursor: pointer; }
   border-radius: 16px;
 }
 .big-btn.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+a.big-btn { display: flex; align-items: center; justify-content: center; color: inherit; font-weight: 700; text-align: center; text-decoration: none; }
 .big-btn.wide { width: 100%; }
 .big-btn.close { min-width: 180px; }
 

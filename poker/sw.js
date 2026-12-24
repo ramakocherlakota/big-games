@@ -1,5 +1,5 @@
 // Offline support: the app's files are saved so it works without internet.
-const CACHE = "poker-v5";
+const CACHE = "poker-v6";
 const FILES = [
   "./", "index.html", "style.css", "engine.js", "ai.js", "math.js", "view.js", "table-local.js", "app.js", "manifest.webmanifest",
   "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png",

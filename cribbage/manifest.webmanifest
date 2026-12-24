@@ -3,7 +3,7 @@
   "short_name": "Cribbage",
   "description": "Cribbage against the computer, with giant cards, spoken play and a pegboard, for low vision.",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../",
   "display": "standalone",
   "background_color": "#000000",
   "theme_color": "#000000",

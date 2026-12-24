@@ -3,7 +3,7 @@
   "short_name": "Hold'em",
   "description": "No-limit Texas Hold'em against computer players, with giant cards, spoken play and a hand review, for low vision.",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../",
   "display": "standalone",
   "background_color": "#000000",
   "theme_color": "#000000",

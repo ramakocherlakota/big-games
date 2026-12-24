@@ -3,7 +3,7 @@
   "short_name": "Word Board",
   "description": "A crossword-tile game with a board that zooms and follows your word, giant letters and spoken play, for low vision.",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../",
   "display": "standalone",
   "background_color": "#000000",
   "theme_color": "#000000",
