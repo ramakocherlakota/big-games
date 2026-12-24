@@ -9,14 +9,18 @@
 .board .n { font-size: min(7.6vh, 15vw, 84px); min-width: 1.15em; text-align: center; }
 .board .store { border-radius: 18px; }
 .side0 { color: var(--fg); }
-.board .side1 { color: var(--p1); border-style: dashed; }
+/* The other side is inverted: dark numbers on solid light cups. */
+.board .side1 { background: var(--p1); border-color: var(--p1); color: var(--bg); }
 .none .n { color: var(--dim); font-weight: 400; }
+.board .side1.none .n { color: var(--bg); opacity: 0.65; }
 .whose { font-size: clamp(20px, 3vw, 32px); overflow: hidden; text-overflow: ellipsis; line-height: 1.1; }
 .store .dots { display: none; }
 .store { flex-direction: row-reverse; }
 .dots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .dots:empty { display: none; }
 .dots i { width: min(1.9vh, 3vw, 16px); height: min(1.9vh, 3vw, 16px); border-radius: 50%; background: currentColor; }
+/* A small phone: at most two rows of dots, so none are cut off. */
+@media (orientation: portrait) and (max-height: 700px) { .dots { grid-template-columns: repeat(6, 1fr); } }
 /* Upright: down the left, up the right. */
 .c13 { grid-area: 1 / 1 / 2 / 3; } .c6 { grid-area: 8 / 1 / 9 / 3; }
 .c0 { grid-area: 2 / 1; } .c1 { grid-area: 3 / 1; } .c2 { grid-area: 4 / 1; } .c3 { grid-area: 5 / 1; } .c4 { grid-area: 6 / 1; } .c5 { grid-area: 7 / 1; }
@@ -24,13 +28,16 @@
 
 /* Cups you can play; the one you're looking at; where its last stone lands; what it takes. */
 .board .can { border-color: var(--fg); }
-.board .can.side1 { border-color: var(--p1); }
 .board .last { border-color: var(--dim); }
-.board .pick { background: var(--good); border-color: var(--good); color: var(--on-good); }
+/* On a solid cup, a dark ring inside keeps the outline apart from the fill. */
+.board .side1.can, .board .side1.last, .board .side1.end, .board .side1.taken { box-shadow: inset 0 0 0 4px var(--bg); }
+.board .pick, .board .side1.pick { box-shadow: none; background: var(--good); border-color: var(--good); color: var(--on-good); }
 .board .end { border: 7px solid var(--good); }
 .board .taken { border: 7px solid var(--warn); }
 .board .now { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 .board .now .n { color: var(--bg); font-weight: 700; }
+.board .side1.now { background: var(--bg); border: 7px solid var(--p1); color: var(--p1); box-shadow: none; }
+.board .side1.now .n { color: var(--p1); opacity: 1; }
 
 @media (orientation: landscape) and (min-width: 600px) {
   .board { max-width: none; max-height: 560px; grid-template-columns: 1.1fr repeat(6, 1fr) 1.1fr; grid-template-rows: 1fr 1fr; }

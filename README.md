@@ -401,7 +401,7 @@ the panels and speech. Each game's `engine.js` has the rules and the computer pl
 - **Look, then play.** Tapping a move only shows what it would do; tapping again, or the green
   button, plays it. The *Move* buttons go through every move, so nothing small has to be hit.
 - **Shape as well as color.** In Reversi one side has solid discs, the other rings. In Mancala each
-  cup shows a big number, and the other side's cups have dashed outlines.
+  cup shows a big number, and the other side's cups are inverted (dark numbers on solid light cups).
 - **Slow enough to follow.** Discs land, then turn; stones drop one at a time (the speed is in the
   Menu, and a tap skips to the end).
 - Mancala's board stands on end when the device is upright, so the cups can be wide.
