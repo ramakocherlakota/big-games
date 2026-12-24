@@ -1,0 +1,48 @@
+/* Reversi: the board. Player 0 has solid discs, player 1 rings, so they differ in shape as
+   well as color. The layout around it is in ../shared/duel.css. */
+.board {
+  --b: 300px;
+  width: var(--b); height: var(--b); flex: none;
+  display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
+  gap: 2px; padding: 2px; background: var(--soft-line); border-radius: 6px;
+}
+.sq { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; background: var(--key-bg); display: flex; align-items: center; justify-content: center; }
+.sq span { display: block; box-sizing: border-box; width: 84%; height: 84%; border-radius: 50%; }
+.p0 span { background: var(--fg); }
+.p1 span { border: calc(var(--b) * 0.0175) solid var(--p1); background: var(--bg); }
+.can span { width: 30%; height: 30%; background: var(--good); }
+.nodots .can span { background: none; }
+/* The square you're looking at, and the discs it would turn. */
+.pick { background: var(--good); }
+.pick span { box-shadow: 0 0 0 calc(var(--b) * 0.006) #000; }
+/* The last move. */
+.last { box-shadow: inset 0 0 0 calc(var(--b) * 0.009) var(--fg); }
+.last.p0 span { width: 72%; height: 72%; }
+.last.p1 span { width: 72%; height: 72%; }
+.turns { box-shadow: inset 0 0 0 calc(var(--b) * 0.009) var(--good); }
+.turned { background: var(--dim); }
+:root[data-theme="light"] .pick span { box-shadow: 0 0 0 calc(var(--b) * 0.006) #fff; }
+
+@media (orientation: landscape) and (min-width: 600px) {
+  body { grid-template-columns: minmax(0, 1fr) minmax(290px, 34%); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .space { grid-column: 1; grid-row: 1 / -1; }
+  .topbar, .message, .actions { grid-column: 2; }
+  .topbar { grid-row: 1; flex-wrap: wrap; padding: 8px 8px 0; }
+  .topbar .score-btn { flex: 1 1 calc(100% - 90px); }
+  .topbar .bar-btn:not(.home-btn, .score-btn) { flex: 1 1 40%; }
+  .message { grid-row: 2; margin: 8px 8px 0; height: auto; font-size: clamp(26px, 3.4vw, 44px); }
+  .actions { grid-row: 3; flex-wrap: wrap; padding: 8px; }
+  .act.step { flex: 1 1 40%; }
+  #btn-go { flex: 1 1 100%; order: -1; }
+}
+@media (orientation: landscape) and (min-width: 600px) and (max-height: 500px) {
+  .topbar { flex-wrap: nowrap; gap: 5px; padding: 5px 5px 0; }
+  .topbar .home-btn { width: 46px; }
+  .topbar .score-btn { flex: 1 1 0; }
+  .topbar .bar-btn { font-size: 17px; padding: 0 5px; }
+  .topbar .bar-btn:not(.home-btn, .score-btn) { flex: 0 0 auto; }
+  .bar-icon { display: none; }
+  .message { height: auto; font-size: 22px; margin: 5px 5px 0; }
+  .space { margin: 2px; }
+  .actions { padding: 5px; gap: 5px; }
+}

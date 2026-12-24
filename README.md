@@ -14,6 +14,8 @@ no server or account.
 | [Hearts](hearts/) | Hearts against three computer players, or with friends. Passing, shooting the moon, hints. |
 | [Spades](spades/) | Partnership spades with bidding, nil and bags, against the computer or with friends. |
 | [Word Board](word-board/) | A crossword-tile game (15 × 15 board, seven letters) against the computer, for two people sharing a screen, or with a friend on another device. The board zooms and follows your word. |
+| [Reversi](reversi/) | The disc-turning game on an 8 × 8 board, against the computer or for two people sharing a screen. |
+| [Mancala](mancala/) | Six cups each and four stones a cup (Kalah rules), against the computer or for two people sharing a screen. |
 
 ## Layout
 
@@ -383,6 +385,25 @@ game against the computer is kept as it was, and comes back when you leave.
 two-player game. `cribbage/view.js` and `word-board/view.js` make what one person may see:
 hidden cards and letters become `null` (so they can be counted, no more), and the players are
 turned around so that you are always player 0, which is what the screens expect.
+
+## Reversi and Mancala
+
+`shared/duel.js` and `duel.css` are everything around the board in a two-player board game: turns,
+the computer (Easy, Medium, Very hard), two people sharing the screen, hints, taking a move back,
+the panels and speech. Each game's `engine.js` has the rules and the computer player, and its
+`app.js` the board and the words.
+
+- **Look, then play.** Tapping a move only shows what it would do; tapping again, or the green
+  button, plays it. The *Move* buttons go through every move, so nothing small has to be hit.
+- **Shape as well as color.** In Reversi one side has solid discs, the other rings. In Mancala each
+  cup shows a big number, and the other side's cups have dashed outlines.
+- **Slow enough to follow.** Discs land, then turn; stones drop one at a time (the speed is in the
+  Menu, and a tap skips to the end).
+- Mancala's board stands on end when the device is upright, so the cups can be wide.
+
+Tests: `node reversi/test/engine.test.js` (move counts against the published ones) and
+`node mancala/test/engine.test.js`. Both play whole games and check that each level beats the one
+below.
 
 ## Cribbage
 

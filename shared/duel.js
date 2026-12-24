@@ -1,0 +1,417 @@
+/* A board game for two: against the computer (Rose), or two people sharing the screen.
+   This has everything around the board: turns, the computer's moves, choosing a move and
+   then playing it, hints, taking a move back, the message, speech, the panels and saving.
+   Needs cards.js, ui.js and duel.css.
+
+   Duel.create({
+     prefix, title, help, levels: { easy, medium, hard }     what each level is like
+     rules: { start(first), moves(s), play(s, m), score(s), choose(s, level) }
+     build(space, tap)        make the board in space; call tap(place) for a tap on it
+     draw({ s, pick, moves, last, step, settings })   show a state; pick: the move being looked at
+     nearest(s, place)        the move meant by a tap (null: none); no(s, place, who): why not
+     choose, over, first(who, i)   words for the button, the end and the start
+     look(s, m, who)          about a move, before it's made: { text, button }
+     done(s, m, next, who)    about a move, once it's made: text
+     why(s, m)                why it's a good move, for Hint
+     place(m)                 its name, for speech
+     steps(s, m)              the states to show on the way, at most: [{ s, step, ms }]
+     result(s, who)           more about the end: text
+     who(i): "You", "Rose" or a name; who.verb(i, "play", "plays") */
+(function (root) {
+  "use strict";
+  const PANELS = `
+  <div id="panel-level" class="panel" hidden>
+    <div class="panel-body">
+      <h2 class="big-title center-text">How well should the computer play?</h2>
+      <div class="levels">
+        <button class="big-btn" data-level="easy" type="button">Easy<small></small></button>
+        <button class="big-btn" data-level="medium" type="button">Medium<small></small></button>
+        <button class="big-btn" data-level="hard" type="button">Very hard<small></small></button>
+      </div>
+      <p class="note center-text">You can change this later: tap Menu, then Start a new game.</p>
+    </div>
+  </div>
+  <div id="panel-new" class="panel" hidden>
+    <div class="panel-body">
+      <div class="panel-head"><h2>New game</h2><button class="big-btn close" data-close type="button">Close</button></div>
+      <p id="new-warning" class="note">This ends the game you're playing now.</p>
+      <div class="setting">
+        <h3>Who's playing?</h3>
+        <div class="choices" data-setting="opponent">
+          <button type="button" data-value="computer">Me and the computer</button>
+          <button type="button" data-value="person">Two people, sharing this screen</button>
+        </div>
+      </div>
+      <div id="new-level" class="setting">
+        <h3>How well should the computer play?</h3>
+        <div class="choices" data-setting="level">
+          <button type="button" data-value="easy">Easy</button>
+          <button type="button" data-value="medium">Medium</button>
+          <button type="button" data-value="hard">Very hard</button>
+        </div>
+      </div>
+      <div id="new-names" class="setting">
+        <h3>Names</h3>
+        <div class="names">
+          <input id="name-0" maxlength="12" placeholder="Player 1" aria-label="First player's name" autocomplete="off" autocapitalize="words">
+          <input id="name-1" maxlength="12" placeholder="Player 2" aria-label="Second player's name" autocomplete="off" autocapitalize="words">
+        </div>
+      </div>
+      <button id="btn-start" class="big-btn primary wide" type="button">Start</button>
+    </div>
+  </div>
+  <div id="panel-result" class="panel" hidden>
+    <div class="panel-body center">
+      <p id="result-title" class="big-title"></p>
+      <p id="result-summary" class="summary"></p>
+      <button id="btn-again" class="big-btn primary" type="button">New game</button>
+      <button class="big-btn" data-close type="button">See the board</button>
+    </div>
+  </div>
+  <div id="panel-menu" class="panel" hidden>
+    <div class="panel-body">
+      <div class="panel-head"><h2>Menu</h2><button class="big-btn close" data-close type="button">Close</button></div>
+      <button id="btn-new" class="big-btn primary wide" type="button">Start a new game</button>
+      <button id="btn-back" class="big-btn wide" type="button">↩ Take back my last move</button>
+      <button id="btn-help" class="big-btn wide" type="button">🔊 How to play</button>
+      <div id="menu-more"></div>
+      <div class="setting">
+        <h3>Colors</h3>
+        <div class="choices" data-setting="theme">
+          <button type="button" data-value="yellow">Yellow on black</button>
+          <button type="button" data-value="white">White on black</button>
+          <button type="button" data-value="light">Black on white</button>
+        </div>
+      </div>
+      <div class="setting">
+        <h3>Speech</h3>
+        <div class="choices" data-setting="silent">
+          <button type="button" data-value="false">🔊 Speech on</button>
+          <button type="button" data-value="true">🔇 Play silently</button>
+        </div>
+        <div class="choices speech-only" data-setting="speakCards">
+          <button type="button" data-value="true">Say what I tap</button>
+          <button type="button" data-value="false">Stay quiet when I tap</button>
+        </div>
+        <div class="choices speech-only" data-setting="autoSpeak">
+          <button type="button" data-value="true">Read every move aloud</button>
+          <button type="button" data-value="false">Only when asked</button>
+        </div>
+      </div>
+      <div class="setting speech-only">
+        <h3>Speaking speed</h3>
+        <div class="choices" data-setting="rate">
+          <button type="button" data-value="0.7">Slow</button>
+          <button type="button" data-value="0.85">Medium</button>
+          <button type="button" data-value="1">Normal</button>
+        </div>
+      </div>
+      <div class="setting speech-only">
+        <h3>Voice</h3>
+        <select id="voice-select" class="voice-select" aria-label="Voice"></select>
+        <button id="btn-test-voice" class="big-btn" type="button">🔊 Test voice</button>
+      </div>
+      <p id="menu-stats" class="note"></p>
+    </div>
+  </div>`;
+  const COMPUTER = "Rose";
+
+  function create(o) {
+    const R = o.rules;
+    const $ = (id) => document.getElementById(id);
+    const holder = document.createElement("div");
+    holder.innerHTML = PANELS;
+    document.body.append(...holder.children);
+    // The game's own settings and its version, from its page.
+    const more = $("menu-extra").content;
+    $("menu-stats").after(...more.querySelectorAll(".version"));
+    $("menu-more").replaceWith(...more.children);
+    for (const b of document.querySelectorAll("[data-level]")) b.querySelector("small").textContent = o.levels[b.dataset.level];
+
+    const ui = root.CardUI.create({ prefix: o.prefix, defaults: Object.assign({ opponent: "computer", level: "easy" }, o.defaults) });
+    const { settings, load, save, speak, stopSpeech, openPanel, closePanels } = ui;
+    const names = load("names", ["", ""]);
+
+    // The game: { s, players: [{ name, kind }], level, last: move, past: [{ s, last }] }
+    let G = load("game", null);
+    let pick = null;           // the move being looked at
+    let shown = null;          // while a move is being shown: { s, step }
+    let message = "", say = "";
+    let timer = null, finish = null;
+
+    const persist = () => save("game", G);
+    const kind = (i) => G.players[i].kind;
+    const myTurn = () => !!G && !G.s.over && !shown && kind(G.s.turn) === "human";
+    const two = () => kind(1) === "human";
+    const who = (i) => (!two() && i === 0 ? "You" : G.players[i].name);
+    who.verb = (i, you, they) => (!two() && i === 0 ? you : they);
+    who.theirs = (i) => (!two() && i === 0 ? "your" : `${G.players[i].name}'s`);
+    const el = (cls, text) => { const s = document.createElement("span"); s.className = cls; s.textContent = text; return s; };
+
+    // Put words in the message box, and say them (spoken: said instead, with "|" for a pause).
+    function tell(text, x) {
+      message = text;
+      say = (x && x.say) || text;
+      if (!(x && x.quiet)) speak(say);
+      renderMessage();
+    }
+    function renderMessage() {
+      const box = $("message");
+      box.textContent = message.replace(/\s*\|\s*/g, " ");
+      box.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(box).fontSize);
+      while (box.scrollHeight > box.clientHeight && size > 16) box.style.fontSize = --size + "px";
+    }
+
+    /* ---------- Drawing ---------- */
+    function render() {
+      if (!G) return;
+      const s = shown ? shown.s : G.s, n = R.score(s);
+      const mine = myTurn();
+      o.draw({ s, pick: mine ? pick : null, moves: mine ? R.moves(s) : [], last: shown ? null : G.last, step: shown ? shown.step : null, settings });
+      const scores = el("scores", "");
+      [0, 1].forEach((i) => scores.append(el("who", (!G.s.over && G.s.turn === i ? "▸ " : "") + who(i)), el("n", n[i])));
+      $("btn-score").replaceChildren(scores);
+      $("btn-score").setAttribute("aria-label", scoreText(n));
+      renderMessage();
+      const list = mine ? R.moves(G.s) : [];
+      $("btn-prev").disabled = $("btn-next").disabled = !list.length;
+      const go = $("btn-go");
+      go.className = "act" + (mine && pick === null ? "" : mine || G.s.over ? " go" : " info");
+      go.disabled = mine && pick === null;
+      go.textContent = G.s.over ? "New game" : !mine ? (shown ? "Skip" : `${who(G.s.turn)} is thinking…`) : pick === null ? o.choose : o.look(G.s, pick, who).button;
+      $("btn-prev").hidden = $("btn-next").hidden = G.s.over;
+    }
+    const scoreText = (n) => `${who(0)} ${n[0]}, ${who(1)} ${n[1]}.`;
+    const turnText = () => (!two() && G.s.turn === 0 ? "Your turn." : `${who(G.s.turn)}'s turn.`);
+
+    /* ---------- Choosing and playing ---------- */
+    function look(m) {
+      if (pick === m) { play(m); return; }
+      pick = m;
+      const about = o.look(G.s, m, who);
+      tell(about.text, { quiet: !settings.speakCards, say: `${o.place(m)}. | ${about.text}` });
+      render();
+    }
+    function tap(place) {
+      if (shown) { hurry(); return; }
+      if (catchUp()) return;
+      if (!G || G.s.over) return;
+      if (!myTurn()) return;
+      const m = o.nearest(G.s, place);
+      if (m === null || m === undefined) {
+        pick = null;
+        tell(o.no(G.s, place, who), { quiet: !settings.speakCards });
+        render();
+      } else look(m);
+    }
+    function step(d) {
+      if (!myTurn() || catchUp()) return;
+      const list = R.moves(G.s), i = list.indexOf(pick);
+      pick = i < 0 ? null : pick;
+      const m = list[i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length];
+      if (m === pick) { tell("That's your only move."); return; }
+      look(m);
+    }
+    function play(m) {
+      if (catchUp()) return;
+      const before = G.s, turn = before.turn;
+      if (R.moves(before).indexOf(m) < 0) return;
+      const next = R.play(before, m);
+      G.past.push({ s: before, last: G.last });
+      G.s = next;
+      G.last = m;
+      pick = null;
+      if (next.over && !two()) count();
+      persist();
+      const text = o.done(before, m, next, who);
+      // Show it a step at a time. It's saved already, so closing the page loses nothing.
+      const steps = o.steps(before, m, settings);
+      message = say = `${who(turn)} ${who.verb(turn, "play", "plays")} ${o.place(m)}.`;
+      const end = () => {
+        clearTimeout(timer);
+        finish = null;
+        shown = null;
+        after(text);
+      };
+      finish = end;
+      const run = (i) => {
+        if (i >= steps.length) { end(); return; }
+        shown = steps[i];
+        render();
+        timer = setTimeout(() => run(i + 1), steps[i].ms);
+      };
+      run(0);
+    }
+    const hurry = () => { if (finish) finish(); };
+    function after(text) {
+      if (G.s.over) {
+        tell(`${text} | ${o.over}`, { quiet: true });
+        render();
+        timer = setTimeout(() => showResult(true), 1600);
+        return;
+      }
+      tell(`${text} | ${turnText()}`, { quiet: !settings.autoSpeak });
+      render();
+      computerSoon();
+    }
+    function computerSoon() {
+      clearTimeout(timer);
+      if (G.s.over || kind(G.s.turn) !== "computer") return;
+      // Time to hear, or read, what just happened.
+      timer = setTimeout(() => {
+        if (catchUp()) return;
+        play(R.choose(G.s, G.level));
+      }, settings.silent || !settings.autoSpeak || !G.past.length ? 1600 : 2600);
+    }
+    function hint() {
+      if (!G || shown) return;
+      if (catchUp()) return;
+      if (!myTurn()) { tell(G.s.over ? "The game is over." : `It's ${who(G.s.turn)}'s turn.`); return; }
+      const m = R.choose(G.s, "hard");
+      pick = m;
+      tell(`Try ${o.place(m)}. ${o.why(G.s, m)}`);
+      render();
+    }
+    // Back to before your last move (and the computer's answer to it).
+    function takeBack() {
+      closePanels();
+      if (catchUp()) return;
+      hurry();
+      clearTimeout(timer);
+      let to = null;
+      while (G.past.length) { to = G.past.pop(); if (kind(to.s.turn) === "human") break; to = null; }
+      if (!to) { tell("There's no move to take back."); render(); computerSoon(); return; }
+      if (G.s.over && !two()) count(-1);
+      G.s = to.s;
+      G.last = to.last;
+      pick = null;
+      persist();
+      tell(`Taken back. ${turnText()}`);
+      render();
+    }
+    const canTakeBack = () => !!G && G.past.some((p) => kind(p.s.turn) === "human");
+
+    /* ---------- The end, and new games ---------- */
+    function count(d) {
+      const st = load("stats", { games: 0, won: 0 }), n = R.score(G.s);
+      st.games += d || 1;
+      if (n[0] > n[1]) st.won += d || 1;
+      save("stats", st);
+    }
+    function resultTitle() {
+      const n = R.score(G.s);
+      if (n[0] === n[1]) return "It's a tie!";
+      const w = n[0] > n[1] ? 0 : 1;
+      return `${who(w)} ${who.verb(w, "win", "wins")}!`;
+    }
+    function showResult(aloud) {
+      if (!G.s.over || document.querySelector(".panel:not([hidden])")) return;
+      const text = `${scoreText(R.score(G.s))} ${o.result ? o.result(G.s, who) : ""}`.trim();
+      $("result-title").textContent = resultTitle();
+      $("result-summary").textContent = text;
+      openPanel("panel-result");
+      if (aloud) speak(`${resultTitle()} | ${text}`);
+    }
+    function showNew() {
+      openPanel("panel-new");
+      $("new-warning").hidden = !G || G.s.over || !G.past.length;
+      [0, 1].forEach((i) => { $("name-" + i).value = names[i]; });
+      showNewParts();
+    }
+    function showNewParts() {
+      $("new-level").hidden = settings.opponent !== "computer";
+      $("new-names").hidden = settings.opponent === "computer";
+    }
+    function startGame() {
+      clearTimeout(timer);
+      finish = shown = null;
+      const people = settings.opponent === "person";
+      if (people) { [0, 1].forEach((i) => { names[i] = $("name-" + i).value.trim(); }); save("names", names); }
+      // Take turns going first.
+      const first = load("first", 0);
+      save("first", 1 - first);
+      G = {
+        s: R.start(first), level: settings.level, last: null, past: [],
+        players: people ? [{ name: names[0] || "Player 1", kind: "human" }, { name: names[1] || "Player 2", kind: "human" }]
+          : [{ name: "You", kind: "human" }, { name: COMPUTER, kind: "computer" }],
+      };
+      persist();
+      closePanels();
+      begin();
+    }
+    // Start, or come back to, a game.
+    function begin() {
+      pick = null;
+      const fresh = !G.past.length;
+      if (G.s.over) tell(`${resultTitle()} ${scoreText(R.score(G.s))}`, { quiet: true });
+      else if (fresh) tell(`${who(G.s.turn)} ${who.verb(G.s.turn, "go", "goes")} first.${kind(G.s.turn) === "human" ? ` ${o.first(who, G.s.turn)}` : ""}`);
+      else tell(turnText(), { quiet: true });
+      render();
+      computerSoon();
+    }
+    function askLevel() {
+      openPanel("panel-level");
+      speak("How well should the computer play? | Easy, medium, or very hard?");
+    }
+    // The game may have gone on in another window: take up the saved one. True if it had.
+    function catchUp() {
+      const saved = load("game", null);
+      if (!saved || JSON.stringify(saved) === JSON.stringify(G)) return false;
+      clearTimeout(timer);
+      finish = shown = null;
+      G = saved;
+      closePanels();
+      begin();
+      return true;
+    }
+
+    /* ---------- Wiring ---------- */
+    o.build($("space"), tap);
+    $("message").addEventListener("click", () => { if (shown) hurry(); else speak(say); });
+    $("btn-score").addEventListener("click", () => { if (G && !shown) { if (G.s.over) showResult(true); else { tell(`${scoreText(R.score(G.s))} | ${turnText()}`); } } });
+    $("btn-hint").addEventListener("click", hint);
+    $("btn-prev").addEventListener("click", () => step(-1));
+    $("btn-next").addEventListener("click", () => step(1));
+    $("btn-go").addEventListener("click", () => {
+      if (shown) hurry();
+      else if (G && G.s.over) showNew();
+      else if (myTurn() && pick !== null) play(pick);
+    });
+    $("btn-menu").addEventListener("click", () => {
+      const st = load("stats", { games: 0, won: 0 });
+      $("menu-stats").textContent = st.games ? `Against the computer: ${st.games} game${st.games === 1 ? "" : "s"}, ${st.won} won.` : "";
+      $("btn-back").disabled = !canTakeBack();
+      $("btn-back").hidden = !canTakeBack();
+      openPanel("panel-menu");
+    });
+    $("btn-new").addEventListener("click", showNew);
+    $("btn-again").addEventListener("click", showNew);
+    $("btn-start").addEventListener("click", startGame);
+    $("btn-back").addEventListener("click", takeBack);
+    $("btn-help").addEventListener("click", () => ui.showHelp(o.help));
+    for (const b of document.querySelectorAll("[data-level]")) {
+      b.addEventListener("click", () => {
+        settings.opponent = "computer";
+        settings.level = b.dataset.level;
+        save("settings", settings);
+        ui.applySettings();
+        stopSpeech();
+        startGame();
+      });
+    }
+    for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); });
+    ui.wireChoices(() => { showNewParts(); render(); });
+    ui.initVoices($("voice-select"), $("btn-test-voice"), "It's your turn.");
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) catchUp(); });
+    for (const e of ["focus", "pageshow"]) root.addEventListener(e, catchUp);
+
+    root.addEventListener("resize", () => { if (G) renderMessage(); });
+
+    ui.applySettings();
+    ui.registerServiceWorker();
+    if (G) begin(); else askLevel();
+    return { ui, render, get game() { return G; } };
+  }
+  root.Duel = { create };
+})(this);
