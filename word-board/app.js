@@ -494,7 +494,23 @@
     };
   }
 
+  /* The game may have gone on in another window (an old tab, say). Take up the saved one
+     instead of showing, or saving over it with, an older one. True if it had. */
+  function catchUp() {
+    if (friends.online || load("mode", "local") === "online") return false;
+    const saved = load("game", null);
+    if (!saved || JSON.stringify(saved) === JSON.stringify(G)) return false;
+    clearTimeout(timer);
+    G = saved;
+    takeOffBoard();
+    message = "";
+    closePanels();
+    render();
+    begin();
+    return true;
+  }
   function make(move) {
+    if (catchUp()) return;
     clearTimeout(sayTimer);
     if (friends.online) {
       // Your letters stay on the board until the server says the move is made.
@@ -712,6 +728,7 @@
   }
 
   function shuffleRack() {
+    if (catchUp()) return;
     held = null;
     message = "";
     W.mix(me().rack);
@@ -1104,6 +1121,10 @@
     } else if (e.key === "Backspace") { e.preventDefault(); undo(); }
     else if (e.key === "Enter" && trying.length) { e.preventDefault(); play(); }
   });
+
+  // Coming back to this window.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) catchUp(); });
+  for (const e of ["focus", "pageshow"]) window.addEventListener(e, catchUp);
 
   // Turning the device, or anything else that changes the board's space.
   let sized = "";
