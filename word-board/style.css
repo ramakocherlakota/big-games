@@ -238,6 +238,13 @@ body {
 .act.main { flex: 1.8 1 0; }
 
 /* ---------- Panels ---------- */
+.levels { display: flex; flex-direction: column; gap: 16px; }
+.levels .big-btn { font-size: clamp(34px, 5vw, 52px); min-height: 110px; }
+.levels small { display: block; margin-top: 4px; font-size: clamp(21px, 2.8vw, 30px); font-weight: 400; line-height: 1.25; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .levels { flex-direction: row; }
+  .levels .big-btn { flex: 1 1 0; min-width: 0; padding: 10px; font-size: 32px; }
+}
 .letter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px; }
 .letter-grid button { min-height: 92px; font-size: 60px; background: var(--fg); color: var(--bg); border: 0; border-radius: 14px; padding: 0; }
 .swap-rack { grid-template-columns: repeat(4, minmax(0, 1fr)); --rt-h: 120px; --rt-f: 90px; padding: 0; }

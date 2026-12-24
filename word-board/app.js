@@ -780,7 +780,7 @@
       for (const i of [0, 1]) names[i] = $("name-" + i).value.trim();
       save("names", names);
     }
-    const a = names[0] || "Player 1", b = names[1] || "Player 2";
+    const a = names[0] || "Player 1", b = names[1] || "Player 2", firstEver = !G;
     // Take turns going first against the computer.
     const first = two ? 0 : load("first", 0);
     if (!two) save("first", 1 - first);
@@ -790,7 +790,13 @@
     trying = []; cursor = null; held = null; looking = null; hinted = null; lastLooked = null; message = "";
     persist();
     closePanels();
+    if (firstEver) render();       // so there's a rack to measure
     begin();
+  }
+  // Before the very first game: how well should the computer play?
+  function askLevel() {
+    openPanel("panel-level");
+    speak("How well should the computer play? | Easy, medium, or very hard?");
   }
   // Start, or come back to, a game.
   function begin() {
@@ -1052,8 +1058,18 @@
   $("btn-scores-new").addEventListener("click", () => (friends.online ? anotherGame() : showNew()));
   $("btn-friends").addEventListener("click", () => friends.open());
   $("btn-start").addEventListener("click", startGame);
+  for (const b of document.querySelectorAll("[data-level]")) {
+    b.addEventListener("click", () => {
+      settings.opponent = "computer";
+      settings.level = b.dataset.level;
+      save("settings", settings);
+      ui.applySettings();
+      stopSpeech();
+      startGame();
+    });
+  }
   $("btn-help").addEventListener("click", () => ui.showHelp(HELP));
-  for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); if (G && !ready) handOver(); });
+  for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); if (G && !ready) handOver(); if (!G && !friends.online) askLevel(); });
   ui.wireChoices((key) => {
     if (key === "opponent") newChoices();
     render();
@@ -1107,18 +1123,13 @@
   const withFriend = friends.start();
   friendsMenu();
   if (withFriend) G = load("game-online", null);
-  else if (!G) {
-    // The very first time: a game is ready to play straight away.
-    G = W.newGame([{ name: "You", kind: "human" }, { name: COMPUTER, kind: "computer" }]);
-    G.level = settings.level;
-    save("first", 1);
-    persist();
-  }
   if (withFriend && !G) friends.connecting();
-  else {
+  else if (G) {
     render();
     fitRack();
     if (withFriend) beginWithFriend(); else begin();
   }
   friends.invited();
+  // The very first time, unless you came to join a friend: ask for a level, then start.
+  if (!withFriend && !G && $("panel-friends").hidden) askLevel();
 })();

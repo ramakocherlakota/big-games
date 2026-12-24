@@ -104,7 +104,8 @@ rude words.
 ## Word Board
 
 The classic crossword-tile game: 100 letters, seven on your rack, bonus squares, 50 extra for
-using all seven. Against the computer (Easy, Medium, Very hard) or two people sharing one screen.
+using all seven. Against the computer (Easy, Medium, Very hard; it asks before the first game) or two people
+sharing one screen.
 
 The hard part is the board: 225 squares are too small to read, and once zoomed in it's easy to
 get lost. The design rests on the fact that **every play is in one line**:
