@@ -23,7 +23,8 @@
     "Or tap the Move buttons to go through the cups you can play. " +
     "Tap Hint for a good move. Tap the words above the board to hear them again. " +
     "While the stones are moving, tap the board to skip to the end. " +
-    "To take a move back, or change how fast the stones move, tap Menu.";
+    "To take a move back, or change how fast the stones move, tap Menu. " +
+    "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend.";
 
   let board;
   function build(space, tap) {
@@ -65,7 +66,7 @@
   const whose = (side) => {
     const p = duel.game && duel.game.players;
     if (!p) return "";
-    return p[1].kind === "computer" && side === 0 ? "Your" : `${p[side].name}'s`;
+    return p[1].kind !== "human" && side === 0 ? "Your" : `${p[side].name}'s`;
   };
 
   let duel = null;
@@ -73,6 +74,8 @@
     prefix: "mancala.v1.", title: "Mancala", help: HELP, rules: M, build,
     draw(v) { if (duel) draw(v); }, place,       // (drawn below, once duel is set)
     defaults: { pace: 500, stones: 4 },
+    options: (settings) => ({ stones: settings.stones }),
+    about: (x) => `${x.stones} stones in each cup.`,
     levels: { easy: "Rose often just picks a cup.", medium: "Rose thinks a little way ahead.", hard: "Rose plans well ahead." },
     choose: "Tap a cup",
     over: "The game is over.",

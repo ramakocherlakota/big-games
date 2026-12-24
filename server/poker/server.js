@@ -5,7 +5,7 @@
    WebSocket server and memory, for testing.
 
    Messages from a device, all JSON with "op":
-     create { name, computers, game, target, blindNil }  make a game; you're the host (game: poker (the default), hearts, spades, cribbage or wordboard)
+     create { name, computers, game, target, blindNil, options }  make a game; you're the host (game: poker (the default), hearts, spades, cribbage, wordboard, reversi or mancala; options: mancala's { stones })
      join   { code, name, game }      take a seat in a game that hasn't started (game: refused if the table is for another game)
      resume { code, token }           come back to your seat (after a reload or a dropped line)
      start  { code, token, computers, partners, target, blindNil } host only: begin, filling empty seats with computer players
@@ -128,7 +128,7 @@ function createServer({ store, send, now = () => Date.now(), log = () => {} }) {
   const ops = {
     async create(connId, m) {
       for (let attempt = 0; attempt < 5; attempt++) {
-        const { game, token, seat } = G.create({ name: m.name, computers: m.computers, game: m.game, target: m.target, blindNil: m.blindNil, now: now() });
+        const { game, token, seat } = G.create({ name: m.name, computers: m.computers, game: m.game, target: m.target, blindNil: m.blindNil, options: m.options, now: now() });
         attach(game, seat, connId);
         try {
           await store.putGame(game, null);         // only if that code is free

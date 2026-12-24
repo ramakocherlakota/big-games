@@ -1,4 +1,4 @@
-/* A game with friends (poker, hearts, spades, cribbage or word board): the rules of the room, with no AWS in it.
+/* A game with friends (poker, hearts, spades, cribbage, word board, reversi or mancala): the rules of the room, with no AWS in it.
 
    A game record is plain data (stored as one item). It holds the seats, the real
    table (deck and all), and the computer players' reasoning. What differs between
@@ -59,7 +59,7 @@ function computerCount(kind, humans, wanted) {
   return Math.max(0, Math.min(kind.maxSeats - humans, Number(wanted) || 0));
 }
 
-function create({ name, computers, game: type, target, blindNil, now }) {
+function create({ name, computers, game: type, target, blindNil, options, now }) {
   if (type !== undefined && !KINDS[type]) throw new GameError("game", "The server doesn't know that game.");
   const kind = KINDS[type || "poker"];
   const token = newToken();
@@ -69,6 +69,7 @@ function create({ name, computers, game: type, target, blindNil, now }) {
     computers: computerCount(kind, 1, computers),
     seats: [{ name: cleanName(name), kind: "human", tokenHash: hash(token), missed: 0, away: false, conns: [], ready: false }],
     t: null, aiLog: [], deadline: null, readySince: null, target: Number(target) || null, blindNil: blindNil !== false,
+    options: kind.options ? kind.options(options && typeof options === "object" ? options : {}) : null,
   };
   touch(game, now);
   return { game, token, seat: 0 };
@@ -112,7 +113,7 @@ function lobbyView(game, seat) {
   const kind = kindOf(game);
   return {
     code: game.code, game: kind.id, status: game.status, you: seat, host: 0,
-    computers: game.computers, maxSeats: kind.maxSeats, exactSeats: kind.exactSeats, nextMs: nextMs(kind), target: game.target || null,
+    computers: game.computers, maxSeats: kind.maxSeats, exactSeats: kind.exactSeats, nextMs: nextMs(kind), target: game.target || null, options: game.options || null,
     seats: game.seats.map((s) => ({ name: s.name, kind: s.kind, style: s.style || null, connected: s.kind === "computer" || s.conns.length > 0, away: !!s.away, left: !!s.left, ready: !!s.ready })),
   };
 }
@@ -134,7 +135,7 @@ function start(game, { seat, computers, partners, target, blindNil, now }) {
   game.seats = kind.arrange(game.seats, { partners: !!partners });
   if (target !== undefined) game.target = Number(target) || null;
   if (blindNil !== undefined) game.blindNil = blindNil !== false;
-  game.t = kind.newTable(game.seats.map((s) => ({ name: s.name, style: s.kind === "computer" ? s.style : null })), { target: game.target, blindNil: game.blindNil !== false });
+  game.t = kind.newTable(game.seats.map((s) => ({ name: s.name, style: s.kind === "computer" ? s.style : null })), { target: game.target, blindNil: game.blindNil !== false, options: game.options });
   game.status = "playing";
   const out = beginHand(game, now);
   touch(game, now);

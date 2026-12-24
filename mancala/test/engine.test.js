@@ -1,4 +1,4 @@
-// node mancala/test/engine.test.js
+// node mancala/test/engine.test.js [rules]      (rules: skip checking how well each level plays)
 const assert = require("assert");
 const M = require("../engine.js");
 let seed = 5;
@@ -60,6 +60,15 @@ function match(a, b, games, ms) {
 }
 // Every number of stones on offer.
 for (const stones of [3, 4, 5, 6]) for (let i = 0; i < 40; i++) game("medium", "easy", 0, stones);
+// Seen from the other side, it's the same game.
+for (let s = M.start(), i = 0; !s.over; i++) {
+  const list = M.moves(s), m = list[i % list.length], next = M.play(s, m);
+  assert.deepEqual(M.flip(M.flip(s)), s);
+  assert.deepEqual(M.moves(M.flip(s)).map(M.flipMove).sort(), list.slice().sort());
+  assert.deepEqual(M.play(M.flip(s), M.flipMove(m)), M.flip(next));
+  s = next;
+}
+if (process.argv[2] === "rules") { console.log("ok (rules)"); process.exit(); }
 const em = match("medium", "easy", 200), mh = match("hard", "medium", 24, 20);
 console.log(`medium beats easy ${Math.round(em * 100)}%, very hard beats medium ${Math.round(mh * 100)}%`);
 assert.ok(em > 0.7 && mh > 0.7);

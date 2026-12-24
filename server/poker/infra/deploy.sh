@@ -68,7 +68,8 @@ trap 'rm -rf "$BUILD"' EXIT
     poker/engine.js poker/ai.js poker/view.js shared/cards.js \
     shared/tricks/engine.js shared/tricks/ai.js shared/tricks/view.js \
     cribbage/engine.js cribbage/view.js \
-    word-board/engine.js word-board/view.js word-board/words.js )
+    word-board/engine.js word-board/view.js word-board/words.js \
+    reversi/engine.js mancala/engine.js )
 
 echo "==> Uploading the code to $FUNCTION"
 aws lambda update-function-code --region "$REGION" --function-name "$FUNCTION" \

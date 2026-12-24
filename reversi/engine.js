@@ -55,6 +55,10 @@
     return n;
   }
 
+  // The same game (or move) as the other player sees it: they become player 0.
+  const flip = (s) => Object.assign({}, s, { b: s.b.map((d) => d && 3 - d), turn: 1 - s.turn, passed: s.passed === null ? null : 1 - s.passed });
+  const flipMove = (at) => at;
+
   /* ---------- The computer player ---------- */
   // Corners are worth the most; the squares beside an empty corner give it away.
   const CORNERS = [[0, 1, 8, 9], [7, 6, 15, 14], [56, 57, 48, 49], [63, 62, 55, 54]];
@@ -116,6 +120,6 @@
     return pick;
   }
 
-  const api = { start, flips, moves, play, score, choose, search };
+  const api = { start, flips, moves, play, score, choose, search, flip, flipMove };
   if (typeof module !== "undefined") module.exports = api; else root.Reversi = api;
 })(this);

@@ -1,4 +1,4 @@
-// node reversi/test/engine.test.js
+// node reversi/test/engine.test.js [rules]      (rules: skip checking how well each level plays)
 const assert = require("assert");
 const R = require("../engine.js");
 let seed = 7;
@@ -50,6 +50,15 @@ function match(a, b, games, ms) {
   for (let i = 0; i < games; i++) wins += ((i % 2 ? -game(b, a, ms) : game(a, b, ms)) + 1) / 2;
   return wins / games;
 }
+// Seen from the other side, it's the same game.
+for (let s = R.start(), i = 0; !s.over; i++) {
+  const list = R.moves(s), m = list[i % list.length], next = R.play(s, m);
+  assert.deepEqual(R.flip(R.flip(s)), s);
+  assert.deepEqual(R.moves(R.flip(s)).map(R.flipMove).sort(), list.slice().sort());
+  assert.deepEqual(R.play(R.flip(s), R.flipMove(m)), R.flip(next));
+  s = next;
+}
+if (process.argv[2] === "rules") { console.log("ok (rules)"); process.exit(); }
 const em = match("medium", "easy", 60), mh = match("hard", "medium", 10, 25);
 console.log(`medium beats easy ${Math.round(em * 100)}%, very hard beats medium ${Math.round(mh * 100)}%`);
 assert.ok(em > 0.75 && mh > 0.75);

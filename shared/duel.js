@@ -1,7 +1,8 @@
-/* A board game for two: against the computer (Rose), or two people sharing the screen.
+/* A board game for two: against the computer (Rose), two people sharing the screen, or
+   with a friend on another device (friends.js, server/poker).
    This has everything around the board: turns, the computer's moves, choosing a move and
    then playing it, hints, taking a move back, the message, speech, the panels and saving.
-   Needs cards.js, ui.js and duel.css.
+   Needs cards.js, ui.js, table-remote.js, online-config.js, friends.js, duel.css and friends.css.
 
    Duel.create({
      prefix, title, help, levels: { easy, medium, hard }     what each level is like
@@ -15,6 +16,7 @@
      why(s, m)                why it's a good move, for Hint
      place(m)                 its name, for speech
      steps(s, m)              the states to show on the way, at most: [{ s, step, ms }]
+     options(settings), about(options)   what a table for friends starts with (see friends.js)
      result(s, who)           more about the end: text
      who(i): "You", "Rose" or a name; who.verb(i, "play", "plays") */
 (function (root) {
@@ -40,6 +42,7 @@
         <div class="choices" data-setting="opponent">
           <button type="button" data-value="computer">Me and the computer</button>
           <button type="button" data-value="person">Two people, sharing this screen</button>
+          <button type="button" data-value="friend">Me and a friend, on their own device</button>
         </div>
       </div>
       <div id="new-level" class="setting">
@@ -72,6 +75,7 @@
     <div class="panel-body">
       <div class="panel-head"><h2>Menu</h2><button class="big-btn close" data-close type="button">Close</button></div>
       <button id="btn-new" class="big-btn primary wide" type="button">Start a new game</button>
+      <button id="btn-friends" class="big-btn wide" type="button"></button>
       <button id="btn-back" class="big-btn wide" type="button">↩ Take back my last move</button>
       <button id="btn-help" class="big-btn wide" type="button">🔊 How to play</button>
       <div id="menu-more"></div>
@@ -126,24 +130,44 @@
     const more = $("menu-extra").content;
     $("menu-stats").after(...more.querySelectorAll(".version"));
     $("menu-more").replaceWith(...more.children);
-    if ($("new-extra")) $("btn-start").before(...$("new-extra").content.children);
+    let choices = null;
+    if ($("new-extra")) {
+      choices = $("new-extra").content.firstElementChild;
+      $("btn-start").before(choices);
+      choices.id = "new-choices";
+    }
     for (const b of document.querySelectorAll("[data-level]")) b.querySelector("small").textContent = o.levels[b.dataset.level];
 
     const ui = root.CardUI.create({ prefix: o.prefix, defaults: Object.assign({ opponent: "computer", level: "easy" }, o.defaults) });
     const { settings, load, save, speak, stopSpeech, openPanel, closePanels } = ui;
+    const friends = root.Friends.create({
+      ui, game: o.prefix.split(".")[0], title: o.title,
+      note: "There's no hurry: moves have no time limit, and the game is kept for two weeks. Close it whenever you like, and it's here when you come back.",
+      choices: choices && Object.assign(choices.cloneNode(true), { id: "friends-choices" }),
+      options: () => (o.options ? o.options(settings) : undefined), about: o.about,
+      onSwitch() { stop(); queue = []; sending = asked = false; pick = null; G = null; save("game-online", null); friendsMenu(); },
+      onFrames, onChange() { render(); },
+      onNotice(text) { if (text && G) { tell(text); } },
+      onError(text) { sending = asked = false; if (G) { tell(text); render(); } },
+    });
     const names = load("names", ["", ""]);
 
     // The game: { s, players: [{ name, kind }], level, last: move, past: [{ s, last }] }
-    let G = load("game", null);
+    // With a friend (kind "friend"), also gameNo and n, the number of moves made.
+    let G = null;
     let pick = null;           // the move being looked at
     let shown = null;          // while a move is being shown: { s, step }
     let message = "", say = "";
     let timer = null, finish = null;
+    let sending = false;       // with a friend: a move sent, waiting for the server
+    let asked = false;         // with a friend: you've asked for another game
+    let queue = [], queueTimer = null, nextShow = 0;    // moves still to be shown, one at a time
 
-    const persist = () => save("game", G);
+    const persist = () => save(friends.online ? "game-online" : "game", G);
+    const stop = () => { clearTimeout(timer); clearTimeout(queueTimer); finish = shown = null; };
     const kind = (i) => G.players[i].kind;
-    const myTurn = () => !!G && !G.s.over && !shown && kind(G.s.turn) === "human";
-    const two = () => kind(1) === "human";
+    const myTurn = () => !!G && !G.s.over && !shown && !sending && !friends.offline() && kind(G.s.turn) === "human";
+    const two = () => kind(1) === "human";       // sharing the screen
     const who = (i) => (!two() && i === 0 ? "You" : G.players[i].name);
     who.verb = (i, you, they) => (!two() && i === 0 ? you : they);
     who.theirs = (i) => (!two() && i === 0 ? "your" : `${G.players[i].name}'s`);
@@ -159,6 +183,10 @@
     function renderMessage() {
       const box = $("message");
       box.textContent = message.replace(/\s*\|\s*/g, " ");
+      fit(box);
+    }
+    // Smaller words, if there are too many for the box.
+    function fit(box) {
       box.style.fontSize = "";
       let size = parseFloat(getComputedStyle(box).fontSize);
       while (box.scrollHeight > box.clientHeight && size > 16) box.style.fontSize = --size + "px";
@@ -169,7 +197,7 @@
       if (!G) return;
       const s = shown ? shown.s : G.s, n = R.score(s);
       const mine = myTurn();
-      o.draw({ s, pick: mine ? pick : null, moves: mine ? R.moves(s) : [], last: shown ? null : G.last, step: shown ? shown.step : null, settings });
+      o.draw({ s, pick: mine || sending ? pick : null, moves: mine ? R.moves(s) : [], last: shown ? null : G.last, step: shown ? shown.step : null, settings });
       const scores = el("scores", "");
       [0, 1].forEach((i) => scores.append(el("who", (!G.s.over && G.s.turn === i ? "▸ " : "") + who(i)), el("n", n[i])));
       $("btn-score").replaceChildren(scores);
@@ -177,11 +205,12 @@
       renderMessage();
       const list = mine ? R.moves(G.s) : [];
       $("btn-prev").disabled = $("btn-next").disabled = !list.length;
-      const go = $("btn-go");
-      go.className = "act" + (mine && pick === null ? "" : mine || G.s.over ? " go" : " info");
+      const go = $("btn-go"), waiting = asked || friends.asked();
+      go.className = "act" + (mine && pick === null ? "" : mine || (G.s.over && !waiting) ? " go" : " info");
       go.disabled = mine && pick === null;
-      go.textContent = G.s.over ? "New game" : !mine ? (shown ? "Skip" : `${who(G.s.turn)} is thinking…`) : pick === null ? o.choose : o.look(G.s, pick, who).button;
-      $("btn-prev").hidden = $("btn-next").hidden = G.s.over;
+      go.textContent = shown ? "Skip" : G.s.over ? (waiting ? friends.waiting() : "New game") : !mine ? (friends.offline() ? "Reconnecting…" : sending ? "Sending…" : friends.online ? friends.waiting() : `${who(G.s.turn)} is thinking…`) : pick === null ? o.choose : o.look(G.s, pick, who).button;
+      fit(go);
+      $("btn-prev").hidden = $("btn-next").hidden = G.s.over && !shown;
     }
     const scoreText = (n) => `${who(0)} ${n[0]}, ${who(1)} ${n[1]}.`;
     const turnText = () => (!two() && G.s.turn === 0 ? "Your turn." : `${who(G.s.turn)}'s turn.`);
@@ -216,8 +245,14 @@
     }
     function play(m) {
       if (catchUp()) return;
-      const before = G.s, turn = before.turn;
+      const before = G.s;
       if (R.moves(before).indexOf(m) < 0) return;
+      if (friends.online) {
+        sending = true;
+        friends.act({ type: "play", at: m });
+        render();
+        return;
+      }
       const next = R.play(before, m);
       G.past.push({ s: before, last: G.last });
       G.s = next;
@@ -225,6 +260,11 @@
       pick = null;
       if (next.over && !two()) count();
       persist();
+      show(before, m, next);
+    }
+    // Show a move that has been made, and say what it did.
+    function show(before, m, next) {
+      const turn = before.turn;
       const text = o.done(before, m, next, who);
       // Show it a step at a time. It's saved already, so closing the page loses nothing.
       const steps = o.steps(before, m, settings);
@@ -233,7 +273,9 @@
         clearTimeout(timer);
         finish = null;
         shown = null;
+        nextShow = Date.now() + pause();
         after(text);
+        showNext();
       };
       finish = end;
       const run = (i) => {
@@ -256,19 +298,63 @@
       render();
       computerSoon();
     }
+    // Time to hear, or read, what just happened.
+    const pause = () => (settings.silent || !settings.autoSpeak ? 1600 : 2600);
+
+    /* ---------- With a friend: the server sends the game after each move ---------- */
+    function onFrames(frames, x) {
+      if (x.reset) queue = [];
+      queue.push(...frames.map((f) => f.view));
+      showNext();
+    }
+    function showNext() {
+      clearTimeout(queueTimer);
+      if (shown || !queue.length) return;
+      // Your own move is shown at once; your friend's, when the one before it has been read.
+      const wait = queue[0].prev && queue[0].prev.turn === 1 ? nextShow - Date.now() : 0;
+      if (wait > 0) { queueTimer = setTimeout(showNext, wait); return; }
+      take(queue.shift());
+      showNext();
+    }
+    function take(v) {
+      const same = G && G.gameNo === v.gameNo;
+      sending = false;
+      if (same && v.n < G.n) return;
+      // Nothing new (the connection came back): leave everything as it was.
+      if (same && v.n === G.n) { render(); return; }
+      clearTimeout(timer);
+      G = { gameNo: v.gameNo, n: v.n, s: v.s, last: v.last, past: [], players: [{ name: v.names[0], kind: "human" }, { name: v.names[1], kind: "friend" }] };
+      asked = false;
+      pick = null;
+      persist();
+      if (same) { show(v.prev, v.last, v.s); return; }
+      if (!v.n) closePanels();
+      begin();
+    }
+    function anotherGame() {
+      asked = true;
+      stopSpeech();
+      closePanels();
+      friends.next();
+      render();
+    }
+    function friendsMenu() {
+      $("btn-new").textContent = friends.online ? "Leave the game with your friend" : "Start a new game";
+      $("btn-friends").textContent = friends.online ? "👥 Your table with your friend" : "👥 Play with a friend";
+    }
+
     function computerSoon() {
       clearTimeout(timer);
       if (G.s.over || kind(G.s.turn) !== "computer") return;
-      // Time to hear, or read, what just happened.
       timer = setTimeout(() => {
         if (catchUp()) return;
         play(R.choose(G.s, G.level));
-      }, settings.silent || !settings.autoSpeak || !G.past.length ? 1600 : 2600);
+      }, G.past.length ? pause() : 1600);
     }
     function hint() {
       if (!G || shown) return;
       if (catchUp()) return;
-      if (!myTurn()) { tell(G.s.over ? "The game is over." : `It's ${who(G.s.turn)}'s turn.`); return; }
+      if (!myTurn()) { tell(friends.offline() ? "Reconnecting. One moment." : G.s.over ? "The game is over." : `It's ${who(G.s.turn)}'s turn.`); return; }
       const m = R.choose(G.s, "hard");
       pick = m;
       tell(`Try ${o.place(m)}. ${o.why(G.s, m)}`);
@@ -311,20 +397,25 @@
       const text = `${scoreText(R.score(G.s))} ${o.result ? o.result(G.s, who) : ""}`.trim();
       $("result-title").textContent = resultTitle();
       $("result-summary").textContent = text;
+      $("btn-again").hidden = asked || friends.asked();
       openPanel("panel-result");
       if (aloud) speak(`${resultTitle()} | ${text}`);
     }
     function showNew() {
+      if (friends.online) { anotherGame(); return; }
       openPanel("panel-new");
-      $("new-warning").hidden = !G || G.s.over || !G.past.length;
+      $("new-warning").hidden = settings.opponent === "friend" || !G || G.s.over || !G.past.length;
       [0, 1].forEach((i) => { $("name-" + i).value = names[i]; });
       showNewParts();
     }
     function showNewParts() {
       $("new-level").hidden = settings.opponent !== "computer";
-      $("new-names").hidden = settings.opponent === "computer";
+      $("new-names").hidden = settings.opponent !== "person";
+      if (choices) choices.hidden = settings.opponent === "friend";     // chosen when starting the table
+      $("btn-start").textContent = settings.opponent === "friend" ? "Next" : "Start";
     }
     function startGame() {
+      if (settings.opponent === "friend") { friends.open(); return; }
       clearTimeout(timer);
       finish = shown = null;
       const people = settings.opponent === "person";
@@ -344,9 +435,9 @@
     // Start, or come back to, a game.
     function begin() {
       pick = null;
-      const fresh = !G.past.length;
+      const fresh = friends.online ? !G.n : !G.past.length;
       if (G.s.over) tell(`${resultTitle()} ${scoreText(R.score(G.s))}`, { quiet: true });
-      else if (fresh) tell(`${who(G.s.turn)} ${who.verb(G.s.turn, "go", "goes")} first.${kind(G.s.turn) === "human" ? ` ${o.first(who, G.s.turn)}` : ""}`);
+      else if (fresh) tell(`${friends.online ? `A new game with ${who(1)}. | ` : ""}${who(G.s.turn)} ${who.verb(G.s.turn, "go", "goes")} first.${kind(G.s.turn) === "human" ? ` ${o.first(who, G.s.turn)}` : ""}`);
       else tell(turnText(), { quiet: true });
       render();
       computerSoon();
@@ -357,6 +448,7 @@
     }
     // The game may have gone on in another window: take up the saved one. True if it had.
     function catchUp() {
+      if (friends.online || load("mode", "local") === "online") return false;
       const saved = load("game", null);
       if (!saved || JSON.stringify(saved) === JSON.stringify(G)) return false;
       clearTimeout(timer);
@@ -376,7 +468,7 @@
     $("btn-next").addEventListener("click", () => step(1));
     $("btn-go").addEventListener("click", () => {
       if (shown) hurry();
-      else if (G && G.s.over) showNew();
+      else if (G && G.s.over) { if (!(asked || friends.asked())) showNew(); }
       else if (myTurn() && pick !== null) play(pick);
     });
     $("btn-menu").addEventListener("click", () => {
@@ -386,7 +478,8 @@
       $("btn-back").hidden = !canTakeBack();
       openPanel("panel-menu");
     });
-    $("btn-new").addEventListener("click", showNew);
+    $("btn-new").addEventListener("click", () => { if (friends.online) friends.askLeave(); else showNew(); });
+    $("btn-friends").addEventListener("click", () => friends.open());
     $("btn-again").addEventListener("click", showNew);
     $("btn-start").addEventListener("click", startGame);
     $("btn-back").addEventListener("click", takeBack);
@@ -401,7 +494,7 @@
         startGame();
       });
     }
-    for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); });
+    for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); if (!G && !friends.online) askLevel(); });
     ui.wireChoices(() => { showNewParts(); render(); });
     ui.initVoices($("voice-select"), $("btn-test-voice"), "It's your turn.");
     document.addEventListener("visibilitychange", () => { if (!document.hidden) catchUp(); });
@@ -411,7 +504,14 @@
 
     ui.applySettings();
     ui.registerServiceWorker();
-    if (G) begin(); else askLevel();
+    const withFriend = friends.start();
+    friendsMenu();
+    G = load(withFriend ? "game-online" : "game", null);
+    if (G) begin();
+    else if (withFriend) friends.connecting();
+    friends.invited();
+    // The very first time, unless you came to join a friend: ask for a level, then start.
+    if (!withFriend && !G && $("panel-friends").hidden) askLevel();
     return { ui, render, get game() { return G; } };
   }
   root.Duel = { create };

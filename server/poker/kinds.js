@@ -1,14 +1,15 @@
-/* The games the server can host: poker, hearts, spades, cribbage and word board. game.js (the room:
+/* The games the server can host: poker, hearts, spades, cribbage, word board, reversi and mancala. game.js (the room:
    seats, turns, deadlines) is the same for all of them; each kind says how its
    table is made, who may move now, how a computer player or an absent person
    moves, and what each seat may see. The rules themselves are the very files the
-   web pages use (poker/*.js, shared/tricks/*.js, cribbage/*.js, word-board/*.js).
+   web pages use (poker/*.js, shared/tricks/*.js, cribbage/*.js, word-board/*.js, reversi/engine.js, mancala/engine.js).
 
    Optional settings of a kind:
      friendsOnly  no computer players: it starts once enough people have joined
      turnTimes    how many times the usual minute each move gets
      untimed      moves have no time limit at all
      nextMs       how long the others get after someone taps "Next hand"
+     options(x)   what the person starting a table may choose, made safe (game.options)
      expireS      how long a game nobody touches is kept */
 "use strict";
 const H = require("../../poker/engine.js");
@@ -21,6 +22,8 @@ const K = require("../../cribbage/engine.js");
 const KV = require("../../cribbage/view.js");
 const W = require("../../word-board/engine.js");
 const WV = require("../../word-board/view.js");
+const Reversi = require("../../reversi/engine.js");
+const Mancala = require("../../mancala/engine.js");
 
 class MoveError extends Error {}
 
@@ -184,7 +187,46 @@ const wordboard = {
   arrange: (seats) => seats,
 };
 
-const KINDS = { poker, hearts: trickKind("hearts", "Hearts"), spades: trickKind("spades", "Spades"), cribbage, wordboard };
+/* Reversi and Mancala (shared/duel.js): nothing is hidden, but each person sees the game
+   turned around so that they are player 0. No time limit, as in Word Board. A view has the
+   position before the last move too, so a screen can always show that move being made. */
+function boardKind(id, title, R, options) {
+  return {
+    id, title, maxSeats: 2, exactSeats: 2, friendsOnly: true, options,
+    untimed: true, nextMs: 60 * 1000, expireS: 14 * 24 * 3600, computers: [],
+    newTable: (players, opts) => ({ names: players.map((p) => p.name), options: (opts && opts.options) || {}, gameNo: 0, first: null, s: null, events: [] }),
+    startHand(t, random) {
+      t.first = t.first === null ? Math.floor(random() * 2) : 1 - t.first;
+      t.gameNo++;
+      Object.assign(t, { s: R.start(t.first, t.options), prev: null, last: null, n: 0 });
+    },
+    handDone: (t) => t.s.over,
+    pending: (t) => (t.s.over ? [] : [t.s.turn]),
+    move(t, at) {
+      const next = R.play(t.s, at);
+      Object.assign(t, { prev: t.s, last: at, s: next, n: t.n + 1 });
+    },
+    autoMove(game) { this.move(game.t, R.choose(game.t.s, "medium")); },
+    act(game, i, a) {
+      if (a.type !== "play" || !Number.isInteger(a.at)) throw new MoveError("That isn't a move.");
+      if (!R.moves(i ? R.flip(game.t.s) : game.t.s).includes(a.at)) throw new MoveError("That move isn't allowed right now.");
+      this.move(game.t, i ? R.flipMove(a.at) : a.at);
+    },
+    view(game, seat) {
+      const t = game.t, side = (s) => (s && seat ? R.flip(s) : s);
+      return JSON.parse(JSON.stringify({
+        gameNo: t.gameNo, n: t.n, s: side(t.s), prev: side(t.prev),
+        last: t.last !== null && seat ? R.flipMove(t.last) : t.last, names: [t.names[seat], t.names[1 - seat]],
+      }));
+    },
+    events: () => [],
+    arrange: (seats) => seats,
+  };
+}
+const reversi = boardKind("reversi", "Reversi", Reversi);
+const mancala = boardKind("mancala", "Mancala", Mancala, (x) => ({ stones: [3, 4, 5, 6].includes(Number(x.stones)) ? Number(x.stones) : 4 }));
+
+const KINDS = { poker, hearts: trickKind("hearts", "Hearts"), spades: trickKind("spades", "Spades"), cribbage, wordboard, reversi, mancala };
 const kindOf = (game) => KINDS[(game && game.type) || "poker"];
 
 module.exports = { KINDS, kindOf, MoveError };

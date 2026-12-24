@@ -10,7 +10,7 @@
   const NAMES = ["empty", "solid disc", "ring"];
 
   const HELP = "The board has 8 rows of 8 squares. " +
-    "In a game against the computer, your discs are solid and Rose's are rings. " +
+    "Your discs are solid and the other player's are rings. If two people share the screen, the first has the solid discs. " +
     "Put a disc so that a line of the other player's discs is trapped between it and another of yours. The line can go across, down or diagonally. " +
     "Every disc you trap turns over and becomes yours. " +
     "A move has to turn over at least one disc. If you can't make one, you miss that turn. " +
@@ -20,6 +20,7 @@
     "Or tap the Move buttons to go through every place you can play. " +
     "Tap Hint for a good move. Tap the words above the board to hear them again. " +
     "To take a move back, tap Menu. " +
+    "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend. " +
     "A tip: corners are the best squares, because a disc there can never be turned over. Be careful with the squares next to an empty corner.";
 
   let board;

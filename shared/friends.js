@@ -1,10 +1,12 @@
 /* Playing a two-player game with a friend, each on their own device: the panels to start
    or join a table, the table itself (who's here, the invitation), and the connection
-   (table-remote.js). Used by Cribbage and Word Board; poker, hearts and spades have
+   (table-remote.js). Used by Cribbage, Word Board, Reversi and Mancala (duel.js); poker, hearts and spades have
    their own. Needs ui.js, table-remote.js and online-config.js, and friends.css.
 
    const friends = Friends.create({ ui, game: "cribbage", title: "Cribbage", note,
      onSwitch(), onFrames(frames, { reset }), onChange(), onNotice(text), onError(text) });
+   Optional: choices, an element to put above "Start a table", with options() giving what was
+   chosen there (for the server), and about(options) saying it to whoever joins.
    friends.start()        call before showing a game; true if in a game with a friend
    friends.invited()      call once the page is up: if it was opened from an invitation, offers to join
    friends.online         in a game with a friend (or at a table waiting for one)?
@@ -89,7 +91,7 @@
     holder.innerHTML = PANELS;
     document.body.append(...holder.children);
     $("lobby-title").textContent = title;
-    $("lobby-note").textContent = o.note || "";
+    if (o.choices) $("btn-friends-create").before(o.choices);
 
     let online = false;
     let table = null;          // the table you're at
@@ -140,7 +142,7 @@
       $("friends-status").textContent = "Connecting…";
       if (pending) pending.close();
       pending = connect();
-      if (kind === "create") pending.create({ name });
+      if (kind === "create") pending.create({ name, options: o.options ? o.options() : undefined });
       else pending.join({ code, name });
     }
     function onLobby(tb, lb) {
@@ -204,6 +206,7 @@
       $("btn-lobby-close").hidden = waiting;
       $("btn-lobby-leave").textContent = waiting ? "Leave this table" : "Leave the game with your friend";
       $("lobby-code").textContent = table && table.code ? table.code : "";
+      $("lobby-note").textContent = [lb && lb.options && o.about ? o.about(lb.options) : "", o.note || ""].join(" ").trim();
       if (!lb) { $("lobby-wait").textContent = "Connecting…"; return; }
       $("lobby-link").textContent = link(lb.code);
       $("lobby-seats").replaceChildren(...lb.seats.map((s, i) => {

@@ -1,5 +1,5 @@
 // Run with: node server/poker/test/pairs.test.js
-// Cribbage and Word Board with a friend: fake devices, an in-memory store.
+// Cribbage, Word Board, Reversi and Mancala with a friend: fake devices, an in-memory store.
 "use strict";
 const assert = require("assert");
 const K = require("../../../cribbage/engine.js");
@@ -27,9 +27,9 @@ function world() {
 }
 const view = (p) => { const f = p.dev.msgs().filter((m) => m.op === "frames" || (m.op === "joined" && m.frame)).slice(-1)[0]; return f.op === "frames" ? f.frames[f.frames.length - 1].view : f.frame.view; };
 
-async function setUp(w, game) {
+async function setUp(w, game, options) {
   const a = { dev: w.device("a") }, b = { dev: w.device("b") };
-  await a.dev.send({ op: "create", name: "Rama", game });
+  await a.dev.send({ op: "create", name: "Rama", game, options });
   const j = a.dev.last("joined");
   Object.assign(a, { token: j.token, seat: 0 });
   assert.equal(j.lobby.computers, 0);
@@ -234,13 +234,71 @@ t("word board: days between moves are fine, and leaving lets the friend play on"
   assert.equal((await w.store.getGame(code)).t.log.length, 3);
 });
 
+/* ----- Reversi and Mancala ----- */
+const BOARDS = { reversi: require("../../../reversi/engine.js"), mancala: require("../../../mancala/engine.js") };
+for (const [id, R] of Object.entries(BOARDS)) {
+  t(`${id}: whole games between two people, each seeing themselves as player 0`, async () => {
+    const w = world();
+    const { code, people } = await setUp(w, id, { stones: 5 });
+    let lastFirst = null;
+    for (let games = 1; games <= 3; games++) {
+      const first = (await w.store.getGame(code)).t.s.turn;
+      if (lastFirst !== null) assert.equal(first, 1 - lastFirst, "take turns going first");
+      lastFirst = first;
+      for (let n = 0; ; n++) {
+        const g = await w.store.getGame(code), [a, b] = people.map(view);
+        assert.equal(g.deadline, null, "no time limit");
+        assert.deepEqual(a.s, g.t.s);
+        assert.deepEqual(R.flip(b.s), a.s);
+        assert.deepEqual([a.n, b.n, a.gameNo], [n, n, games]);
+        assert.deepEqual([a.names, b.names], [["Rama", "Pal"], ["Pal", "Rama"]]);
+        // Either screen can show the last move from what it was sent.
+        for (const v of [a, b]) if (n) assert.deepEqual(R.play(v.prev, v.last), v.s);
+        if (g.t.s.over) break;
+        const p = people[g.t.s.turn];
+        await p.do({ op: "act", action: { type: "play", at: R.choose(view(p).s, "easy") } });
+        assert.deepEqual(errors(p), []);
+      }
+      for (const p of people) await p.do({ op: "next" });
+    }
+  });
+  t(`${id}: bad moves are refused; leaving lets the friend play on`, async () => {
+    const w = world();
+    const { code, people } = await setUp(w, id);
+    const g = await w.store.getGame(code), before = JSON.stringify(g.t);
+    assert.ok(g.expires - g.updated / 1000 > 13 * 24 * 3600);
+    const p = people[g.t.s.turn], q = people[1 - g.t.s.turn];
+    const ok = R.moves(view(p).s)[0];
+    await q.do({ op: "act", action: { type: "play", at: ok } });
+    assert.equal(q.dev.last().code, "turn");
+    for (const action of [null, {}, { type: "play" }, { type: "play", at: 6 }, { type: "play", at: -1 }, { type: "play", at: 99 }, { type: "play", at: 1.5 }, { type: "play", at: "2" }, { type: "pass", at: ok }]) {
+      await p.do({ op: "act", action });
+      assert.equal(p.dev.last().code, "move", JSON.stringify(action));
+    }
+    assert.equal(JSON.stringify((await w.store.getGame(code)).t), before);
+    await p.do({ op: "leave" });
+    assert.equal(view(q).s.turn, 0);
+    assert.ok(view(q).n >= 1);
+    for (let k = 0; k < 80 && !view(q).s.over; k++) await q.do({ op: "act", action: { type: "play", at: R.choose(view(q).s, "easy") } });
+    assert.ok(view(q).s.over, "a whole game against the one who left");
+  });
+}
+t("mancala: whoever starts the table chooses the stones", async () => {
+  for (const [stones, each] of [[3, 3], [6, 6], [undefined, 4], [500, 4], ["x", 4]]) {
+    const w = world();
+    const { people } = await setUp(w, "mancala", { stones });
+    assert.equal(people[1].dev.last("joined").lobby.options.stones, each);
+    for (const p of people) assert.equal(view(p).s.b[0], each);
+  }
+});
+
 t("an invitation works only in its own game", async () => {
   const w = world();
   const a = w.device("a"), b = w.device("b");
   await a.send({ op: "create", name: "Rama", game: "cribbage" });
   await b.send({ op: "join", code: a.last("joined").code, name: "Pal", game: "wordboard" });
   assert.equal(b.last("error").code, "wronggame");
-  assert.deepEqual(Object.keys(KINDS), ["poker", "hearts", "spades", "cribbage", "wordboard"]);
+  assert.deepEqual(Object.keys(KINDS), ["poker", "hearts", "spades", "cribbage", "wordboard", "reversi", "mancala"]);
 });
 
 (async () => {
@@ -249,5 +307,5 @@ t("an invitation works only in its own game", async () => {
     await fn();
     console.log(`  ok  ${name} (${Date.now() - t0} ms)`);
   }
-  console.log(`${tests.length} cribbage and word board server tests passed`);
+  console.log(`${tests.length} two-player server tests passed`);
 })().catch((e) => { console.error(e); process.exit(1); });

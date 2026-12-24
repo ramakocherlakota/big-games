@@ -53,6 +53,10 @@
   const play = (s, at) => trace(s, at).next;
   const score = (s) => [s.b[6], s.b[13]];
 
+  // The same game (or move) as the other player sees it: they become player 0.
+  const flip = (s) => Object.assign({}, s, { b: s.b.slice(7).concat(s.b.slice(0, 7)), turn: 1 - s.turn });
+  const flipMove = (at) => (at + 7) % 14;
+
   /* ---------- The computer player ---------- */
   function rate(s) {
     const mine = store(s.turn), theirs = store(1 - s.turn);
@@ -110,6 +114,6 @@
     return pick;
   }
 
-  const api = { start, moves, trace, play, quick, score, choose, search, store, cups, across };
+  const api = { start, moves, trace, play, quick, score, choose, search, store, cups, across, flip, flipMove };
   if (typeof module !== "undefined") module.exports = api; else root.Mancala = api;
 })(this);

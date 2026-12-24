@@ -31,7 +31,7 @@
     const onStatus = opts.onStatus || noop, onError = opts.onError || noop;
     const WS = opts.WebSocket || root.WebSocket;
     const url = opts.url;
-    const game = opts.game;                // "poker", "hearts", "spades", "cribbage" or "wordboard"; none means poker
+    const game = opts.game;                // "poker", "hearts", "spades", "cribbage", "wordboard", "reversi" or "mancala"; none means poker
 
     let st = load("online", null);         // { code, token, seat, name } once you have a seat
     let ws = null, status = "offline", backoff = 1000, retryTimer = null, pingTimer = null;
@@ -170,7 +170,7 @@
       hasSeat: () => !!(st && st.token),
       current: () => view,
       deadline: () => deadline,
-      create(o) { st = null; raw({ op: "create", name: o.name, computers: o.computers, game, target: o.target, blindNil: o.blindNil }); },
+      create(o) { st = null; raw({ op: "create", name: o.name, computers: o.computers, game, target: o.target, blindNil: o.blindNil, options: o.options }); },
       join(o) { st = null; raw({ op: "join", code: o.code, name: o.name, game }); },
       resume() { mine({ op: "resume" }); },
       start(o) { mine({ op: "start", computers: o && o.computers, partners: o && o.partners, target: o && o.target, blindNil: o && o.blindNil }); },

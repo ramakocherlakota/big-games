@@ -245,7 +245,7 @@ against the computer, except that "Why did they bet like that?" is only for comp
 
 #### The server (`server/poker/`)
 
-The same server also hosts Hearts and Spades (below), Cribbage and Word Board (see *Two-player games with a friend*): `kinds.js` says, for each game, how
+The same server also hosts Hearts and Spades (below), Cribbage, Word Board, Reversi and Mancala (see *Two-player games with a friend*): `kinds.js` says, for each game, how
 its table is made, who may move now, how a computer or an absent person moves and what each
 seat may see; `game.js` (seats, turns, deadlines) is the same for all of them. A game record's
 `type` says which game it is (none means poker).
@@ -274,12 +274,12 @@ player's cards early, out-of-turn and bad messages, missed turns and sitting out
 simultaneous presses, reconnecting, and the Lambda handler against fake AWS services;
 `test/tricks.test.js` plays whole games of Hearts and Spades with friends (passing at
 once, partners, invitations for the wrong game, sitting out); `test/pairs.test.js` plays whole
-games of Cribbage and Word Board between two people.
+games of Cribbage, Word Board, Reversi and Mancala between two people.
 
 Trying it locally: `cd server/poker && npm run dev` (a WebSocket server on port 8787 with
 the same code; `POKER_TURN_MS=6000` for short turns), serve the repo with
 `python3 -m http.server 8765`, and open `http://localhost:8765/poker/?server=ws://localhost:8787`
-(or `/hearts/`, `/spades/`, `/cribbage/`, `/word-board/`) in two browsers.
+(or `/hearts/`, `/spades/`, `/cribbage/`, `/word-board/`, `/reversi/`, `/mancala/`) in two browsers.
 
 #### Deploying it
 
@@ -367,7 +367,7 @@ An invitation only works in the game it was made for.
 
 ## Two-player games with a friend
 
-Cribbage and Word Board: Menu → **Play with a friend** (in Word Board also a choice under *New
+Cribbage, Word Board, Reversi and Mancala: Menu → **Play with a friend** (in all but Cribbage also a choice under *New
 game*). As in poker, one person starts a table and sends the invitation, the other joins, and
 the first taps *Start the game*. There are two seats and no computer player to fill one. The
 game against the computer is kept as it was, and comes back when you leave.
@@ -379,17 +379,22 @@ game against the computer is kept as it was, and comes back when you leave.
 - **Word Board** has no time limit. A game is kept for two weeks after the last move, so it can
   go on for days. (Nothing tells you it's your turn while the page is closed.) A word that isn't
   in the list can be played anyway, as on a shared screen; your friend is told it isn't listed.
+- **Reversi and Mancala** have no time limit either, and are kept for two weeks. Each person sees
+  themselves as player 0 (the solid discs; the cups on the left or along the bottom), so what is
+  theirs looks the same on both screens. In Mancala, whoever starts the table picks the number of
+  stones. A move can't be taken back.
 - If someone leaves for good, the computer plays on for them.
 
 `shared/friends.js` has the panels (start, join, the table, leaving) and the connection, for any
 two-player game. `cribbage/view.js` and `word-board/view.js` make what one person may see:
-hidden cards and letters become `null` (so they can be counted, no more), and the players are
+hidden cards and letters (nothing is hidden in Reversi and Mancala: see `boardKind` in
+`kinds.js`) become `null` (so they can be counted, no more), and the players are
 turned around so that you are always player 0, which is what the screens expect.
 
 ## Reversi and Mancala
 
 `shared/duel.js` and `duel.css` are everything around the board in a two-player board game: turns,
-the computer (Easy, Medium, Very hard), two people sharing the screen, hints, taking a move back,
+the computer (Easy, Medium, Very hard), two people sharing the screen or on their own devices, hints, taking a move back,
 the panels and speech. Each game's `engine.js` has the rules and the computer player, and its
 `app.js` the board and the words.
 
