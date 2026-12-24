@@ -38,5 +38,15 @@
     <a class="app" href="hearts/"><img src="hearts/icon-512.png" alt="">Hearts</a>
     <a class="app" href="spades/"><img src="spades/icon-512.png" alt="">Spades</a>
   </div>
+  <script>
+    // Works offline: this page (sw.js), and every game listed on it (each has its own).
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      window.addEventListener("load", function () {
+        var all = ["sw.js"];
+        document.querySelectorAll("a.app").forEach(function (a) { all.push(a.getAttribute("href") + "sw.js"); });
+        all.forEach(function (url) { navigator.serviceWorker.register(url).catch(function () {}); });
+      });
+    }
+  </script>
 </body>
 </html>

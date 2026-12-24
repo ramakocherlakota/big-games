@@ -29,6 +29,10 @@ https://<your-github-username>.github.io/big-games/<next-app>/   ← future apps
 Each game's Menu has **All the games**, a link back to the home page. (Each manifest's `scope`
 is `../` so that the link stays inside a game opened from the home screen.)
 
+The home page works offline too (`sw.js`), and opening it saves every game listed on it for
+offline play. A new app needs its own `sw.js`, and its name in `GAMES` in the root `sw.js`; each
+`sw.js` clears only its own old caches, since all of them share one store.
+
 To add an app: create a new folder with its own `index.html`, and add a card for it
 to the root `index.html` (copy the Word Guess `<a class="app">` line) and a row to the
 table above. Each app keeps its own settings and can be added to the iPad Home Screen
