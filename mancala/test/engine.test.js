@@ -33,22 +33,24 @@ assert.deepEqual([t.next.over, t.swept, M.score(t.next)], [true, [0, 7], [21, 27
 assert.throws(() => M.play(M.start(), 7));
 assert.throws(() => M.play(M.start(), 6));
 
-function game(a, b, ms) {
-  let s = M.start(), n = 0;
+assert.deepEqual(M.start(1, { stones: 6 }), { b: [6, 6, 6, 6, 6, 6, 0, 6, 6, 6, 6, 6, 6, 0], turn: 1, over: false, again: false });
+function game(a, b, ms, stones) {
+  const all = 12 * (stones || 4);
+  let s = M.start(0, { stones }), n = 0;
   while (!s.over) {
     const m = M.choose(s, [a, b][s.turn], rnd, ms);
     assert.ok(M.moves(s).includes(m));
     const tr = M.trace(s, m);
     assert.deepEqual(M.quick(s, m), tr.next);
-    for (const st of tr.steps) assert.ok(sum(st.b) <= 48);
+    for (const st of tr.steps) assert.ok(sum(st.b) <= all);
     assert.deepEqual(tr.steps[tr.steps.length - 1].b, tr.next.b);
     s = tr.next;
-    assert.equal(sum(s.b), 48);
+    assert.equal(sum(s.b), all);
     assert.ok(s.over || M.moves(s).length);
     assert.ok(++n < 400);
   }
   const [x, y] = M.score(s);
-  assert.equal(x + y, 48);
+  assert.equal(x + y, all);
   return Math.sign(x - y);
 }
 function match(a, b, games, ms) {
@@ -56,6 +58,8 @@ function match(a, b, games, ms) {
   for (let i = 0; i < games; i++) wins += ((i % 2 ? -game(b, a, ms) : game(a, b, ms)) + 1) / 2;
   return wins / games;
 }
+// Every number of stones on offer.
+for (const stones of [3, 4, 5, 6]) for (let i = 0; i < 40; i++) game("medium", "easy", 0, stones);
 const em = match("medium", "easy", 200), mh = match("hard", "medium", 24, 20);
 console.log(`medium beats easy ${Math.round(em * 100)}%, very hard beats medium ${Math.round(mh * 100)}%`);
 assert.ok(em > 0.7 && mh > 0.7);

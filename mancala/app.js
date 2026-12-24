@@ -13,6 +13,7 @@
 
   const HELP = "Each player has six cups and one store. The number in each is how many stones it holds. " +
     "Hold your phone or tablet upright and your cups are on the left, with your store at the bottom. Hold it sideways and your cups are along the bottom, with your store on the right. " +
+    "A game usually starts with four stones in each cup. You can pick three to six when you start a new game. " +
     "Choose one of your cups. Its stones are dropped one at a time in the cups that follow: along your side, into your store, then back along the other side. They never go in the other player's store. " +
     "If the last stone lands in your store, you go again. " +
     "If the last stone lands in an empty cup of yours, and there are stones in the cup across from it, you take them all, and your last stone too. " +
@@ -71,7 +72,7 @@
   duel = window.Duel.create({
     prefix: "mancala.v1.", title: "Mancala", help: HELP, rules: M, build,
     draw(v) { if (duel) draw(v); }, place,       // (drawn below, once duel is set)
-    defaults: { pace: 500 },
+    defaults: { pace: 500, stones: 4 },
     levels: { easy: "Rose often just picks a cup.", medium: "Rose thinks a little way ahead.", hard: "Rose plans well ahead." },
     choose: "Tap a cup",
     over: "The game is over.",

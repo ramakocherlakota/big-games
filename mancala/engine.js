@@ -10,8 +10,9 @@
   const across = (at) => 12 - at;
   const owner = (at) => (at > 6 ? 1 : 0);
 
-  function start(first) {
-    return { b: Array.from({ length: 14 }, (_, i) => (i % 7 === 6 ? 0 : 4)), turn: first || 0, over: false, again: false };
+  function start(first, settings) {
+    const each = (settings && settings.stones) || 4;
+    return { b: Array.from({ length: 14 }, (_, i) => (i % 7 === 6 ? 0 : each)), turn: first || 0, over: false, again: false };
   }
   const moves = (s) => (s.over ? [] : cups(s.turn).filter((c) => s.b[c]));
 

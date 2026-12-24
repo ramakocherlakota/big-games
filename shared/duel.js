@@ -5,7 +5,7 @@
 
    Duel.create({
      prefix, title, help, levels: { easy, medium, hard }     what each level is like
-     rules: { start(first), moves(s), play(s, m), score(s), choose(s, level) }
+     rules: { start(first, settings), moves(s), play(s, m), score(s), choose(s, level) }
      build(space, tap)        make the board in space; call tap(place) for a tap on it
      draw({ s, pick, moves, last, step, settings })   show a state; pick: the move being looked at
      nearest(s, place)        the move meant by a tap (null: none); no(s, place, who): why not
@@ -122,10 +122,11 @@
     const holder = document.createElement("div");
     holder.innerHTML = PANELS;
     document.body.append(...holder.children);
-    // The game's own settings and its version, from its page.
+    // The game's own settings (in the Menu and for a new game) and its version, from its page.
     const more = $("menu-extra").content;
     $("menu-stats").after(...more.querySelectorAll(".version"));
     $("menu-more").replaceWith(...more.children);
+    if ($("new-extra")) $("btn-start").before(...$("new-extra").content.children);
     for (const b of document.querySelectorAll("[data-level]")) b.querySelector("small").textContent = o.levels[b.dataset.level];
 
     const ui = root.CardUI.create({ prefix: o.prefix, defaults: Object.assign({ opponent: "computer", level: "easy" }, o.defaults) });
@@ -332,7 +333,7 @@
       const first = load("first", 0);
       save("first", 1 - first);
       G = {
-        s: R.start(first), level: settings.level, last: null, past: [],
+        s: R.start(first, settings), level: settings.level, last: null, past: [],
         players: people ? [{ name: names[0] || "Player 1", kind: "human" }, { name: names[1] || "Player 2", kind: "human" }]
           : [{ name: "You", kind: "human" }, { name: COMPUTER, kind: "computer" }],
       };

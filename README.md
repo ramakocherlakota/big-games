@@ -15,7 +15,7 @@ no server or account.
 | [Spades](spades/) | Partnership spades with bidding, nil and bags, against the computer or with friends. |
 | [Word Board](word-board/) | A crossword-tile game (15 × 15 board, seven letters) against the computer, for two people sharing a screen, or with a friend on another device. The board zooms and follows your word. |
 | [Reversi](reversi/) | The disc-turning game on an 8 × 8 board, against the computer or for two people sharing a screen. |
-| [Mancala](mancala/) | Six cups each and four stones a cup (Kalah rules), against the computer or for two people sharing a screen. |
+| [Mancala](mancala/) | Six cups each, three to six stones a cup (Kalah rules), against the computer or for two people sharing a screen. |
 
 ## Layout
 
