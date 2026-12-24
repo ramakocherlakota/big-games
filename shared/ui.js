@@ -150,9 +150,12 @@
 
     // ---------- Holding a card shows a big copy of it ----------
     let zoomTimer = null;
+    let zoomed = false;   // did the latest press on a card show the big copy?
     function showZoom(c, el) {
       clearTimeout(zoomTimer);
+      zoomed = false;
       zoomTimer = setTimeout(() => {
+        zoomed = true;
         let z = document.getElementById("zoom");
         if (!z) {
           z = document.createElement("div");
@@ -178,6 +181,9 @@
       const z = document.getElementById("zoom");
       if (z) z.hidden = true;
     }
+    // For click handlers: was this click the end of a press that showed the big copy?
+    // (A click from the keyboard has no press, so it never counts.)
+    const endedZoom = (e) => zoomed && e.detail !== 0;
     root.addEventListener("pointerup", hideZoom);
     root.addEventListener("pointercancel", hideZoom);
     root.addEventListener("scroll", hideZoom, true);
@@ -281,7 +287,7 @@
     return {
       settings, defaults, load, save,
       speak, stopSpeech, initVoices,
-      cardEl, showZoom, hideZoom,
+      cardEl, showZoom, hideZoom, endedZoom,
       openPanel, closePanels, showHelp,
       applySettings, wireChoices, registerServiceWorker,
     };

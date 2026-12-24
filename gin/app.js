@@ -10,7 +10,7 @@
     prefix: "gin.v1.",
     defaults: { level: "medium", meldsFirst: true, sortBy: "suit" },
   });
-  const { settings, load, save, speak, stopSpeech, cardEl, showZoom, hideZoom, openPanel, closePanels } = ui;
+  const { settings, load, save, speak, stopSpeech, cardEl, showZoom, hideZoom, endedZoom, openPanel, closePanels } = ui;
   // Older versions had one "order" setting: melds / suit / rank.
   if (settings.order) {
     settings.meldsFirst = settings.order === "melds";
@@ -851,7 +851,9 @@
       const face = document.querySelector("#pile-discard .card");
       if (game.discard.length && face) showZoom(top(), face);
     });
-    $("pile-discard").addEventListener("click", () => {
+    $("pile-discard").addEventListener("click", (e) => {
+      // Holding the card to see it big is only looking: it doesn't take the card.
+      if (endedZoom(e)) { if (game.discard.length && settings.speakCards) speak(name(top())); return; }
       if ((game.phase === "draw" && !game.mustDraw) || (game.phase === "upcard" && game.upTurn === "you")) takeFromDiscard();
       else tell(game.discard.length ? `The top of the discard pile is the ${name(top())}.` : "The discard pile is empty.");
     });
