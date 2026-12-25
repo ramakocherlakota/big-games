@@ -290,7 +290,10 @@ the same code; `POKER_TURN_MS=6000` for short turns), serve the repo with
   `MONTHLY_LIMIT_USD` and run the workflow; 0 keeps the server off. The estimate leans high. While
   the server is off, starting or joining a table says it can't be reached.
 - **Limits for each visitor** (`server/poker/limits.js`): connections, messages and new tables,
-  loose enough for a whole care home on one internet address.
+  loose enough for a whole care home on one internet address. Whoever passes the message limit is
+  told to wait half a minute and then disconnected; the game's page comes back to its seat by itself.
+- If the server is switched off (or overloaded) in the middle of a game, the next move says the
+  server didn't answer, instead of nothing happening.
 
 `node server/poker/test/guard.test.js` checks both.
 

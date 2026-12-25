@@ -205,6 +205,10 @@ function createServer({ store, send, now = () => Date.now(), log = () => {}, may
   return {
     async connect() {},
     async disconnect(connId) { await dropConn(connId); },
+    // Said just before hanging up on a connection that sends too much (see handler.js).
+    async slowDown(connId) {
+      await send(connId, { op: "error", code: "slow", message: "Too many messages are coming from your internet connection. Please wait half a minute, then try again." }).catch(() => {});
+    },
     async message(connId, raw) {
       let m;
       try {

@@ -62,6 +62,12 @@ t("handler: a flood is hung up on without touching the database; others play on"
   assert.equal(codes.at(-1), 429);
   assert.equal(gw.commandCalls(DeleteConnectionCommand)[0].args[0].input.ConnectionId, "flood");
   assert.equal(db.calls().length, 0);
+  // Told why, in words fit to be read aloud, before the line is cut.
+  const order = gw.calls().map((c) => c.args[0]).filter((c) => c.input.ConnectionId === "flood");
+  const cut = order.findIndex((c) => c instanceof DeleteConnectionCommand);
+  const why = JSON.parse(Buffer.from(order[cut - 1].input.Data).toString());
+  assert.equal(why.code, "slow");
+  assert.match(why.message, /Please wait half a minute/);
   assert.equal((await handler(ev("$default", "calm", "192.0.2.2", { op: "ping" }))).statusCode, 200);
 
   const connects = [];
@@ -164,6 +170,65 @@ t("page: starting a table says the server can't be reached, once; with a seat it
     };
     assert.deepEqual(await run(null), ["unreachable"]);
     assert.deepEqual(await run({ code: "ABCDEF", token: "x", seat: 0 }), []);
+  } finally { global.setTimeout = real; }
+});
+
+// A connection that stays open and answers as the test says.
+function openTable(seat) {
+  const sockets = [], errors = [];
+  class Line {
+    constructor() { this.readyState = 1; this.sent = []; sockets.push(this); setImmediate(() => this.onopen()); }
+    send(x) { this.sent.push(JSON.parse(x).op); }
+    close() {}
+  }
+  const RemoteTable = require("../../../shared/table-remote.js");
+  const table = RemoteTable.create({ url: "ws://x", game: "mancala", WebSocket: Line, load: () => seat, onError: (e) => errors.push(e) });
+  return { table, sockets, errors, say: (m) => sockets.at(-1).onmessage({ data: JSON.stringify(m) }) };
+}
+const SEAT = () => ({ code: "ABCDEF", token: "x", seat: 0, name: "A" });
+const GATEWAY = { message: "Internal server error", connectionId: "c", requestId: "r" };
+const soon = () => new Promise((r) => setImmediate(() => setImmediate(r)));
+
+t("page: a move the switched-off server never got is reported once, and the seat is kept", async () => {
+  const { table, errors, say } = openTable(SEAT());
+  await soon();
+  say({ op: "pong" });
+  say(GATEWAY);                              // about the page's own ping or tick: nothing to say
+  assert.equal(errors.length, 0);
+  table.act({ type: "play", at: 1 });
+  say(GATEWAY);
+  say(GATEWAY);
+  assert.deepEqual(errors.map((e) => e.code), ["unavailable"]);
+  assert.ok(table.hasSeat());
+  table.act({ type: "play", at: 1 });        // trying again is reported again
+  say(GATEWAY);
+  assert.equal(errors.length, 2);
+  table.close();
+});
+t("page: starting a table says so if the server is switched off", async () => {
+  const { table, errors, say } = openTable(null);
+  table.create({ name: "A" });
+  await soon();
+  say(GATEWAY);
+  assert.deepEqual(errors.map((e) => e.code), ["unavailable"]);
+  table.close();
+});
+t("page: told to slow down, it waits half a minute, then picks up its seat", async () => {
+  const real = global.setTimeout, waits = [];
+  global.setTimeout = (f, ms) => { waits.push({ f, ms }); return 0; };
+  try {
+    const { table, sockets, errors, say } = openTable(SEAT());
+    await soon();
+    say({ op: "error", code: "slow", message: "Too many messages" });
+    sockets[0].onclose();
+    assert.equal(errors[0].code, "slow");
+    const wait = waits.at(-1);
+    assert.ok(wait.ms > 25000 && wait.ms <= 30000, String(wait.ms));
+    wait.f();
+    await soon();
+    assert.equal(sockets.length, 2);
+    assert.deepEqual(sockets[1].sent, ["resume"]);
+    table.close();
   } finally { global.setTimeout = real; }
 });
 
