@@ -21,6 +21,7 @@
   "use strict";
   const PROTOCOL = 1;
   const NEXT_HAND_MS = 25 * 1000;        // the server's wait for others after "Next hand"
+  const UNREACHABLE_AFTER = 3;           // tries (about three seconds) before saying the server can't be reached
   const PING_MS = 8 * 60 * 1000;         // API Gateway closes connections idle for 10 minutes
 
   function create(opts) {
@@ -36,6 +37,7 @@
     let st = load("online", null);         // { code, token, seat, name } once you have a seat
     let ws = null, status = "offline", backoff = 1000, retryTimer = null, pingTimer = null;
     let outbox = [];                       // waiting for the connection to open
+    let failures = 0;                      // tries in a row that never connected
     let lobby = null, view = null;
     let deadline = null;                   // on this device's clock
     let tickTimer = null, nextTimer = null, ticks = 0;
@@ -49,11 +51,14 @@
       clearTimeout(retryTimer);
       setStatus("connecting");
       let sock;
-      try { sock = new WS(url); } catch (e) { scheduleRetry(); return; }
+      try { sock = new WS(url); } catch (e) { failed(); scheduleRetry(); return; }
+      let opened = false;
       ws = sock;
       sock.onopen = () => {
         if (ws !== sock) return;
         backoff = 1000;
+        opened = true;
+        failures = 0;
         setStatus("connected");
         // Pick up your seat first, then anything that was waiting.
         if (st && st.token) raw({ op: "resume", code: st.code, token: st.token });
@@ -69,9 +74,17 @@
         ws = null;
         clearInterval(pingTimer);
         setStatus("offline");
+        if (!opened) failed();
         scheduleRetry();
       };
       sock.onerror = () => {};
+    }
+    // Starting or joining a table and the server can't be reached (it may have been switched
+    // off for the month: see server/poker/guard.js): say so instead of trying forever.
+    // With a seat, just keep trying; the game says it's reconnecting.
+    function failed() {
+      if (++failures !== UNREACHABLE_AFTER || (st && st.token)) return;
+      onError({ code: "unreachable", message: "Can't reach the game server. Please check your internet connection. If that's working, playing with friends may be paused for now. You can still play against the computer." });
     }
     function scheduleRetry() {
       if (stopped || !wanted()) return;

@@ -107,3 +107,5 @@ jobs:
         env:
           # A secret, so it never appears in the (public) log.
           ALERT_EMAIL: ${{ secrets.POKER_ALERT_EMAIL }}
+          # Dollars a month; empty means the default in deploy.sh.
+          MONTHLY_LIMIT_USD: ${{ vars.MONTHLY_LIMIT_USD }}

@@ -281,6 +281,19 @@ the same code; `POKER_TURN_MS=6000` for short turns), serve the repo with
 `python3 -m http.server 8765`, and open `http://localhost:8765/poker/?server=ws://localhost:8787`
 (or `/hearts/`, `/spades/`, `/cribbage/`, `/word-board/`, `/reversi/`, `/mancala/`) in two browsers.
 
+#### Keeping the cost down
+
+- **The spending shutoff** (`server/poker/guard.js`): every 15 minutes a second small function
+  estimates what the server has cost this month, and at the limit ($20 unless changed) switches
+  playing with friends off. It comes back by itself on the first of the next month (UTC). Games against
+  the computer never need the server. To change the limit, set the GitHub repository variable
+  `MONTHLY_LIMIT_USD` and run the workflow; 0 keeps the server off. The estimate leans high. While
+  the server is off, starting or joining a table says it can't be reached.
+- **Limits for each visitor** (`server/poker/limits.js`): connections, messages and new tables,
+  loose enough for a whole care home on one internet address.
+
+`node server/poker/test/guard.test.js` checks both.
+
 #### Deploying it
 
 `.github/workflows/deploy-poker-server.yml` runs the tests and deploys
@@ -299,6 +312,10 @@ with GitHub's OIDC, so no AWS keys are stored in GitHub. One-time setup:
    stays out of the public logs). Everything the stack makes is tagged `app=amd-apps-poker`;
    after the first deploy, switch that tag on in the AWS Billing console → Cost allocation
    tags, or the budget has nothing to count. (It can take a day for the tag to appear there.)
+   The same address is told when the spending shutoff switches the server off or on; AWS first
+   sends it a "Subscription Confirmation" email with a link to click. (The shutoff works without it.)
+   If the setup was done before the shutoff existed, run `setup-github-oidc.sh` again first:
+   the deploy role needs its newer permissions.
 3. Run the workflow (Actions → Deploy poker server → Run workflow). Its summary shows the
    server's address, `wss://….execute-api.us-east-1.amazonaws.com/prod`. Put it in
    `shared/online-config.js` (used by every game with friends); until then the games say playing with friends isn't

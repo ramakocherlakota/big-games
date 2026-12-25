@@ -1,6 +1,7 @@
 # Poker with friends: the game server.
 #
 #   API Gateway WebSocket API  ->  one Lambda function  ->  one DynamoDB table
+#   A second, tiny Lambda function (guard.js) switches the first off at a monthly spending limit.
 #
 # Deployed by server/poker/infra/deploy.sh (run by .github/workflows/deploy-poker-server.yml).
 # The function's code is not in this template: the stack creates the function with a
@@ -9,7 +10,7 @@
 #
 # Costs: everything here is pay-per-use, with nothing running between games. Games and
 # connections delete themselves (DynamoDB TTL); logs are kept two weeks; the API is
-# throttled so a misbehaving client can't run up a bill; and if AlertEmail is given,
+# throttled, and switched off at MonthlyLimitUSD, so nobody can run up a bill; and if AlertEmail is given,
 # a monthly budget emails when the poker server's own costs pass the limit. deploy.sh
 # tags everything here app=amd-apps-poker, and the budget counts only that tag (once the
 # tag is switched on in Billing → Cost allocation tags; until then it counts nothing).
@@ -29,9 +30,14 @@ Parameters:
     Type: Number
     Default: 5
     Description: Email when the poker server's AWS costs for the month pass this.
+  MonthlyLimitUSD:
+    Type: Number
+    Default: 20
+    MinValue: 0
+    Description: Switch the game server off for the rest of the month when its estimated costs reach this.
 
 Conditions:
-  WantBudget: !Not [!Equals [!Ref AlertEmail, ""]]
+  WantAlerts: !Not [!Equals [!Ref AlertEmail, ""]]
 
 Resources:
   Games:
@@ -157,9 +163,94 @@ Resources:
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*"
 
+  # ----- The spending shutoff (server/poker/guard.js) -----
+  GuardLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/amd-apps-poker-guard
+      RetentionInDays: 14
+
+  Alerts:
+    Type: AWS::SNS::Topic
+    Condition: WantAlerts
+    Properties:
+      TopicName: amd-apps-poker-alerts
+      Subscription:
+        - { Protocol: email, Endpoint: !Ref AlertEmail }     # AWS emails a link to confirm this
+
+  GuardRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: amd-apps-poker-guard-lambda
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: poker-guard
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub "${GuardLogs.Arn}"
+              - Effect: Allow
+                Action: cloudwatch:GetMetricStatistics       # has no narrower resource
+                Resource: "*"
+              - Effect: Allow
+                Action: [lambda:GetFunctionConcurrency, lambda:PutFunctionConcurrency, lambda:DeleteFunctionConcurrency]
+                Resource: !GetAtt Function.Arn
+              - !If
+                - WantAlerts
+                - Effect: Allow
+                  Action: sns:Publish
+                  Resource: !Ref Alerts
+                - !Ref AWS::NoValue
+
+  Guard:
+    Type: AWS::Lambda::Function
+    DependsOn: GuardLogs
+    Properties:
+      FunctionName: amd-apps-poker-guard
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      Handler: server/poker/guard.handler
+      MemorySize: 256
+      Timeout: 60
+      Role: !GetAtt GuardRole.Arn
+      Environment:
+        Variables:
+          MONTHLY_LIMIT_USD: !Ref MonthlyLimitUSD
+          SERVER_FUNCTION: !Ref Function
+          SERVER_MEMORY_MB: "1024"                            # the same as Function's MemorySize
+          API_ID: !Ref Api
+          TABLE_NAME: !Ref Games
+          ALERT_TOPIC: !If [WantAlerts, !Ref Alerts, ""]
+      Code:
+        ZipFile: |
+          // Placeholder: deploy.sh uploads the real code.
+          exports.handler = async () => { throw new Error("not deployed yet"); };
+
+  GuardSchedule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: amd-apps-poker-guard
+      ScheduleExpression: rate(15 minutes)
+      Targets:
+        - { Id: guard, Arn: !GetAtt Guard.Arn }
+  GuardPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Guard
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt GuardSchedule.Arn
+
   Budget:
     Type: AWS::Budgets::Budget
-    Condition: WantBudget
+    Condition: WantAlerts
     Properties:
       Budget:
         BudgetName: amd-apps-poker-monthly
@@ -180,3 +271,5 @@ Outputs:
     Value: !Sub "wss://${Api}.execute-api.${AWS::Region}.amazonaws.com/${Stage}"
   FunctionName:
     Value: !Ref Function
+  GuardName:
+    Value: !Ref Guard
