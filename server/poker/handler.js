@@ -55,9 +55,10 @@ exports.handler = async (event) => {
       return { statusCode: 200 };
     default:
       // Far more messages than a person playing could send: hang up. (A game's own page
-      // connects again by itself and picks up its seat.)
+      // waits half a minute, connects again by itself and picks up its seat.)
       if (!limits.take("connection", ctx.connectionId) || !limits.take("address", address)) {
         console.log("too many messages", ctx.connectionId);
+        await server.slowDown(ctx.connectionId);
         await api.send(new DeleteConnectionCommand({ ConnectionId: ctx.connectionId })).catch(() => {});
         return { statusCode: 429 };
       }

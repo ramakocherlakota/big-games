@@ -22,6 +22,7 @@
   const PROTOCOL = 1;
   const NEXT_HAND_MS = 25 * 1000;        // the server's wait for others after "Next hand"
   const UNREACHABLE_AFTER = 3;           // tries (about three seconds) before saying the server can't be reached
+  const SLOW_DOWN_MS = 30 * 1000;        // the wait before connecting again after sending too much
   const PING_MS = 8 * 60 * 1000;         // API Gateway closes connections idle for 10 minutes
 
   function create(opts) {
@@ -37,6 +38,8 @@
     let st = load("online", null);         // { code, token, seat, name } once you have a seat
     let ws = null, status = "offline", backoff = 1000, retryTimer = null, pingTimer = null;
     let outbox = [];                       // waiting for the connection to open
+    let resting = 0;                       // no new connection by itself before this time (after "slow")
+    let unanswered = false;                // the player asked for something and nothing has come back yet
     let failures = 0;                      // tries in a row that never connected
     let lobby = null, view = null;
     let deadline = null;                   // on this device's clock
@@ -91,12 +94,13 @@
       clearTimeout(retryTimer);
       // Don't keep trying from a page nobody is looking at; coming back reconnects.
       if (root.document && root.document.hidden) return;
-      retryTimer = setTimeout(connect, backoff);
+      retryTimer = setTimeout(connect, Math.max(backoff, resting - Date.now()));
       backoff = Math.min(backoff * 2, 30000);
     }
     const wanted = () => !!(st && st.token) || outbox.length > 0;
 
     function raw(m) {
+      if (!["ping", "tick", "leave"].includes(m.op)) unanswered = true;
       if (ws && ws.readyState === 1) ws.send(JSON.stringify(Object.assign({ protocol: PROTOCOL }, m)));
       else { outbox.push(m); connect(); }
     }
@@ -126,9 +130,21 @@
       }, wait);
     }
 
+    // API Gateway itself answers ({ message, requestId }, no "op") when the game server is switched
+    // off (server/poker/guard.js) or everyone together is sending too much. Say so, if the player
+    // is waiting for something; the page's own pings and ticks aren't worth interrupting for.
+    function refused(m) {
+      if (!m.message || !unanswered) return;
+      unanswered = false;
+      onError({ code: "unavailable", message: "The game server didn't answer. Please wait a minute, then try again. If it keeps happening, playing with friends may be paused for now. You can still play against the computer." });
+    }
+
     function receive(data) {
       let m;
       try { m = JSON.parse(data); } catch (e) { return; }
+      if (!m || typeof m !== "object") return;
+      if (!m.op) { refused(m); return; }
+      unanswered = false;
       switch (m.op) {
         case "joined": {
           st = { code: m.code, token: m.token, seat: m.seat, name: m.lobby.seats[m.seat].name };
@@ -154,6 +170,7 @@
           clock(m);
           break;
         case "error":
+          if (m.code === "slow") resting = Date.now() + SLOW_DOWN_MS;     // the server hangs up next
           if (m.code === "protocol" && root.location) { root.location.reload(); return; }
           // Your seat is gone (the game expired, or the invitation was for another game).
           if ((m.code === "token" || m.code === "nogame") && (m.about === "resume" || m.about === "act" || m.about === "next")) {
@@ -168,7 +185,7 @@
 
     if (root.document) {
       root.document.addEventListener("visibilitychange", () => {
-        if (!root.document.hidden && !ws && wanted()) { backoff = 1000; connect(); }
+        if (!root.document.hidden && !ws && wanted()) { backoff = 1000; if (Date.now() < resting) scheduleRetry(); else connect(); }
       });
     }
     if (st && st.token) connect();
