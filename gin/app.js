@@ -1,6 +1,10 @@
-/* Gin Rummy against the computer, built for low vision.
+/* Gin Rummy against the computer or with a friend, built for low vision.
    Rules and computer strategy live in engine.js; this file is the table, the turn
-   flow, speech and hints. Progress is kept in localStorage. */
+   flow, speech and hints. Progress is kept in localStorage.
+
+   A game with a friend runs on the server (table.js, ../shared/friends.js, server/poker),
+   which sends the game as you may see it after each move, in the same shape as here:
+   "cpu" is then your friend. The computer calls itself "I"; a friend goes by name. */
 (function () {
   "use strict";
   const G = window.Gin;
@@ -24,9 +28,32 @@
   let cpuTimer = null;
   let cpuDelay = 1100;     // pause before the computer moves, so you can follow along
 
+  // With a friend:
+  let sending = false;     // a move sent, waiting for the server
+  let asked = false;       // you've asked for the next hand
+  let queue = [], queueTimer = null, nextShow = 0;    // moves still to be shown, one at a time
+  let heldHand = false;    // the next hand began while you were still at the last one's result
+  let resultHeard = 0;     // about when the result has been read out
+  let warned = 999;        // seconds left when you were last told about the time
+  const friends = window.Friends.create({
+    ui, game: "gin", title: "Gin Rummy",
+    note: "Each move has two minutes. If time runs out, the computer plays that move for you.",
+    onSwitch() { clearTimeout(cpuTimer); game = null; queue = []; selected = null; sending = asked = heldHand = false; save("game-online", null); applySettings(); },
+    onFrames, onChange() { if (game) renderActions(); },
+    onNotice(text) { if (text && game) { setMessage(text); speakIf(text); } },
+    onError(text) { sending = asked = false; if (game) { setMessage(text); speak(text); render(); } },
+  });
+  // The other player: "I", or a friend's name; and a verb to go with it.
+  const them = () => game.names.cpu;
+  const They = () => (friends.online ? them() : "I");
+  const Me = () => (friends.online ? them() : "Me");
+  const me = () => (friends.online ? them() : "me");
+  const verb = (v) => (friends.online ? v + "s" : v);
+  const isAsked = () => friends.online && (asked || friends.asked());
+
   const other = (who) => (who === "you" ? "cpu" : "you");
   const top = () => game.discard[game.discard.length - 1];
-  const persist = () => save("game", game);
+  const persist = () => save(friends.online ? "game-online" : "game", game);
 
   const name = (c) => G.cardName(c);
   const short = (c) => G.RANK_LABELS[G.rank(c)] + G.SUIT_SYMBOLS[G.suit(c)] + VS;
@@ -85,6 +112,119 @@
     }
   }
 
+  // ---------- With a friend ----------
+  function send(move) {
+    if (sending) return;
+    sending = true;
+    friends.act(move);
+    renderActions();
+  }
+  function onFrames(frames, o) {
+    if (o.reset) {
+      // The table as it is now: the first time, or after the connection came back.
+      queue = [];
+      heldHand = false;
+      const v = frames[frames.length - 1].view;
+      const same = game && game.key === JSON.stringify(v);
+      const sameHand = game && game.gameNo === v.gameNo && game.handNo === v.handNo;
+      sending = false;
+      asked = friends.asked();
+      take(v);
+      if (!sameHand) closePanels();
+      if (!same || !game.msg) setMessage(whereWeAre());
+      persist();
+      render();
+      if (game.phase === "over" && !isAsked()) showResult(false);
+      return;
+    }
+    queue.push(...frames);
+    showNextFrame();
+  }
+  function showNextFrame() {
+    clearTimeout(queueTimer);
+    if (!queue.length) return;
+    const e = queue[0].events[0];
+    // A new hand waits until you've finished with the result of the last one.
+    if (e.type === "hand" && game && game.phase === "over" && !isAsked()) { nextHandStarted(); return; }
+    const wait = nextShow - Date.now();
+    if (wait > 0) { queueTimer = setTimeout(showNextFrame, wait); return; }
+    sending = false;
+    if (e.type === "hand") { asked = heldHand = false; closePanels(); }
+    take(queue.shift().view);
+    game.playedForYou = !!e.auto && e.player === "you";
+    const said = narrate(e);
+    setMessage(said.show);
+    persist();
+    render();
+    if (game.phase === "over") {
+      resultHeard = Date.now() + (settings.silent ? 0 : resultText().say.length * 90 / (Number(settings.rate) || 0.85));
+      showResult(true);
+    } else speakIf(said.say);
+    nextShow = Date.now() + (settings.silent || !settings.autoSpeak ? cpuDelay : cpuDelay + said.say.length * cpuDelay / 20);
+    showNextFrame();
+  }
+  // Your friend didn't wait any longer: the time for your move may be running, so say so.
+  function nextHandStarted() {
+    if (heldHand) return;
+    heldHand = true;
+    nextLabel();
+    // Not on top of the result, if that's still being read out.
+    setTimeout(() => { if (heldHand) speakIf("The next hand has started. Tap the button to go to it."); }, Math.max(0, resultHeard - Date.now()));
+  }
+  function nextLabel() {
+    $("btn-next").textContent = heldHand ? "The next hand has started: go to it" : game.over ? "New game" : "Next hand";
+  }
+  // Put what the server sent on the table, keeping your own arrangement of the cards.
+  function take(v) {
+    const old = game && game.gameNo === v.gameNo && game.handNo === v.handNo ? game : {};
+    game = Object.assign({ customOrder: old.customOrder || null, theirMove: old.theirMove || "", msg: old.msg || "", key: JSON.stringify(v) }, v);
+    if (game.phase !== "discard" || !game.hands.you.includes(selected)) selected = null;
+  }
+  // One move, in words: { show, say }. If time ran out, it wasn't your own choice, so say that first.
+  function narrate(e) {
+    const said = moveText(e), pre = game.playedForYou ? "The computer played for you. " : "";
+    return { show: pre + said.show, say: pre + said.say };
+  }
+  function moveText(e) {
+    const c = e.card === undefined ? "" : short(e.card);
+    const both = (show, say) => ({ show, say: Cards.speakable(say || show) });
+    const mine = e.player === "you";
+    if (e.type === "hand") {
+      const first = game.upTurn === "you" ? "You get first choice: take it, or pass." : `${them()} gets first choice.`;
+      return both(`New hand. ${mine ? "You" : them()} dealt. The first card up is the ${short(top())}. ${first}`);
+    }
+    if (e.type === "pass") {
+      if (mine) return both(`You passed on the ${c}.${game.passes === 2 ? ` ${them()} draws from the deck.` : ""}`);
+      return game.passes === 2 ? both(`${them()} passed on the ${c} too. Draw a card from the deck.`) : both(`${them()} passed on the ${c}. Do you want it? Take it, or pass.`);
+    }
+    if (e.type === "take" || e.type === "draw") {
+      if (mine) return both(`You ${e.type === "take" ? "took" : "drew"} the ${c}. Now tap a card to throw away.`);
+      game.theirMove = e.type === "take" ? `took the ${c}` : "drew from the deck";
+      return both(`${them()} ${game.theirMove}.`);
+    }
+    if (mine) return both(`You threw away the ${c}. ${friends.waiting()}`, `You threw away the ${c}.`);
+    const how = game.theirMove;
+    game.theirMove = "";       // it belongs to this turn only
+    return both(`${them()} ${how ? how + " and " : ""}threw away the ${c}. Your turn: draw a card.`,
+      `${them()} threw away the ${c}. Your turn. Draw from the deck, or take the ${c}.`);
+  }
+  function whereWeAre() {
+    if (game.phase === "over") return "The hand is over.";
+    if (game.phase === "discard") return "Your turn: tap a card to throw away.";
+    if (game.phase === "draw") return game.mustDraw ? "Your turn: draw a card from the deck." : `${them()} threw away the ${short(top())}. Your turn: draw a card.`;
+    if (game.phase === "upcard" && game.upTurn === "you") return `The first card up is the ${short(top())}. Take it, or pass?`;
+    return friends.waiting();
+  }
+  // The next hand, or another game.
+  function askNext() {
+    asked = true;
+    closePanels();
+    stopSpeech();
+    if (queue.length) showNextFrame();
+    else friends.next();
+    if (isAsked()) render();
+  }
+
   function speakIf(text) { if (settings.autoSpeak) speak(text); }
 
   // ---------- Your moves ----------
@@ -95,6 +235,7 @@
 
   function pass() {
     if (game.phase !== "upcard" || game.upTurn !== "you") return;
+    if (friends.online) { send({ type: "pass" }); return; }
     game.passes++;
     if (game.passes === 1) {
       game.upTurn = "cpu";
@@ -115,6 +256,7 @@
 
   function drawFromDeck() {
     if (game.phase !== "draw") return;
+    if (friends.online) { send({ type: "draw" }); return; }
     const c = game.deck.pop();
     game.hands.you.push(c);
     game.drawn = c;
@@ -130,6 +272,7 @@
 
   function takeFromDiscard() {
     if (!(game.phase === "draw" && !game.mustDraw) && !(game.phase === "upcard" && game.upTurn === "you")) return;
+    if (friends.online) { send({ type: "take" }); return; }
     const c = game.discard.pop();
     game.hands.you.push(c);
     game.youPicked.push(c);
@@ -144,7 +287,7 @@
   }
 
   function tapCard(c) {
-    if (game.phase === "discard") {
+    if (game.phase === "discard" && !sending) {
       if (selected === c) {
         speak(`${name(c)} is chosen. Tap the Discard button to throw it away.`);
         return;
@@ -178,6 +321,7 @@
     const rest = game.hands.you.filter((x) => x !== c);
     const dw = G.best(rest).value;
     if (knock && dw > 10) return;
+    if (friends.online) { send({ type: "discard", card: c, knock }); return; }
     game.hands.you = rest;
     game.discard.push(c);
     game.seen.push(c);
@@ -207,6 +351,7 @@
   }
 
   function cpuAct() {
+    if (friends.online) return;
     if (game.phase === "upcard" && game.upTurn === "cpu") {
       const c = top();
       if (G.shouldTake(game.hands.cpu, c, ctx())) {
@@ -312,6 +457,11 @@
   }
 
   function resultText() {
+    const t = handText();
+    if (game.playedForYou) t.say = "The computer played your last move for you. " + t.say;
+    return t;
+  }
+  function handText() {
     const res = game.result;
     if (res.type === "draw") {
       return { title: "No winner", say: "The deck is down to two cards and nobody knocked, so this hand doesn't count. Same dealer deals again." };
@@ -325,33 +475,33 @@
     if (res.knocker === "you") {
       if (res.type === "gin") {
         title = "Gin! You win the hand";
-        say = `Gin! I had ${cpu.value} deadwood. You score ${res.points} points, including the 25-point gin bonus.`;
+        say = `Gin! ${They()} had ${cpu.value} deadwood. You score ${res.points} points, including the 25-point gin bonus.`;
       } else if (res.type === "undercut") {
-        title = "Undercut! I win the hand";
-        say = `You knocked with ${you.value} deadwood, but I had only ${cpu.value}${laidText}. That's an undercut: I score ${res.points} points, including the 25-point bonus.`;
+        title = `Undercut! ${They()} ${verb("win")} the hand`;
+        say = `You knocked with ${you.value} deadwood, but ${They()} had only ${cpu.value}${laidText}. That's an undercut: ${They()} ${verb("score")} ${res.points} points, including the 25-point bonus.`;
       } else {
         title = "You knocked and won the hand";
-        say = `You knocked with ${you.value} deadwood. I had ${cpu.value}${laidText}. You score ${res.points} points.`;
+        say = `You knocked with ${you.value} deadwood. ${They()} had ${cpu.value}${laidText}. You score ${res.points} points.`;
       }
     } else {
-      const lead = res.lead ? res.lead + " " : "";
+      const lead = friends.online ? `${them()} threw away the ${name(top())}, and ${res.type === "gin" ? "has gin!" : "knocked."} ` : res.lead ? res.lead + " " : "";
       if (res.type === "gin") {
-        title = "I went gin";
-        say = `${lead}You had ${you.value} deadwood. I score ${res.points} points, including the 25-point gin bonus.`;
+        title = `${They()} went gin`;
+        say = `${lead}You had ${you.value} deadwood. ${They()} ${verb("score")} ${res.points} points, including the 25-point gin bonus.`;
       } else if (res.type === "undercut") {
-        title = "You undercut me! You win the hand";
-        say = `${lead}I had ${cpu.value} deadwood, but you had only ${you.value}${laidText}. You score ${res.points} points, including the 25-point undercut bonus.`;
+        title = `You undercut ${me()}! You win the hand`;
+        say = `${lead}${They()} had ${cpu.value} deadwood, but you had only ${you.value}${laidText}. You score ${res.points} points, including the 25-point undercut bonus.`;
       } else {
-        title = "I knocked and won the hand";
-        say = `${lead}I had ${cpu.value} deadwood. You had ${you.value}${laidText}. I score ${res.points} points.`;
+        title = `${They()} knocked and won the hand`;
+        say = `${lead}${They()} had ${cpu.value} deadwood. You had ${you.value}${laidText}. ${They()} ${verb("score")} ${res.points} points.`;
       }
     }
-    say += ` The score is you ${game.scores.you}, me ${game.scores.cpu}.`;
+    say += ` The score is you ${game.scores.you}, ${me()} ${game.scores.cpu}.`;
     if (game.over) {
       const f = game.final;
-      title = f.winner === "you" ? "You won the game!" : "I won the game";
-      say += ` ${f.winner === "you" ? "You" : "I"} reached 100. With bonuses for winning the game and for each hand won` +
-        `${f.shutout ? ", doubled for a shutout" : ""}, the final score is you ${f.you}, me ${f.cpu}.`;
+      title = f.winner === "you" ? "You won the game!" : `${They()} won the game`;
+      say += ` ${f.winner === "you" ? "You" : They()} reached 100. With bonuses for winning the game and for each hand won` +
+        `${f.shutout ? ", doubled for a shutout" : ""}, the final score is you ${f.you}, ${me()} ${f.cpu}.`;
     }
     return { title, say };
   }
@@ -394,7 +544,7 @@
       tell(`Throw away the ${name(c)}. ${why}I've chosen it for you. Tap Discard if you agree.`);
       return;
     }
-    if (game.phase === "cpu" || (game.phase === "upcard" && game.upTurn === "cpu")) return tell("It's my turn. One moment.");
+    if (game.phase === "cpu" || (game.phase === "upcard" && game.upTurn === "cpu")) return tell(friends.online ? `It's ${them()}'s turn.` : "It's my turn. One moment.");
     tell("The hand is over.");
   }
 
@@ -416,9 +566,9 @@
   }
 
   function scoreSpeech() {
-    return `The score is you ${game.scores.you}, me ${game.scores.cpu}. First to 100 wins. ` +
-      `Hands won: you ${game.wins.you}, me ${game.wins.cpu}. There are ${plural(game.deck.length, "card")} left in the deck. ` +
-      `I'm playing at ${settings.level} level.`;
+    return `The score is you ${game.scores.you}, ${me()} ${game.scores.cpu}. First to 100 wins. ` +
+      `Hands won: you ${game.wins.you}, ${me()} ${game.wins.cpu}. There are ${plural(game.deck.length, "card")} left in the deck.` +
+      (friends.online ? "" : ` I'm playing at ${settings.level} level.`);
   }
 
   function playedSpeech() {
@@ -429,8 +579,8 @@
     }
     let say = parts.length ? "Cards in the discard pile. " + parts.join(" ") : "The discard pile is empty.";
     say += game.cpuPicked.length
-      ? ` I picked up the ${list(game.cpuPicked.map(name))}.`
-      : " I haven't picked up anything from the pile.";
+      ? ` ${They()} picked up the ${list(game.cpuPicked.map(name))}.`
+      : ` ${friends.online ? `${them()} hasn't` : "I haven't"} picked up anything from the pile.`;
     return say;
   }
 
@@ -448,7 +598,8 @@
     "Winning the game. The game ends when someone reaches 100 points. The winner then gets a 100-point " +
     "game bonus, and each player gets 25 points for every hand they won. If the loser didn't win a " +
     "single hand, that's a shutout, and the winner's total is doubled. " +
-    "Tap any card to hear it, tap Your hand to hear your melds, and tap Hint for a suggestion.";
+    "Tap any card to hear it, tap Your hand to hear your melds, and tap Hint for a suggestion. " +
+    "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend.";
 
   const showHelp = () => ui.showHelp(HELP);
 
@@ -491,10 +642,12 @@
   const narrow = () => window.innerWidth < 600;
   const infoShown = () => (settings.showInfo === null ? !narrow() : settings.showInfo);
 
+  // A long name, cut so that the points always fit on the score button.
+  const brief = (n) => { const first = Array.from(n.split(" ")[0]); return first.length > 7 ? first.slice(0, 6).join("") + "…" : first.join(""); };
   function renderTop() {
     $("score-text").textContent = narrow()
-      ? `You ${game.scores.you}\nMe ${game.scores.cpu}`
-      : `You ${game.scores.you} · Me ${game.scores.cpu}`;
+      ? `You ${game.scores.you}\n${brief(Me())} ${game.scores.cpu}`
+      : `You ${game.scores.you} · ${brief(Me())} ${game.scores.cpu}`;
     const shown = infoShown();
     document.documentElement.dataset.info = shown ? "shown" : "hidden";
     $("btn-info").textContent = shown ? "💬 Hide messages" : "💬 What's happening?";
@@ -674,7 +827,16 @@
   function renderActions() {
     const a = [];
     const p = game.phase;
-    if (p === "upcard" && game.upTurn === "you") {
+    if (friends.away()) {
+      a.push(actButton("I'm back", "primary", () => { friends.resume(); speak("Welcome back."); }));
+      a.push(actButton("You're sitting out: the computer plays for you until you come back", "info", null));
+    } else if (friends.offline()) {
+      a.push(actButton("📶 Reconnecting…", "info", null));
+    } else if (sending) {
+      a.push(actButton("Sending…", "info", null));
+    } else if (isAsked()) {
+      a.push(actButton(friends.waiting(), "info", null));
+    } else if (p === "upcard" && game.upTurn === "you") {
       a.push(actButton(`Take the ${short(top())}`, "primary", takeUpcard, `Take the ${name(top())}`));
       a.push(actButton("Pass", "", pass));
     } else if (p === "draw") {
@@ -699,9 +861,34 @@
     } else if (p === "over") {
       a.push(actButton("See the result", "primary", () => showResult(false)));
     } else {
-      a.push(actButton("My turn…", "info", null));
+      a.push(actButton(friends.online ? friends.waiting() : "My turn…", "info", null));
     }
     $("actions").replaceChildren(...a);
+    renderClock();
+  }
+  // With a friend, the last minute of a move's time is shown.
+  function renderClock() {
+    const left = game && game.phase !== "over" && !friends.away() ? friends.clock() : null;
+    let c = $("clock");
+    if (left === null) { warned = 999; if (c) c.remove(); return; }
+    warnOfTime(left);
+    if (!c) {
+      c = actButton("", "info clock", () => tell(`${plural(friends.clock() || 0, "second")} left for this move.`));
+      c.id = "clock";
+      $("actions").append(c);
+    }
+    c.textContent = `⏱ ${left}`;
+    c.classList.toggle("low", left <= 15);
+  }
+
+  // The clock is easy to miss, so on your own turn the time is also said: at a minute and at 15 seconds.
+  function warnOfTime(left) {
+    if (sending || queue.length || friends.offline()) return;
+    if (!["draw", "discard"].includes(game.phase) && !(game.phase === "upcard" && game.upTurn === "you")) return;
+    const at = left <= 15 ? 15 : 60;
+    if (left < 1 || warned <= at) return;
+    warned = at;
+    speakIf(left > 50 ? "One minute left for this move." : `${plural(left, "second")} left for this move.`);
   }
 
   function setMessage(text) {
@@ -756,16 +943,16 @@
       const cpuSide = res.knocker === "cpu" ? knockSide : defSide;
       hands.replaceChildren(
         sideEl(res.knocker === "you" ? "You knocked" : "You", youSide, res.knocker === "you" ? d.defender.laid : null),
-        sideEl(res.knocker === "cpu" ? "I knocked" : "Me", cpuSide, res.knocker === "cpu" ? d.defender.laid : null));
+        sideEl(res.knocker === "cpu" ? `${They()} knocked` : Me(), cpuSide, res.knocker === "cpu" ? d.defender.laid : null));
       if (d.defender.laid.length) {
         const n = document.createElement("p");
         n.className = "note";
-        n.textContent = `Dotted cards were laid off by ${res.knocker === "you" ? "me" : "you"}.`;
+        n.textContent = `Dotted cards were laid off by ${res.knocker === "you" ? me() : "you"}.`;
         hands.appendChild(n);
       }
     }
     const sc = $("result-score");
-    const cells = [["", "You", "Me"], ["Points", game.scores.you, game.scores.cpu], ["Hands won", game.wins.you, game.wins.cpu]];
+    const cells = [["", "You", Me()], ["Points", game.scores.you, game.scores.cpu], ["Hands won", game.wins.you, game.wins.cpu]];
     if (game.over) cells.push(["Final, with bonuses", game.final.you, game.final.cpu]);
     sc.replaceChildren(...cells.flat().map((v, i) => {
       const s = document.createElement("span");
@@ -773,7 +960,7 @@
       if (i < 3 || i % 3 === 0) s.className = "head";
       return s;
     }));
-    $("btn-next").textContent = game.over ? "New game" : "Next hand";
+    nextLabel();
     openPanel("panel-result");
     if (announce) speak(t.say);
   }
@@ -800,7 +987,7 @@
     $("played-suits").replaceChildren(...rows);
     const picked = game.cpuPicked.map((c) => {
       const el = cardEl(c);
-      el.addEventListener("click", () => speak(`I picked up the ${name(c)}.`));
+      el.addEventListener("click", () => speak(`${They()} picked up the ${name(c)}.`));
       return el;
     });
     if (!picked.length) {
@@ -810,6 +997,7 @@
       picked.push(p);
     }
     $("played-picked").replaceChildren(...picked);
+    $("picked-heading").textContent = `Cards ${They()} picked up from the pile`;
     openPanel("panel-played");
   }
 
@@ -819,7 +1007,10 @@
     const chk = $("chk-melds");
     chk.setAttribute("aria-checked", String(!!settings.meldsFirst));
     $("sort-heading").textContent = settings.meldsFirst ? "Sort my loose cards" : "Sort my cards";
-    $("menu-stats").textContent = stats.games ? `Games played: ${stats.games}. You've won ${stats.won}.` : "";
+    $("btn-new").textContent = friends.online ? "Leave the game with your friend" : "Start a new game";
+    $("btn-friends").textContent = friends.online ? "👥 Your table with your friend" : "👥 Play with a friend";
+    $("menu-level").hidden = friends.online;
+    $("menu-stats").textContent = stats.games ? `Games played against the computer: ${stats.games}. You've won ${stats.won}.` : "";
   }
 
   // A Menu choice changed (the shared code has saved it and will confirm it aloud).
@@ -834,8 +1025,17 @@
 
   // ---------- Wiring ----------
   function init() {
+    const withFriend = friends.start();
     applySettings();
-    if (!game || !game.hands || !game.phase) {
+    if (withFriend) game = load("game-online", null);
+    if (withFriend) {
+      // The server sends the table in a moment; until then, show it as it was.
+      if (!game) friends.connecting();
+      else {
+        render();
+        if (game.phase === "over") showResult(false);
+      }
+    } else if (!game || !game.hands || !game.phase) {
       newGame();
     } else {
       render();
@@ -868,7 +1068,7 @@
       if (settings.showInfo) sayMessage();
     });
     let wasNarrow = narrow();
-    window.addEventListener("resize", () => { if (narrow() !== wasNarrow) { wasNarrow = narrow(); render(); } });
+    window.addEventListener("resize", () => { if (narrow() !== wasNarrow) { wasNarrow = narrow(); if (game) render(); } });
     $("hand-label").addEventListener("click", () => tell(handSpeech()));
     $("btn-sort").addEventListener("click", quickSort);
     $("btn-score").addEventListener("click", () => tell(scoreSpeech()));
@@ -877,13 +1077,17 @@
     $("btn-played-hear").addEventListener("click", () => speak(playedSpeech()));
     $("btn-menu").addEventListener("click", () => { applySettings(); openPanel("panel-menu"); });
     $("btn-help").addEventListener("click", showHelp);
+    $("btn-friends").addEventListener("click", () => friends.open());
+    setInterval(() => { if (friends.online) renderClock(); }, 1000);
     $("btn-new").addEventListener("click", () => {
+      if (friends.online) { friends.askLeave(); return; }
       if (game.over || (game.handNo <= 1 && game.phase === "upcard")) { newGame(); }
       else openPanel("panel-confirm");
     });
     $("btn-confirm-yes").addEventListener("click", newGame);
     $("btn-next").addEventListener("click", () => {
-      if (game.over) newGame();
+      if (friends.online) askNext();
+      else if (game.over) newGame();
       else startHand();
     });
     $("btn-result-hear").addEventListener("click", () => speak(resultText().say));
@@ -902,10 +1106,11 @@
     });
     ui.initVoices($("voice-select"), $("btn-test-voice"), "I drew from the deck and threw away the Queen of hearts.");
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && game.phase !== "over") closePanels();
+      if (e.key === "Escape" && game && game.phase !== "over") closePanels();
     });
 
     ui.registerServiceWorker();
+    friends.invited();
   }
 
   // Exposed for automated tests only.

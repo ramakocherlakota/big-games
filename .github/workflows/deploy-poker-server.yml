@@ -18,6 +18,8 @@ on:
       - "shared/tricks/view.js"
       - "cribbage/engine.js"
       - "cribbage/view.js"
+      - "gin/engine.js"
+      - "gin/table.js"
       - "word-board/engine.js"
       - "word-board/view.js"
       - "word-board/words.js"
@@ -49,6 +51,7 @@ jobs:
           node shared/tricks/test/tricks.test.js
           node cribbage/test/engine.test.js 100
           node word-board/test/engine.test.js
+          node gin/test/engine.test.js 100
           node reversi/test/engine.test.js rules
           node mancala/test/engine.test.js rules
       - name: Server tests

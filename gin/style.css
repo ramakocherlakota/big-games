@@ -161,7 +161,7 @@ body { grid-template-rows: auto auto 1fr auto; }
     --phone-card: min(112px, calc((100vw - 34px) / 4.25), calc((100vh - 270px) / 4.3));
     --card-w: var(--phone-card);
   }
-  .group.meld { --card-w: calc(var(--phone-card) * 0.62); }
+  .group.meld, .result-cards { --card-w: calc(var(--phone-card) * 0.62); }
   .pile { --card-w: calc(var(--phone-card) * 0.72); }
   .table { gap: 10px; padding: 8px 10px 0; align-items: stretch; }
   .piles { gap: 8px; }
