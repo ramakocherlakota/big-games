@@ -1,197 +1,39 @@
 <!doctype html>
-<html lang="en" data-theme="yellow" data-size="large">
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Word Guess</title>
-  <meta name="description" content="A word-guessing game with giant letters and spoken clues, for low vision.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Big Games</title>
+  <meta name="robots" content="noindex">
   <meta name="theme-color" content="#000000">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="Word Guess">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icon-180.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <!-- For people who saved Word Guess before it was taken out. Their results stay on the device. -->
+  <style>
+    @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 700;
+      src: url("../shared/fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2"); }
+    body { margin: 0; padding: 32px 20px; background: #000; color: #ffe600; text-align: center;
+      font: 700 clamp(30px, 6vw, 52px)/1.35 "Atkinson Hyperlegible", -apple-system, Arial, sans-serif; }
+    h1 { font-size: 1.25em; line-height: 1.2; }
+    a { display: block; max-width: 700px; margin: 32px auto; padding: 24px; background: #ffe600; color: #000; border-radius: 20px; text-decoration: none; }
+    a:focus-visible { outline: 6px solid #fff; outline-offset: 4px; }
+  </style>
 </head>
 <body>
-  <header class="topbar">
-    <a class="bar-btn home-btn" href="../" aria-label="All the games"><img src="../icons/icon.svg" alt=""></a>
-    <button id="btn-clues" class="bar-btn" type="button">
-      <span class="bar-icon" aria-hidden="true">🔊</span><span>Clues</span>
-    </button>
-    <button id="btn-history" class="bar-btn" type="button">
-      <span class="bar-icon" aria-hidden="true">☰</span><span>Guesses</span>
-    </button>
-    <button id="btn-menu" class="bar-btn" type="button">
-      <span class="bar-icon" aria-hidden="true">⚙</span><span>Menu</span>
-    </button>
-  </header>
-
-  <main class="play">
-    <p id="status" class="status" aria-live="polite"></p>
-    <div id="row" class="row" role="group" aria-label="Your guess"></div>
-    <section class="known" aria-label="What you know so far">
-      <div id="known-row" class="known-row"></div>
-      <div id="known-extra" class="known-extra"></div>
-    </section>
-  </main>
-
-  <nav id="keyboard" class="keyboard" aria-label="Letters"></nav>
-
-  <!-- Full-screen panels -->
-  <div id="panel-end" class="panel" hidden>
-    <div class="panel-body center">
-      <p id="end-title" class="end-title"></p>
-      <div id="end-word" class="row end-word"></div>
-      <p id="end-stats" class="end-stats"></p>
-      <button id="btn-end-new" class="big-btn primary" type="button">New word</button>
-      <button id="btn-end-hear" class="big-btn" type="button">🔊 Hear it again</button>
-      <button id="btn-end-luck" class="big-btn" type="button" hidden>🍀 How lucky was I?</button>
-      <button id="btn-end-menu" class="big-btn" type="button">⚙ Menu</button>
-    </div>
-  </div>
-
-  <div id="panel-luck" class="panel" hidden>
-    <div class="panel-body">
-      <div class="panel-head">
-        <h2>How lucky was I?</h2>
-        <button id="btn-luck-close" class="big-btn close" type="button">Close</button>
-      </div>
-      <p id="luck-status" class="luck-status" aria-live="polite"></p>
-      <button id="btn-luck-retry" class="big-btn wide" type="button" hidden>Try again</button>
-      <button id="btn-luck-hear" class="big-btn wide" type="button" hidden>🔊 Read it to me</button>
-      <div id="luck-list" class="luck-list"></div>
-      <p id="luck-note" class="note" hidden>Luck compares what each guess actually left with what that same
-        guess leaves on average, counting every word Wordle could pick. Ratings come from the
-        Wordle Luck service; the luck score is the same number Wordle Luck shows.</p>
-    </div>
-  </div>
-
-  <div id="panel-history" class="panel" hidden>
-    <div class="panel-body">
-      <div class="panel-head">
-        <h2>Your guesses</h2>
-        <button class="big-btn close" data-close type="button">Close</button>
-      </div>
-      <div id="history-list" class="history-list"></div>
-      <div class="legend">
-        <span><span class="mini correct">✓</span> right spot</span>
-        <span><span class="mini present">↔</span> in the word, wrong spot</span>
-        <span><span class="mini absent">✕</span> not in the word</span>
-      </div>
-    </div>
-  </div>
-
-  <div id="panel-menu" class="panel" hidden>
-    <div class="panel-body">
-      <div class="panel-head">
-        <h2>Menu</h2>
-        <button class="big-btn close" data-close type="button">Close</button>
-      </div>
-
-      <button id="btn-new" class="big-btn primary wide" type="button">Start a new word</button>
-      <button id="btn-help" class="big-btn wide" type="button">🔊 How to play</button>
-
-      <div class="setting">
-        <h3>Word length</h3>
-        <div class="choices" data-setting="length">
-          <button type="button" data-value="4">4 letters</button>
-          <button type="button" data-value="5">5 letters</button>
-        </div>
-        <p class="note">Takes effect with the next new word.</p>
-      </div>
-
-      <div class="setting">
-        <h3>Number of guesses</h3>
-        <div class="choices" data-setting="maxGuesses">
-          <button type="button" data-value="6">6</button>
-          <button type="button" data-value="8">8</button>
-          <button type="button" data-value="0">No limit</button>
-        </div>
-        <p class="note">Takes effect with the next new word.</p>
-      </div>
-
-      <div class="setting">
-        <h3>Colors</h3>
-        <div class="choices" data-setting="theme">
-          <button type="button" data-value="yellow">Yellow on black</button>
-          <button type="button" data-value="white">White on black</button>
-          <button type="button" data-value="light">Black on white</button>
-        </div>
-      </div>
-
-      <div class="setting">
-        <h3>Letter size</h3>
-        <div class="choices" data-setting="size">
-          <button type="button" data-value="large">Large</button>
-          <button type="button" data-value="huge">Huge</button>
-        </div>
-      </div>
-
-      <div class="setting">
-        <h3>Keyboard order</h3>
-        <div class="choices" data-setting="layout">
-          <button type="button" data-value="qwerty">Q W E R T Y</button>
-          <button type="button" data-value="abc">A B C D</button>
-        </div>
-      </div>
-
-      <div class="setting">
-        <h3>Speech</h3>
-        <div class="choices" data-setting="speakKeys">
-          <button type="button" data-value="true">Say each letter I tap</button>
-          <button type="button" data-value="false">Stay quiet when I tap</button>
-        </div>
-        <div class="choices" data-setting="examples">
-          <button type="button" data-value="true">“B as in ball”</button>
-          <button type="button" data-value="false">Just “B”</button>
-        </div>
-        <div class="choices" data-setting="autoSpeak">
-          <button type="button" data-value="true">Read results aloud</button>
-          <button type="button" data-value="false">Only when I ask</button>
-        </div>
-      </div>
-
-      <div class="setting">
-        <h3>Speaking speed</h3>
-        <div class="choices" data-setting="rate">
-          <button type="button" data-value="0.7">Slow</button>
-          <button type="button" data-value="0.85">Medium</button>
-          <button type="button" data-value="1">Normal</button>
-        </div>
-      </div>
-
-      <div class="setting">
-        <h3>Voice</h3>
-        <select id="voice-select" class="voice-select"></select>
-        <button id="btn-test-voice" class="big-btn" type="button">🔊 Test voice</button>
-        <p class="note">To try other voices on iPad: Settings → Accessibility → Read &amp; Speak → Voices → English. Safari often doesn’t offer downloaded “Enhanced” or “Premium” voices to web games, so they may not appear in this list. If one does, it’s chosen automatically.</p>
-      </div>
-
-      <div class="setting">
-        <h3>Guesses must be real words</h3>
-        <div class="choices" data-setting="strict">
-          <button type="button" data-value="true">Yes</button>
-          <button type="button" data-value="false">No, accept anything</button>
-        </div>
-      </div>
-
-      <p id="menu-stats" class="note stats-line"></p>
-      <p class="note version">Version 2026-12-24b</p>
-    </div>
-  </div>
-
-  <div id="panel-confirm" class="panel" hidden>
-    <div class="panel-body center">
-      <p class="end-title">Give up on this word and start a new one?</p>
-      <button id="btn-confirm-yes" class="big-btn primary" type="button">Yes, new word</button>
-      <button class="big-btn" data-close type="button">No, keep playing</button>
-    </div>
-  </div>
-
-  <script src="words.js"></script>
-  <script src="app.js"></script>
+  <h1>Word Guess is not available right now.</h1>
+  <p>The other games are still here.</p>
+  <a href="../">Go to Big Games</a>
+  <script>
+    // Remove the old game's offline copy, so it can't show up here again.
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (all) {
+        all.forEach(function (r) { if (/\/word-guess\/$/.test(new URL(r.scope).pathname)) r.unregister(); });
+      }).catch(function () {});
+    }
+    if ("caches" in window) {
+      caches.keys().then(function (keys) {
+        keys.forEach(function (k) { if (k.indexOf("word-guess-") === 0) caches.delete(k); });
+      }).catch(function () {});
+    }
+  </script>
 </body>
 </html>

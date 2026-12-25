@@ -11,7 +11,7 @@
   src: url("fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2");
 }
 
-/* ---------- Themes (same palettes as Word Guess) ---------- */
+/* ---------- Themes (same palettes as the card games) ---------- */
 :root,
 :root[data-theme="yellow"] {
   --bg: #000;
