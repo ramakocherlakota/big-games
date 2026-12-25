@@ -58,6 +58,11 @@ tap** and **Only when I ask**.
 
 The games were made for people with some sight, and some may be hard to play with VoiceOver alone.
 
+## Feedback
+
+Is something hard to see, hear or use, or is there a game you would like? Write to
+[BigGames2027@gmail.com](mailto:BigGames2027@gmail.com).
+
 ## License
 
 The code is under the [MIT License](LICENSE): anyone may use, change and share it, as long as they
