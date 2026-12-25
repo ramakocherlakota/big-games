@@ -58,11 +58,15 @@ tap** and **Only when I ask**.
 
 The games were made for people with some sight, and some may be hard to play with VoiceOver alone.
 
-## Word lists and font
+## License
+
+The code is under the [MIT License](LICENSE): anyone may use, change and share it, as long as they
+keep the copyright notice. The MIT License does not cover the word lists or the font:
 
 - **Word Board** and **Word Flower** use words from SCOWL, copyright Kevin Atkinson and others. Its
   notices are in [`word-board/WORDS-LICENSE.txt`](word-board/WORDS-LICENSE.txt) and cover both games.
-- **Word Guess** uses the lists described under [Word lists](#word-lists).
+- **Word Guess** uses the lists described under [Word lists](#word-lists), which come from
+  other sources.
 - The **Atkinson Hyperlegible** font is copyright Braille Institute of America, under the SIL Open
   Font License ([`shared/fonts/OFL.txt`](shared/fonts/OFL.txt)).
 
