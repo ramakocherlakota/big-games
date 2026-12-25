@@ -1,8 +1,8 @@
-/* The games the server can host: poker, hearts, spades, cribbage, word board, reversi and mancala. game.js (the room:
+/* The games the server can host: poker, hearts, spades, cribbage, word board, reversi, mancala and gin. game.js (the room:
    seats, turns, deadlines) is the same for all of them; each kind says how its
    table is made, who may move now, how a computer player or an absent person
    moves, and what each seat may see. The rules themselves are the very files the
-   web pages use (poker/*.js, shared/tricks/*.js, cribbage/*.js, word-board/*.js, reversi/engine.js, mancala/engine.js).
+   web pages use (poker/*.js, shared/tricks/*.js, cribbage/*.js, word-board/*.js, reversi/engine.js, mancala/engine.js, gin/*.js).
 
    Optional settings of a kind:
      friendsOnly  no computer players: it starts once enough people have joined
@@ -24,6 +24,7 @@ const W = require("../../word-board/engine.js");
 const WV = require("../../word-board/view.js");
 const Reversi = require("../../reversi/engine.js");
 const Mancala = require("../../mancala/engine.js");
+const GT = require("../../gin/table.js");
 
 class MoveError extends Error {}
 
@@ -226,7 +227,29 @@ function boardKind(id, title, R, options) {
 const reversi = boardKind("reversi", "Reversi", Reversi);
 const mancala = boardKind("mancala", "Mancala", Mancala, (x) => ({ stones: [3, 4, 5, 6].includes(Number(x.stones)) ? Number(x.stones) : 4 }));
 
-const KINDS = { poker, hearts: trickKind("hearts", "Hearts"), spades: trickKind("spades", "Spades"), cribbage, wordboard, reversi, mancala };
+// Gin rummy for two. A turn is two moves (draw, then throw away), each with its own time.
+const gin = {
+  id: "gin", title: "Gin Rummy", maxSeats: 2, exactSeats: 2, friendsOnly: true,
+  turnTimes: 2, nextMs: 120 * 1000, computers: [],
+  newTable: (players) => GT.newTable(players.map((p) => p.name)),
+  startHand: (t, random) => GT.startHand(t, random),
+  handDone: (t) => t.phase === "over",
+  pending: (t) => (t.phase === "over" ? [] : [t.turn]),
+  // Someone who's away or out of time plays as the computer would.
+  autoMove(game, i) { GT.act(game.t, i, GT.decide(game.t, i)); },
+  act(game, i, a) {
+    try {
+      GT.act(game.t, i, { type: a.type, card: Number(a.card), knock: a.knock === true });
+    } catch (e) {
+      refuse(e, "That move isn't allowed right now.");
+    }
+  },
+  view: (game, seat) => GT.view(game.t, seat),
+  events: (list, game, seat) => GT.events(list, seat),
+  arrange: (seats) => seats,
+};
+
+const KINDS = { poker, hearts: trickKind("hearts", "Hearts"), spades: trickKind("spades", "Spades"), cribbage, wordboard, reversi, mancala, gin };
 const kindOf = (game) => KINDS[(game && game.type) || "poker"];
 
 module.exports = { KINDS, kindOf, MoveError };

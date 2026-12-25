@@ -1,6 +1,6 @@
 /* Playing a two-player game with a friend, each on their own device: the panels to start
    or join a table, the table itself (who's here, the invitation), and the connection
-   (table-remote.js). Used by Cribbage, Word Board, Reversi and Mancala (duel.js); poker, hearts and spades have
+   (table-remote.js). Used by Cribbage, Gin Rummy, Word Board, Reversi and Mancala (duel.js); poker, hearts and spades have
    their own. Needs ui.js, table-remote.js and online-config.js, and friends.css.
 
    const friends = Friends.create({ ui, game: "cribbage", title: "Cribbage", note,

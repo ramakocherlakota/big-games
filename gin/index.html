@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Gin Rummy</title>
-  <meta name="description" content="Gin rummy against the computer, with giant cards and spoken play, for low vision.">
+  <meta name="description" content="Gin rummy against the computer or with a friend, with giant cards and spoken play, for low vision.">
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -14,6 +14,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="stylesheet" href="../shared/cards.css">
+  <link rel="stylesheet" href="../shared/friends.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -69,7 +70,7 @@
       <button id="btn-played-hear" class="big-btn wide speech-only" type="button">🔊 Read them to me</button>
       <p class="note">Every card in the discard pile this hand, by suit:</p>
       <div id="played-suits" class="played-suits"></div>
-      <h3>Cards I picked up from the pile</h3>
+      <h3 id="picked-heading">Cards I picked up from the pile</h3>
       <div id="played-picked" class="mini-cards"></div>
     </div>
   </div>
@@ -83,8 +84,9 @@
 
       <button id="btn-new" class="big-btn primary wide" type="button">Start a new game</button>
       <button id="btn-help" class="big-btn wide" type="button">🔊 How to play</button>
+      <button id="btn-friends" class="big-btn wide" type="button">👥 Play with a friend</button>
 
-      <div class="setting">
+      <div id="menu-level" class="setting">
         <h3>How well I play</h3>
         <div class="choices" data-setting="level">
           <button type="button" data-value="easy">Easy</button>
@@ -149,7 +151,7 @@
       </div>
 
       <p id="menu-stats" class="note"></p>
-      <p class="note version">Version 2026-12-24c</p>
+      <p class="note version">Version 2026-12-25a</p>
     </div>
   </div>
 
@@ -164,6 +166,9 @@
   <script src="../shared/cards.js"></script>
   <script src="../shared/ui.js"></script>
   <script src="engine.js"></script>
+  <script src="../shared/table-remote.js"></script>
+  <script src="../shared/online-config.js"></script>
+  <script src="../shared/friends.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

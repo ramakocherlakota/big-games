@@ -1,11 +1,12 @@
 // Run with: node server/poker/test/pairs.test.js
-// Cribbage, Word Board, Reversi and Mancala with a friend: fake devices, an in-memory store.
+// Cribbage, Word Board, Reversi, Mancala and Gin Rummy with a friend: fake devices, an in-memory store.
 "use strict";
 const assert = require("assert");
 const K = require("../../../cribbage/engine.js");
 const W = require("../../../word-board/engine.js");
 const dict = W.buildDictionary(require("../../../word-board/words.js"));
 const G = require("../game.js");
+const Gin = require("../../../gin/engine.js");
 const { KINDS } = require("../kinds.js");
 const { createServer, memoryStore } = require("../server.js");
 
@@ -292,13 +293,121 @@ t("mancala: whoever starts the table chooses the stones", async () => {
   }
 });
 
+/* ----- Gin Rummy ----- */
+// Moves chosen from one person's view alone, as the computer would.
+function ginMove(v) {
+  const ctx = { level: "medium", stockLeft: v.deck.length, seen: v.seen, oppPicked: v.cpuPicked };
+  if (v.phase === "discard") { const m = Gin.chooseDiscard(v.hands.you, ctx, v.justTaken); return { type: "discard", card: m.discard, knock: m.knock }; }
+  if (!v.mustDraw && Gin.shouldTake(v.hands.you, v.discard[v.discard.length - 1], ctx)) return { type: "take" };
+  return { type: v.phase === "upcard" ? "pass" : "draw" };
+}
+const ginTurn = (v) => ["draw", "discard"].includes(v.phase) || (v.phase === "upcard" && v.upTurn === "you");
+function checkGinView(v, real, seat) {
+  assert.deepEqual(v.hands.you, real.hands[seat]);
+  assert.deepEqual(v.hands.cpu, real.hands[1 - seat].map(() => null));
+  assert.deepEqual(v.deck, real.deck.map(() => null));
+  assert.equal(ginTurn(v), real.phase !== "over" && real.turn === seat);
+  if (!ginTurn(v)) assert.equal(v.drawn, null);
+  assert.equal(new Set([...real.hands[0], ...real.hands[1], ...real.deck, ...real.discard]).size, 52);
+  assert.deepEqual([v.scores.you, v.scores.cpu], [real.scores[seat], real.scores[1 - seat]]);
+}
+
+t("gin: whole games between two people, each seeing only their own cards", async () => {
+  const w = world();
+  const { code, people } = await setUp(w, "gin");
+  let games = 0, hands = 0;
+  const kinds = {}, first = [];
+  for (let step = 0; step < 6000 && games < 5; step++) {
+    const real = (await w.store.getGame(code)).t;
+    people.forEach((p, i) => checkGinView(view(p), real, i));
+    const v = view(people[0]), v1 = view(people[1]);
+    if (v.phase === "over") {
+      hands++;
+      kinds[v.result.type] = (kinds[v.result.type] || 0) + 1;
+      if (v.result.type !== "draw") assert.notEqual(v.result.winner, v1.result.winner);
+      assert.equal(v.over, Math.max(v.scores.you, v.scores.cpu) >= 100);
+      if (v.over) { games++; assert.equal(v.final.you, v1.final.cpu); assert.ok(v.final[v.final.winner] >= 200); }
+      for (const p of people) await p.do({ op: "next" });
+      const n = view(people[0]);
+      if (v.over) { assert.equal(n.gameNo, v.gameNo + 1); assert.deepEqual(n.scores, { you: 0, cpu: 0 }); first.push(n.dealer); }
+      else assert.equal(n.dealer, v.dealer);          // the view already says who deals next
+      assert.equal(n.upTurn === "you", n.dealer === "cpu");
+      continue;
+    }
+    const p = people.find((x) => ginTurn(view(x)));
+    await p.do({ op: "act", action: ginMove(view(p)) });
+    assert.deepEqual(errors(p), []);
+  }
+  assert.equal(games, 5);
+  assert.ok(hands > 10 && kinds.knock, JSON.stringify(kinds));
+  for (let k = 1; k < first.length; k++) assert.notEqual(first[k], first[k - 1]);
+  // Nobody is told which card the other drew from the deck.
+  for (const p of people) {
+    const draws = p.dev.msgs().filter((m) => m.op === "frames").flatMap((m) => m.frames).flatMap((f) => f.events).filter((e) => e.type === "draw");
+    assert.ok(draws.length > 50);
+    for (const e of draws) assert.equal("card" in e, e.player === "you");
+  }
+});
+
+t("gin: bad moves are refused; after two passes the card must come from the deck", async () => {
+  const w = world();
+  const { code, people } = await setUp(w, "gin");
+  const g = await w.store.getGame(code);
+  const p = people[g.t.turn], q = people[1 - g.t.turn];
+  const refused = async (x, action, error) => {
+    const before = JSON.stringify((await w.store.getGame(code)).t);
+    await x.do({ op: "act", action });
+    assert.equal(x.dev.last().op, "error", JSON.stringify(action));
+    assert.equal(x.dev.last().code, error || "move");
+    assert.equal(JSON.stringify((await w.store.getGame(code)).t), before);
+  };
+  await refused(q, { type: "take" }, "turn");
+  for (const a of [{ type: "draw" }, { type: "discard", card: view(p).hands.you[0] }, { type: "x" }, null]) await refused(p, a);
+  await p.do({ op: "act", action: { type: "pass" } });
+  await q.do({ op: "act", action: { type: "pass" } });
+  assert.equal(view(p).mustDraw, true);
+  await refused(p, { type: "take" });
+  await refused(p, { type: "pass" });
+  await p.do({ op: "act", action: { type: "draw" } });
+  await refused(p, { type: "draw" });
+  await refused(p, { type: "discard", card: view(p).discard[0] });
+  await refused(p, { type: "discard", card: "zz" });
+  // A hand that can't knock, and one that can.
+  const set = async (hand) => {
+    const x = await w.store.getGame(code);
+    x.t.hands[p.seat] = hand;
+    await w.store.putGame(x, x.version);
+  };
+  await set([0, 15, 30, 45, 6, 21, 36, 51, 9, 24, 39]);
+  await refused(p, { type: "discard", card: 39, knock: true });
+  await set([0, 1, 2, 13, 14, 15, 26, 27, 28, 43, 51]);
+  await p.do({ op: "act", action: { type: "discard", card: 51, knock: true } });
+  assert.equal(view(q).phase, "over");
+  assert.equal(view(q).result.knocker, "cpu");
+  assert.equal(view(p).result.detail.knocker.value, 5);
+});
+
+t("gin: the card just taken can't go straight back; when time runs out it's played for you", async () => {
+  const w = world();
+  const { code, people } = await setUp(w, "gin");
+  const p = people[(await w.store.getGame(code)).t.turn];
+  const up = view(p).discard[0];
+  await p.do({ op: "act", action: { type: "take" } });
+  await p.do({ op: "act", action: { type: "discard", card: up } });
+  assert.match(p.dev.last().message, /just took/);
+  w.advance(3 * G.TURN_MS);
+  await p.do({ op: "tick" });
+  assert.equal(view(p).hands.you.length, 10);
+  assert.ok(["cpu", "over"].includes(view(p).phase));
+});
+
 t("an invitation works only in its own game", async () => {
   const w = world();
   const a = w.device("a"), b = w.device("b");
   await a.send({ op: "create", name: "Rama", game: "cribbage" });
   await b.send({ op: "join", code: a.last("joined").code, name: "Pal", game: "wordboard" });
   assert.equal(b.last("error").code, "wronggame");
-  assert.deepEqual(Object.keys(KINDS), ["poker", "hearts", "spades", "cribbage", "wordboard", "reversi", "mancala"]);
+  assert.deepEqual(Object.keys(KINDS), ["poker", "hearts", "spades", "cribbage", "wordboard", "reversi", "mancala", "gin"]);
 });
 
 (async () => {
