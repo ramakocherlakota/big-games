@@ -1,21 +1,81 @@
 # Big Games
 
-Games designed for people with low vision, especially **macular degeneration**
-(loss of central vision). They run in a web browser, work best on an iPad, and need
-no server or account.
+Free word, card and board games for people with low vision, especially **macular degeneration**
+(loss of central vision). Big letters, big cards, strong contrast, and a voice that reads the
+game to you.
 
-| App | What it is |
-|---|---|
-| [Word Guess](word-guess/) | Guess a hidden 4- or 5-letter word. Giant letters, spoken clues. |
-| [Word Flower](word-flower/) | Make as many words as you can from seven big letters. Spoken hints. |
-| [Gin Rummy](gin/) | Standard gin rummy against the computer. Giant cards, spoken moves, hints. |
-| [Cribbage](cribbage/) | Two-player cribbage against the computer or with a friend, to 121. Spoken counting, a pegboard. |
-| [Texas Hold'em](poker/) | No-limit hold'em against 1–5 computer players, or with friends, with a "What did I do wrong?" review. |
-| [Hearts](hearts/) | Hearts against three computer players, or with friends. Passing, shooting the moon, hints. |
-| [Spades](spades/) | Partnership spades with bidding, nil and bags, against the computer or with friends. |
-| [Word Board](word-board/) | A crossword-tile game (15 × 15 board, seven letters) against the computer, for two people sharing a screen, or with a friend on another device. The board zooms and follows your word. |
-| [Reversi](reversi/) | The disc-turning game on an 8 × 8 board, against the computer or for two people sharing a screen. |
-| [Mancala](mancala/) | Six cups each, three to six stones a cup (Kalah rules), against the computer or for two people sharing a screen. |
+**Play now: https://ramakocherlakota.github.io/big-games/**
+
+The games run in a web browser and work best on an iPad. There is nothing to buy and no account
+to make. Games against the computer work without the internet once the home page has been opened;
+playing with friends on other devices needs the internet.
+
+| Game | What it is | Play with friends on other devices |
+|---|---|---|
+| [Word Guess](word-guess/) | Guess a hidden 4- or 5-letter word. Giant letters, spoken clues. | No |
+| [Word Flower](word-flower/) | Make as many words as you can from seven big letters. Spoken hints. | No |
+| [Word Board](word-board/) | A crossword-tile game (15 × 15 board, seven letters) against the computer, or for two people sharing a screen. The board zooms and follows your word. | Yes, one friend |
+| [Reversi](reversi/) | The disc-turning game on an 8 × 8 board, against the computer or for two people sharing a screen. | Yes, one friend |
+| [Mancala](mancala/) | Six cups each, three to six stones a cup (Kalah rules), against the computer or for two people sharing a screen. | Yes, one friend |
+| [Gin Rummy](gin/) | Standard gin rummy against the computer. Giant cards, spoken moves, hints. | No |
+| [Cribbage](cribbage/) | Two-player cribbage against the computer, to 121. Spoken counting, a pegboard. | Yes, one friend |
+| [Texas Hold'em](poker/) | No-limit hold'em against 1–5 computer players, with a "What did I do wrong?" review. | Yes, up to six people |
+| [Hearts](hearts/) | Hearts against three computer players. Passing, shooting the moon, hints. | Yes, up to four people |
+| [Spades](spades/) | Partnership spades with bidding, nil and bags, against computer players. | Yes, up to four people |
+
+## Help for players
+
+The [home page](https://ramakocherlakota.github.io/big-games/#help) has the same help in large type.
+
+### Setting it up on an iPad
+
+Add the home page to get one icon for all the games, or add a single game to get its own icon.
+
+1. Open the page in **Safari**.
+2. Tap the **Share** button (a square with an up arrow), then **Add to Home Screen**. On newer
+   iPadOS versions, tap **View More** first if it isn't showing.
+3. If there is an **Open as Web App** switch, turn it on. Then tap **Add**.
+
+Opened from its icon, a game keeps its saved progress safe from Safari's automatic cleanup of
+website data.
+
+### Speech and voices
+
+If you hear nothing, check the volume, that the iPad isn't in silent mode, and **Menu → Speech** in
+the game.
+
+The games can only use the voices Safari offers to websites, which they list under **Menu → Voice**.
+Downloaded "Enhanced" or "Premium" voices (**Settings → Accessibility → Read & Speak → Voices →
+English**; called "Spoken Content" on older iPadOS) are often *not* offered to web pages, so they
+may not appear; if one does, the games pick it automatically. Restarting the iPad after downloading
+a voice sometimes helps.
+
+### VoiceOver
+
+The games' own speech can overlap with VoiceOver. To let VoiceOver read instead, open **Menu →
+Speech** and choose **Play silently**. In Word Guess and Word Flower, choose **Stay quiet when I
+tap** and **Only when I ask**.
+
+The games were made for people with some sight, and some may be hard to play with VoiceOver alone.
+
+## Feedback
+
+Is something hard to see, hear or use, or is there a game you would like? Write to
+[BigGames2027@gmail.com](mailto:BigGames2027@gmail.com).
+
+## License
+
+The code is under the [MIT License](LICENSE): anyone may use, change and share it, as long as they
+keep the copyright notice. The MIT License does not cover the word lists or the font:
+
+- **Word Board** and **Word Flower** use words from SCOWL, copyright Kevin Atkinson and others. Its
+  notices are in [`word-board/WORDS-LICENSE.txt`](word-board/WORDS-LICENSE.txt) and cover both games.
+- **Word Guess** uses the lists described under [Word lists](#word-lists), which come from
+  other sources.
+- The **Atkinson Hyperlegible** font is copyright Braille Institute of America, under the SIL Open
+  Font License ([`shared/fonts/OFL.txt`](shared/fonts/OFL.txt)).
+
+The rest of this page is for people working on the code.
 
 ## Layout
 
@@ -23,9 +83,9 @@ Each app lives in its own folder and gets its own web address, under a shared ho
 page that links to all of them:
 
 ```
-https://<your-github-username>.github.io/big-games/              ← home page (index.html)
-https://<your-github-username>.github.io/big-games/word-guess/   ← Word Guess
-https://<your-github-username>.github.io/big-games/<next-app>/   ← future apps
+https://ramakocherlakota.github.io/big-games/              ← home page (index.html)
+https://ramakocherlakota.github.io/big-games/word-guess/   ← Word Guess
+https://ramakocherlakota.github.io/big-games/<next-app>/   ← future apps
 ```
 
 The Big Games icon at the left of each game's top bar goes back to the home page. (Each manifest's `scope`
@@ -459,8 +519,8 @@ Low-vision design (same themes, sizes, font and speech settings as the word game
   sets come first in solid boxes and the loose cards follow in a dashed box, sorted by
   suit or by number; unchecked, the whole hand is sorted that way. The deadwood total is
   always shown.
-- **She can arrange the loose cards herself**: drag a card to a new spot, or choose it
-  and tap ◀ / ▶ beside Discard. Her order is kept as cards come and go (a new card joins
+- **You can arrange the loose cards yourself**: drag a card to a new spot, or choose it
+  and tap ◀ / ▶ beside Discard. Your order is kept as cards come and go (a new card joins
   at the end). The **⇅ Sort by…** button beside "Your hand" sorts them again in one tap,
   switching between by suit and by number.
 - **Spoken table talk**: every computer move is read out ("I took your 8 of hearts. I
@@ -517,27 +577,6 @@ Luck's plausible-answer list and its allowed guesses are exactly Wordle's guess 
 The page calls `https://luck.ramakocherlakota.net/service` from
 `ramakocherlakota.github.io`, so that endpoint must send CORS headers allowing this
 origin.
-
-### Setting it up on an iPad
-
-These steps apply to every game; each one gets its own Home Screen icon.
-
-1. Open the game's web address in **Safari**.
-2. Tap the **Share** button (square with an up arrow), then **Add to Home Screen**.
-3. Open it from the new icon. It runs full-screen like a regular app,
-   works without internet, and its saved progress is protected from Safari's
-   automatic cleanup of website data.
-
-Voices: the games can only use the voices Safari offers to websites, which they list
-under **Menu → Voice**. Downloaded "Enhanced" or "Premium" voices (**Settings →
-Accessibility → Read & Speak → Voices → English**; called "Spoken Content" on older
-iPadOS) are often *not* offered to web pages, so they may not appear; if one does, the
-games pick it automatically. Restarting the iPad after downloading a voice sometimes
-helps. Also check that the iPad isn't in silent mode if no speech is heard.
-
-If she uses **VoiceOver**, the game's own speech will overlap with it; turn off
-"Say each letter I tap" and "Read results aloud" in the Menu and let VoiceOver read
-instead (all buttons and tiles have spoken labels).
 
 ### Hosting
 
