@@ -378,6 +378,8 @@ game against the computer is kept as it was, and comes back when you leave.
   *Next deal*, or two minutes after the first did.
 - **Gin Rummy** also allows two minutes a move (drawing and throwing away are separate moves).
   The result of each hand stays up until you tap *Next hand*, in the same way.
+  On your turn the time left is said aloud at one minute and at 15 seconds (or tap the clock), and
+  you're told when the computer made a move for you, or when the next hand has started without you.
 - **Word Board** has no time limit. A game is kept for two weeks after the last move, so it can
   go on for days. (Nothing tells you it's your turn while the page is closed.) A word that isn't
   in the list can be played anyway, as on a shared screen; your friend is told it isn't listed.

@@ -32,10 +32,13 @@
   let sending = false;     // a move sent, waiting for the server
   let asked = false;       // you've asked for the next hand
   let queue = [], queueTimer = null, nextShow = 0;    // moves still to be shown, one at a time
+  let heldHand = false;    // the next hand began while you were still at the last one's result
+  let resultHeard = 0;     // about when the result has been read out
+  let warned = 999;        // seconds left when you were last told about the time
   const friends = window.Friends.create({
     ui, game: "gin", title: "Gin Rummy",
     note: "Each move has two minutes. If time runs out, the computer plays that move for you.",
-    onSwitch() { clearTimeout(cpuTimer); game = null; queue = []; selected = null; sending = asked = false; save("game-online", null); applySettings(); },
+    onSwitch() { clearTimeout(cpuTimer); game = null; queue = []; selected = null; sending = asked = heldHand = false; save("game-online", null); applySettings(); },
     onFrames, onChange() { if (game) renderActions(); },
     onNotice(text) { if (text && game) { setMessage(text); speakIf(text); } },
     onError(text) { sending = asked = false; if (game) { setMessage(text); speak(text); render(); } },
@@ -120,6 +123,7 @@
     if (o.reset) {
       // The table as it is now: the first time, or after the connection came back.
       queue = [];
+      heldHand = false;
       const v = frames[frames.length - 1].view;
       const same = game && game.key === JSON.stringify(v);
       const sameHand = game && game.gameNo === v.gameNo && game.handNo === v.handNo;
@@ -141,20 +145,34 @@
     if (!queue.length) return;
     const e = queue[0].events[0];
     // A new hand waits until you've finished with the result of the last one.
-    if (e.type === "hand" && game && game.phase === "over" && !isAsked()) return;
+    if (e.type === "hand" && game && game.phase === "over" && !isAsked()) { nextHandStarted(); return; }
     const wait = nextShow - Date.now();
     if (wait > 0) { queueTimer = setTimeout(showNextFrame, wait); return; }
     sending = false;
-    if (e.type === "hand") { asked = false; closePanels(); }
+    if (e.type === "hand") { asked = heldHand = false; closePanels(); }
     take(queue.shift().view);
+    game.playedForYou = !!e.auto && e.player === "you";
     const said = narrate(e);
     setMessage(said.show);
     persist();
     render();
-    if (game.phase === "over") showResult(true);
-    else speakIf(said.say);
+    if (game.phase === "over") {
+      resultHeard = Date.now() + (settings.silent ? 0 : resultText().say.length * 90 / (Number(settings.rate) || 0.85));
+      showResult(true);
+    } else speakIf(said.say);
     nextShow = Date.now() + (settings.silent || !settings.autoSpeak ? cpuDelay : cpuDelay + said.say.length * cpuDelay / 20);
     showNextFrame();
+  }
+  // Your friend didn't wait any longer: the time for your move may be running, so say so.
+  function nextHandStarted() {
+    if (heldHand) return;
+    heldHand = true;
+    nextLabel();
+    // Not on top of the result, if that's still being read out.
+    setTimeout(() => { if (heldHand) speakIf("The next hand has started. Tap the button to go to it."); }, Math.max(0, resultHeard - Date.now()));
+  }
+  function nextLabel() {
+    $("btn-next").textContent = heldHand ? "The next hand has started: go to it" : game.over ? "New game" : "Next hand";
   }
   // Put what the server sent on the table, keeping your own arrangement of the cards.
   function take(v) {
@@ -162,8 +180,12 @@
     game = Object.assign({ customOrder: old.customOrder || null, theirMove: old.theirMove || "", msg: old.msg || "", key: JSON.stringify(v) }, v);
     if (game.phase !== "discard" || !game.hands.you.includes(selected)) selected = null;
   }
-  // One move, in words: { show, say }.
+  // One move, in words: { show, say }. If time ran out, it wasn't your own choice, so say that first.
   function narrate(e) {
+    const said = moveText(e), pre = game.playedForYou ? "The computer played for you. " : "";
+    return { show: pre + said.show, say: pre + said.say };
+  }
+  function moveText(e) {
     const c = e.card === undefined ? "" : short(e.card);
     const both = (show, say) => ({ show, say: Cards.speakable(say || show) });
     const mine = e.player === "you";
@@ -181,7 +203,9 @@
       return both(`${them()} ${game.theirMove}.`);
     }
     if (mine) return both(`You threw away the ${c}. ${friends.waiting()}`, `You threw away the ${c}.`);
-    return both(`${them()} ${game.theirMove ? game.theirMove + " and " : ""}threw away the ${c}. Your turn: draw a card.`,
+    const how = game.theirMove;
+    game.theirMove = "";       // it belongs to this turn only
+    return both(`${them()} ${how ? how + " and " : ""}threw away the ${c}. Your turn: draw a card.`,
       `${them()} threw away the ${c}. Your turn. Draw from the deck, or take the ${c}.`);
   }
   function whereWeAre() {
@@ -433,6 +457,11 @@
   }
 
   function resultText() {
+    const t = handText();
+    if (game.playedForYou) t.say = "The computer played your last move for you. " + t.say;
+    return t;
+  }
+  function handText() {
     const res = game.result;
     if (res.type === "draw") {
       return { title: "No winner", say: "The deck is down to two cards and nobody knocked, so this hand doesn't count. Same dealer deals again." };
@@ -613,12 +642,12 @@
   const narrow = () => window.innerWidth < 600;
   const infoShown = () => (settings.showInfo === null ? !narrow() : settings.showInfo);
 
-  // A long name, cut to fit the score button on a phone.
-  const brief = (n) => { const first = n.split(" ")[0]; return first.length > 7 ? first.slice(0, 6) + "…" : first; };
+  // A long name, cut so that the points always fit on the score button.
+  const brief = (n) => { const first = Array.from(n.split(" ")[0]); return first.length > 7 ? first.slice(0, 6).join("") + "…" : first.join(""); };
   function renderTop() {
     $("score-text").textContent = narrow()
       ? `You ${game.scores.you}\n${brief(Me())} ${game.scores.cpu}`
-      : `You ${game.scores.you} · ${Me()} ${game.scores.cpu}`;
+      : `You ${game.scores.you} · ${brief(Me())} ${game.scores.cpu}`;
     const shown = infoShown();
     document.documentElement.dataset.info = shown ? "shown" : "hidden";
     $("btn-info").textContent = shown ? "💬 Hide messages" : "💬 What's happening?";
@@ -841,14 +870,25 @@
   function renderClock() {
     const left = game && game.phase !== "over" && !friends.away() ? friends.clock() : null;
     let c = $("clock");
-    if (left === null) { if (c) c.remove(); return; }
+    if (left === null) { warned = 999; if (c) c.remove(); return; }
+    warnOfTime(left);
     if (!c) {
-      c = actButton("", "info clock", null);
+      c = actButton("", "info clock", () => tell(`${plural(friends.clock() || 0, "second")} left for this move.`));
       c.id = "clock";
       $("actions").append(c);
     }
     c.textContent = `⏱ ${left}`;
     c.classList.toggle("low", left <= 15);
+  }
+
+  // The clock is easy to miss, so on your own turn the time is also said: at a minute and at 15 seconds.
+  function warnOfTime(left) {
+    if (sending || queue.length || friends.offline()) return;
+    if (!["draw", "discard"].includes(game.phase) && !(game.phase === "upcard" && game.upTurn === "you")) return;
+    const at = left <= 15 ? 15 : 60;
+    if (left < 1 || warned <= at) return;
+    warned = at;
+    speakIf(left > 50 ? "One minute left for this move." : `${plural(left, "second")} left for this move.`);
   }
 
   function setMessage(text) {
@@ -920,7 +960,7 @@
       if (i < 3 || i % 3 === 0) s.className = "head";
       return s;
     }));
-    $("btn-next").textContent = game.over ? "New game" : "Next hand";
+    nextLabel();
     openPanel("panel-result");
     if (announce) speak(t.say);
   }

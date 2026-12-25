@@ -398,6 +398,9 @@ t("gin: the card just taken can't go straight back; when time runs out it's play
   w.advance(3 * G.TURN_MS);
   await p.do({ op: "tick" });
   assert.equal(view(p).hands.you.length, 10);
+  // Each is told that the computer made that move, and only that one.
+  const autos = (x) => x.dev.msgs().filter((m) => m.op === "frames").flatMap((m) => m.frames).flatMap((f) => f.events).filter((e) => e.auto);
+  assert.deepEqual(people.map((x) => autos(x).map((e) => [e.type, e.player])), people.map((x) => [["discard", x === p ? "you" : "cpu"]]));
   assert.ok(["cpu", "over"].includes(view(p).phase));
 });
 

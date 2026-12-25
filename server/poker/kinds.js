@@ -235,8 +235,13 @@ const gin = {
   startHand: (t, random) => GT.startHand(t, random),
   handDone: (t) => t.phase === "over",
   pending: (t) => (t.phase === "over" ? [] : [t.turn]),
-  // Someone who's away or out of time plays as the computer would.
-  autoMove(game, i) { GT.act(game.t, i, GT.decide(game.t, i)); },
+  // Someone who's away or out of time plays as the computer would. The moves are marked, so that
+  // a person who was only slow is told that it wasn't their own.
+  autoMove(game, i) {
+    const n = game.t.events.length;
+    GT.act(game.t, i, GT.decide(game.t, i));
+    for (const e of game.t.events.slice(n)) e.auto = true;
+  },
   act(game, i, a) {
     try {
       GT.act(game.t, i, { type: a.type, card: Number(a.card), knock: a.knock === true });
