@@ -5,7 +5,8 @@
 #   server/poker/infra/deploy.sh
 #
 # Needs AWS credentials (GitHub Actions gets them from the role made by
-# setup-github-oidc.sh). Optional: ALERT_EMAIL for the monthly cost alert.
+# setup-github-oidc.sh). Optional: ALERT_EMAIL for the cost alerts, and
+# MONTHLY_LIMIT_USD (20 if not given): the server is switched off when a month costs this.
 
 set -euo pipefail
 
@@ -46,7 +47,7 @@ aws cloudformation deploy \
   --template-file "$TEMPLATE" \
   --capabilities CAPABILITY_NAMED_IAM \
   --tags app=amd-apps-poker \
-  --parameter-overrides "AlertEmail=${ALERT_EMAIL:-}" \
+  --parameter-overrides "AlertEmail=${ALERT_EMAIL:-}" "MonthlyLimitUSD=${MONTHLY_LIMIT_USD:-20}" \
   --no-fail-on-empty-changeset
 trap - ERR
 
@@ -55,6 +56,7 @@ stack_output() {
     --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
 }
 FUNCTION="$(stack_output FunctionName)"
+GUARD="$(stack_output GuardName)"
 URL="$(stack_output WebSocketUrl)"
 
 # The function runs the same game code the web page does, laid out the same way,
@@ -65,16 +67,20 @@ BUILD="$(mktemp -d)"
 trap 'rm -rf "$BUILD"' EXIT
 ( cd "$REPO_ROOT" && zip -q -X "$BUILD/function.zip" \
     server/poker/handler.js server/poker/server.js server/poker/game.js server/poker/kinds.js server/poker/dynamo-store.js \
+    server/poker/limits.js server/poker/guard.js \
     poker/engine.js poker/ai.js poker/view.js shared/cards.js \
     shared/tricks/engine.js shared/tricks/ai.js shared/tricks/view.js \
     cribbage/engine.js cribbage/view.js \
     word-board/engine.js word-board/view.js word-board/words.js \
     reversi/engine.js mancala/engine.js gin/engine.js gin/table.js )
 
-echo "==> Uploading the code to $FUNCTION"
-aws lambda update-function-code --region "$REGION" --function-name "$FUNCTION" \
-  --zip-file "fileb://$BUILD/function.zip" --query LastModified --output text
-aws lambda wait function-updated-v2 --region "$REGION" --function-name "$FUNCTION"
+# Both functions get the same package; each has its own handler. The shutoff goes first.
+for name in "$GUARD" "$FUNCTION"; do
+  echo "==> Uploading the code to $name"
+  aws lambda update-function-code --region "$REGION" --function-name "$name" \
+    --zip-file "fileb://$BUILD/function.zip" --query LastModified --output text
+  aws lambda wait function-updated-v2 --region "$REGION" --function-name "$name"
+done
 
 echo
 echo "The game server is at: $URL"

@@ -48,7 +48,8 @@ function batches(frames) {
   return out;
 }
 
-function createServer({ store, send, now = () => Date.now(), log = () => {} }) {
+// mayCreate: false when this visitor has started too many tables lately (see limits.js).
+function createServer({ store, send, now = () => Date.now(), log = () => {}, mayCreate = () => true }) {
   // Load a game, change it, save it only if nobody else saved in between; retry if they did.
   async function update(code, change) {
     for (let attempt = 0; attempt < 6; attempt++) {
@@ -128,6 +129,7 @@ function createServer({ store, send, now = () => Date.now(), log = () => {} }) {
 
   const ops = {
     async create(connId, m) {
+      if (!mayCreate()) throw new G.GameError("busy", "Too many tables were started from your internet connection. Please try again in a few minutes.");
       for (let attempt = 0; attempt < 5; attempt++) {
         const { game, token, seat } = G.create({ name: m.name, computers: m.computers, game: m.game, target: m.target, blindNil: m.blindNil, options: m.options, now: now() });
         attach(game, seat, connId);

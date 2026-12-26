@@ -45,7 +45,9 @@
       ],
       "Resource": [
         "arn:aws:logs:us-east-1:*:log-group:/aws/lambda/amd-apps-poker-server",
-        "arn:aws:logs:us-east-1:*:log-group:/aws/lambda/amd-apps-poker-server:*"
+        "arn:aws:logs:us-east-1:*:log-group:/aws/lambda/amd-apps-poker-server:*",
+        "arn:aws:logs:us-east-1:*:log-group:/aws/lambda/amd-apps-poker-guard",
+        "arn:aws:logs:us-east-1:*:log-group:/aws/lambda/amd-apps-poker-guard:*"
       ]
     },
     {
@@ -77,7 +79,10 @@
         "iam:ListRoleTags",
         "iam:PassRole"
       ],
-      "Resource": "arn:aws:iam::*:role/amd-apps-poker-server-lambda"
+      "Resource": [
+        "arn:aws:iam::*:role/amd-apps-poker-server-lambda",
+        "arn:aws:iam::*:role/amd-apps-poker-guard-lambda"
+      ]
     },
     {
       "Sid": "TheFunction",
@@ -85,7 +90,10 @@
       "Action": [
         "lambda:*"
       ],
-      "Resource": "arn:aws:lambda:us-east-1:*:function:amd-apps-poker-server"
+      "Resource": [
+        "arn:aws:lambda:us-east-1:*:function:amd-apps-poker-server",
+        "arn:aws:lambda:us-east-1:*:function:amd-apps-poker-guard"
+      ]
     },
     {
       "Sid": "TheWebSocketApi",
@@ -106,6 +114,25 @@
         "budgets:*"
       ],
       "Resource": "arn:aws:budgets::*:budget/amd-apps-poker-monthly"
+    },
+    {
+      "Sid": "TheGuardSchedule",
+      "Effect": "Allow",
+      "Action": [
+        "events:*"
+      ],
+      "Resource": "arn:aws:events:us-east-1:*:rule/amd-apps-poker-guard"
+    },
+    {
+      "Sid": "TheAlerts",
+      "Effect": "Allow",
+      "Action": [
+        "sns:*"
+      ],
+      "Resource": [
+        "arn:aws:sns:us-east-1:*:amd-apps-poker-alerts",
+        "arn:aws:sns:us-east-1:*:amd-apps-poker-alerts:*"
+      ]
     }
   ]
 }
