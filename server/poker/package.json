@@ -1,7 +1,7 @@
 {
   "name": "poker-server",
   "private": true,
-  "description": "Poker, hearts, spades, cribbage, word board, reversi and mancala with friends: the WebSocket game server (AWS Lambda + DynamoDB), and a local dev server.",
+  "description": "Poker, hearts, spades, cribbage, reversi and mancala with friends: the WebSocket game server (AWS Lambda + DynamoDB), and a local dev server.",
   "scripts": {
     "test": "node test/server.test.js && node test/tricks.test.js && node test/pairs.test.js && node test/aws.test.js && node test/guard.test.js",
     "dev": "node dev-server.js"

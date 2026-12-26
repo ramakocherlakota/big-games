@@ -6,13 +6,11 @@ no server or account.
 
 | App | What it is |
 |---|---|
-| [Word Flower](word-flower/) | Make as many words as you can from seven big letters. Spoken hints. |
 | [Gin Rummy](gin/) | Standard gin rummy against the computer. Giant cards, spoken moves, hints. |
 | [Cribbage](cribbage/) | Two-player cribbage against the computer or with a friend, to 121. Spoken counting, a pegboard. |
 | [Texas Hold'em](poker/) | No-limit hold'em against 1–5 computer players, or with friends, with a "What did I do wrong?" review. |
 | [Hearts](hearts/) | Hearts against three computer players, or with friends. Passing, shooting the moon, hints. |
 | [Spades](spades/) | Partnership spades with bidding, nil and bags, against the computer or with friends. |
-| [Word Board](word-board/) | A crossword-tile game (15 × 15 board, seven letters) against the computer, for two people sharing a screen, or with a friend on another device. The board zooms and follows your word. |
 | [Reversi](reversi/) | The disc-turning game on an 8 × 8 board, against the computer or for two people sharing a screen. |
 | [Mancala](mancala/) | Six cups each, three to six stones a cup (Kalah rules), against the computer or for two people sharing a screen. |
 
@@ -23,7 +21,7 @@ page that links to all of them:
 
 ```
 https://<your-github-username>.github.io/big-games/              ← home page (index.html)
-https://<your-github-username>.github.io/big-games/word-flower/  ← Word Flower
+https://<your-github-username>.github.io/big-games/reversi/      ← Reversi
 https://<your-github-username>.github.io/big-games/<next-app>/   ← future apps
 ```
 
@@ -35,7 +33,7 @@ offline play. A new app needs its own `sw.js`, and its name in `GAMES` in the ro
 `sw.js` clears only its own old caches, since all of them share one store.
 
 To add an app: create a new folder with its own `index.html`, and add a card for it
-to the root `index.html` (copy the Word Flower `<a class="app">` line) and a row to the
+to the root `index.html` (copy the Reversi `<a class="app">` line) and a row to the
 table above. Each app keeps its own settings and can be added to the iPad Home Screen
 separately.
 
@@ -45,79 +43,6 @@ hold-to-enlarge, panels, How to play, the common Menu settings) and `cards.css` 
 themes, the Atkinson Hyperlegible font, cards, buttons and panels). A new card game
 loads those first and adds its own `engine.js`, `app.js` and `style.css`; its service
 worker caches the shared files too.
-
-## Word Flower
-
-Seven letters are arranged as a flower: one in the middle and six around it. Make
-words of 4 or more letters; every word must use the middle letter, and letters can
-be reused. Four-letter words score 1 point, longer words 1 point per letter, and a
-word that uses all seven letters scores 7 extra. Each puzzle has 20 to 45 familiar
-answer words; any other real word is accepted as a "bonus word".
-
-Low-vision design (the same themes, sizes, font and speech settings as the other games):
-
-- **Seven giant round letter buttons in fixed places.** The middle letter is solid
-  (inverted colors) with a ring, so it stands out without relying on color. The six
-  outer letters start in A-B-C order clockwise from the top; **Shuffle** rearranges
-  them and reads out the new order.
-- **The word being built is shown huge** and shrinks only as much as needed to fit.
-- **Spoken feedback** for every letter tapped, every word checked ("Yes! bold, 1
-  point"), and gentle reasons when a word isn't accepted ("Every word must use the
-  middle letter, B").
-- **Tap the score** to hear your rank, points and how many words are found.
-- **Hints**: hear the letters, get a clue ("a 6-letter word starting with BO"), have
-  the clue's word told to you, and see how many words are left for each first
-  letter.
-- **My words** lists found words in large type, reads them aloud, and can show the
-  words not yet found.
-- Puzzles never use S, so there are no easy plurals. There are about 3,500 puzzles,
-  numbered the same on every device. Each device starts at a random one, then plays
-  them in order, so none repeats until all have been played. **Menu → Puzzle number**
-  shows the current number and can jump to any puzzle, so two people can play the
-  same one; play carries on in order from there.
-
-The word lists are built by `tools/build_flower.py` from SCOWL (common words, no
-names) filtered by everyday frequency, with `tools/flower_blocklist.txt` removing
-rude words.
-
-## Word Board
-
-The classic crossword-tile game: 100 letters, seven on your rack, bonus squares, 50 extra for
-using all seven. Against the computer (Easy, Medium, Very hard; it asks before the first game) or two people
-sharing one screen.
-
-The hard part is the board: 225 squares are too small to read, and once zoomed in it's easy to
-get lost. The design rests on the fact that **every play is in one line**:
-
-- **No dragging letters.** Tap one square, then tap your letters. Each goes on the next free
-  square (skipping letters already there) and the board follows by itself. It guesses across or
-  down from the room and the words nearby (`guessDirection`); tap the square again, or the arrow
-  button, to switch; tap a different square to move the whole word there.
-- **Only the board zooms.** Your letters, and a box with the word you're making (its score, and
-  whether it's a real word), are always in the same place at the same large size.
-- **◀ Word / Word ▶** go from word to word on the board, centering, boxing and reading each one.
-  Tapping any word on the board does the same. Tapping the big box goes to its word and flashes it.
-- **Whole squares, fixed sizes.** The view stops on whole squares at 9, 7, 6, 5 or 4 across
-  (+ / −, or pinch), or the **Whole board**, where the bonus squares' labels become small shapes. Bonus squares are
-  light blue and bright blue (double and triple letter), pink and bright red (double and triple word). A tap there only goes closer, so small squares never need an exact tap.
-- **Moving around:** drag, the long bars on each side (iPad), or tap the small map, which shows
-  which part you're looking at. After each move the view goes to the word just played.
-- **Hint** first shows where to play, then (a second tap) puts the word there for you to accept.
-- When two people share the screen, letters are hidden during the handover and each person's
-  board size is remembered.
-- A word that isn't in the list can be changed, or played anyway; nobody loses a turn.
-
-`word-board/engine.js` has the rules, the word list as a trie, and the computer player, which sees
-only its own letters and the board. `node word-board/test/engine.test.js` checks known scores, the
-play finder against a slow independent search, and whole games between the levels. The word list is
-built by `tools/build_board_words.py` from SCOWL (license: `word-board/WORDS-LICENSE.txt`); it's
-close to, but not the same as, the official tournament lists. Easy and Medium only play familiar words.
-
-Easy goes by score alone. Medium and Very hard also weigh the letters they keep (`keepValue`: a
-blank or an S is worth saving, V V U isn't, and a poor rack may be swapped) and the word bonus
-squares a play opens or closes (`danger`). Hint uses the same judgment, with familiar words,
-and may suggest a swap. `node word-board/test/strategy.test.js` plays them
-against the same words chosen by score alone, each deal twice with the seats exchanged.
 
 ## Texas Hold'em
 
@@ -215,7 +140,7 @@ against the computer, except that "Why did they bet like that?" is only for comp
 
 #### The server (`server/poker/`)
 
-The same server also hosts Hearts and Spades (below), Cribbage, Word Board, Reversi and Mancala (see *Two-player games with a friend*): `kinds.js` says, for each game, how
+The same server also hosts Hearts and Spades (below), Cribbage, Reversi and Mancala (see *Two-player games with a friend*): `kinds.js` says, for each game, how
 its table is made, who may move now, how a computer or an absent person moves and what each
 seat may see; `game.js` (seats, turns, deadlines) is the same for all of them. A game record's
 `type` says which game it is (none means poker).
@@ -244,12 +169,12 @@ player's cards early, out-of-turn and bad messages, missed turns and sitting out
 simultaneous presses, reconnecting, and the Lambda handler against fake AWS services;
 `test/tricks.test.js` plays whole games of Hearts and Spades with friends (passing at
 once, partners, invitations for the wrong game, sitting out); `test/pairs.test.js` plays whole
-games of Cribbage, Word Board, Reversi and Mancala between two people.
+games of Cribbage, Reversi and Mancala between two people.
 
 Trying it locally: `cd server/poker && npm run dev` (a WebSocket server on port 8787 with
 the same code; `POKER_TURN_MS=6000` for short turns), serve the repo with
 `python3 -m http.server 8765`, and open `http://localhost:8765/poker/?server=ws://localhost:8787`
-(or `/hearts/`, `/spades/`, `/cribbage/`, `/word-board/`, `/reversi/`, `/mancala/`) in two browsers.
+(or `/hearts/`, `/spades/`, `/cribbage/`, `/reversi/`, `/mancala/`) in two browsers.
 
 #### Keeping the cost down
 
@@ -354,7 +279,7 @@ An invitation only works in the game it was made for.
 
 ## Two-player games with a friend
 
-Cribbage, Word Board, Reversi and Mancala: Menu → **Play with a friend** (in all but Cribbage also a choice under *New
+Cribbage, Reversi and Mancala: Menu → **Play with a friend** (in all but Cribbage also a choice under *New
 game*). As in poker, one person starts a table and sends the invitation, the other joins, and
 the first taps *Start the game*. There are two seats and no computer player to fill one. The
 game against the computer is kept as it was, and comes back when you leave.
@@ -363,18 +288,16 @@ game against the computer is kept as it was, and comes back when you leave.
   two in a row you're sitting out until you tap *I'm back*. After the pegging, each person goes
   through the count of the hands at their own pace; the next deal starts when both have tapped
   *Next deal*, or two minutes after the first did.
-- **Word Board** has no time limit. A game is kept for two weeks after the last move, so it can
-  go on for days. (Nothing tells you it's your turn while the page is closed.) A word that isn't
-  in the list can be played anyway, as on a shared screen; your friend is told it isn't listed.
-- **Reversi and Mancala** have no time limit either, and are kept for two weeks. Each person sees
+- **Reversi and Mancala** have no time limit. A game is kept for two weeks after the last move, so
+  it can go on for days. (Nothing tells you it's your turn while the page is closed.) Each person sees
   themselves as player 0 (the solid discs; the cups on the left or along the bottom), so what is
   theirs looks the same on both screens. In Mancala, whoever starts the table picks the number of
   stones. A move can't be taken back.
 - If someone leaves for good, the computer plays on for them.
 
 `shared/friends.js` has the panels (start, join, the table, leaving) and the connection, for any
-two-player game. `cribbage/view.js` and `word-board/view.js` make what one person may see:
-hidden cards and letters (nothing is hidden in Reversi and Mancala: see `boardKind` in
+two-player game. `cribbage/view.js` makes what one person may see:
+hidden cards (nothing is hidden in Reversi and Mancala: see `boardKind` in
 `kinds.js`) become `null` (so they can be counted, no more), and the players are
 turned around so that you are always player 0, which is what the screens expect.
 

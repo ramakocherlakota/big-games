@@ -1,7 +1,7 @@
 {
   "name": "Big Games",
   "short_name": "Big Games",
-  "description": "Word and card games with big letters, big cards and spoken play, for low vision.",
+  "description": "Card and board games with big cards, big pieces and spoken play, for low vision.",
   "start_url": "./",
   "scope": "./",
   "display": "minimal-ui",

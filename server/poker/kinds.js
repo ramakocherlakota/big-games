@@ -1,8 +1,8 @@
-/* The games the server can host: poker, hearts, spades, cribbage, word board, reversi and mancala. game.js (the room:
+/* The games the server can host: poker, hearts, spades, cribbage, reversi and mancala. game.js (the room:
    seats, turns, deadlines) is the same for all of them; each kind says how its
    table is made, who may move now, how a computer player or an absent person
    moves, and what each seat may see. The rules themselves are the very files the
-   web pages use (poker/*.js, shared/tricks/*.js, cribbage/*.js, word-board/*.js, reversi/engine.js, mancala/engine.js).
+   web pages use (poker/*.js, shared/tricks/*.js, cribbage/*.js, reversi/engine.js, mancala/engine.js).
 
    Optional settings of a kind:
      friendsOnly  no computer players: it starts once enough people have joined
@@ -20,8 +20,6 @@ const TAI = require("../../shared/tricks/ai.js");
 const TV = require("../../shared/tricks/view.js");
 const K = require("../../cribbage/engine.js");
 const KV = require("../../cribbage/view.js");
-const W = require("../../word-board/engine.js");
-const WV = require("../../word-board/view.js");
 const Reversi = require("../../reversi/engine.js");
 const Mancala = require("../../mancala/engine.js");
 
@@ -148,47 +146,9 @@ const cribbage = {
   arrange: (seats) => seats,
 };
 
-// The word list takes a moment to build, so only when a word game needs it.
-let words = null;
-const dictionary = () => (words = words || W.buildDictionary(require("../../word-board/words.js")));
-
-/* Word Board for two. Thinking takes as long as it takes: no time limit, and a game can
-   be put down and picked up days later. What happened is in the game's own log. */
-const wordboard = {
-  id: "wordboard", title: "Word Board", maxSeats: 2, exactSeats: 2, friendsOnly: true,
-  untimed: true, nextMs: 60 * 1000, expireS: 14 * 24 * 3600, computers: [],
-  newTable: (players) => ({ players: players.map((p) => ({ name: p.name })), gameNo: 0, first: null, over: false, events: [] }),
-  startHand(t, random) {
-    t.first = t.first === null ? Math.floor(random() * 2) : 1 - t.first;
-    t.gameNo++;
-    Object.assign(t, W.newGame(t.players.map((p) => ({ name: p.name, kind: "human" })), { first: t.first, random }));
-  },
-  handDone: (t) => t.over,
-  pending: (t) => (t.over ? [] : [t.turn]),
-  autoMove(game, i) { W.act(game.t, W.decide(game.t, i, dictionary(), "medium"), dictionary()); },
-  act(game, i, a) {
-    let move;
-    if (a.type === "play") {
-      const tiles = Array.isArray(a.tiles) ? a.tiles.slice(0, W.RACK + 1) : [];
-      const good = (x) => x && Number.isInteger(x.at) && x.at >= 0 && x.at < W.N * W.N && typeof x.l === "string" && /^[a-z]$/.test(x.l);
-      if (!tiles.every(good)) throw new MoveError("That isn't a move.");
-      move = { type: "play", tiles: tiles.map((x) => ({ at: x.at, l: x.l, blank: x.blank === true })), anyway: a.anyway === true };
-    } else if (a.type === "swap") move = { type: "swap", letters: Array.isArray(a.letters) ? a.letters.slice(0, W.RACK).map(String) : [] };
-    else if (a.type === "pass") move = { type: "pass" };
-    else throw new MoveError("That isn't a move.");
-    try {
-      W.act(game.t, move, dictionary());
-    } catch (e) {
-      refuse(e, "That move isn't allowed right now.");
-    }
-  },
-  view: (game, seat) => WV.view(game.t, seat),
-  events: () => [],
-  arrange: (seats) => seats,
-};
-
 /* Reversi and Mancala (shared/duel.js): nothing is hidden, but each person sees the game
-   turned around so that they are player 0. No time limit, as in Word Board. A view has the
+   turned around so that they are player 0. Thinking takes as long as it takes: no
+   time limit, and a game can be put down and picked up days later. A view has the
    position before the last move too, so a screen can always show that move being made. */
 function boardKind(id, title, R, options) {
   return {
@@ -226,7 +186,7 @@ function boardKind(id, title, R, options) {
 const reversi = boardKind("reversi", "Reversi", Reversi);
 const mancala = boardKind("mancala", "Mancala", Mancala, (x) => ({ stones: [3, 4, 5, 6].includes(Number(x.stones)) ? Number(x.stones) : 4 }));
 
-const KINDS = { poker, hearts: trickKind("hearts", "Hearts"), spades: trickKind("spades", "Spades"), cribbage, wordboard, reversi, mancala };
+const KINDS = { poker, hearts: trickKind("hearts", "Hearts"), spades: trickKind("spades", "Spades"), cribbage, reversi, mancala };
 const kindOf = (game) => KINDS[(game && game.type) || "poker"];
 
 module.exports = { KINDS, kindOf, MoveError };

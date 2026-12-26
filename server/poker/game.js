@@ -1,4 +1,4 @@
-/* A game with friends (poker, hearts, spades, cribbage, word board, reversi or mancala): the rules of the room, with no AWS in it.
+/* A game with friends (poker, hearts, spades, cribbage, reversi or mancala): the rules of the room, with no AWS in it.
 
    A game record is plain data (stored as one item). It holds the seats, the real
    table (deck and all), and the computer players' reasoning. What differs between

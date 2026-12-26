@@ -1,10 +1,8 @@
 // Run with: node server/poker/test/pairs.test.js
-// Cribbage, Word Board, Reversi and Mancala with a friend: fake devices, an in-memory store.
+// Cribbage, Reversi and Mancala with a friend: fake devices, an in-memory store.
 "use strict";
 const assert = require("assert");
 const K = require("../../../cribbage/engine.js");
-const W = require("../../../word-board/engine.js");
-const dict = W.buildDictionary(require("../../../word-board/words.js"));
 const G = require("../game.js");
 const { KINDS } = require("../kinds.js");
 const { createServer, memoryStore } = require("../server.js");
@@ -155,85 +153,6 @@ t("cribbage: two minutes a move, then it's played for you; the count isn't rushe
   assert.equal(view(a).phase, "discard");
 });
 
-/* ----- Word Board ----- */
-function checkBoardView(v, real, seat) {
-  assert.ok(v.bag.every((x) => x === null));
-  assert.equal(v.bag.length, real.bag.length);
-  assert.deepEqual(v.players[0].rack, real.players[seat].rack);
-  assert.ok(v.players[1].rack.every((x) => x === null));
-  assert.equal(v.players[1].rack.length, real.players[1 - seat].rack.length);
-  assert.equal(v.turn === 0, real.turn === seat);
-}
-
-t("word board: a whole game between two people, each seeing only their own letters", async () => {
-  const w = world();
-  const { code, people } = await setUp(w, "wordboard");
-  let turns = 0;
-  for (; turns < 200; turns++) {
-    const g = await w.store.getGame(code);
-    assert.equal(g.deadline, null, "no time limit");
-    people.forEach((p, i) => checkBoardView(view(p), g.t, i));
-    if (g.t.over) break;
-    const p = people[g.t.turn];
-    await p.do({ op: "act", action: W.decide(view(p), 0, dict, "medium") });
-    assert.deepEqual(errors(p), []);
-  }
-  const v = view(people[0]);
-  assert.ok(v.over && turns > 10);
-  assert.deepEqual(view(people[1]).players.map((p) => p.score), v.players.map((p) => p.score).reverse());
-  const firstTurn = v.log[0].player;
-  for (const p of people) await p.do({ op: "next" });
-  assert.equal(view(people[0]).gameNo, 2);
-  assert.equal(view(people[0]).turn, 1 - firstTurn, "take turns going first");
-});
-
-t("word board: bad moves are refused; a word that isn't listed can be played anyway, and is marked", async () => {
-  const w = world();
-  const { code, people } = await setUp(w, "wordboard");
-  const g = await w.store.getGame(code);
-  const p = people[g.t.turn], q = people[1 - g.t.turn];
-  g.t.players[p.seat].rack = ["x", "q", "a", "t", "?", "e", "s"];
-  await w.store.putGame(g, g.version);
-  const at = (l, k) => ({ at: W.CENTER + k, l });
-  await q.do({ op: "act", action: { type: "pass" } });
-  assert.equal(q.dev.last().code, "turn");
-  for (const action of [{ type: "play", tiles: [] }, { type: "play", tiles: [{ at: 999, l: "a" }, at("t", 1)] }, { type: "play", tiles: [{ at: 1.5, l: "a" }] },
-    { type: "play", tiles: [at("?", 0), at("t", 1)] }, { type: "play", tiles: [at("z", 0), at("a", 1)] , anyway: true }, { type: "play", tiles: [null] },
-    { type: "play", tiles: [at("x", 0), at("q", 1)] }, { type: "swap", letters: [] }, { type: "swap", letters: ["z"] }, { type: "win" }]) {
-    await p.do({ op: "act", action });
-    assert.equal(p.dev.last().op, "error", JSON.stringify(action));
-    assert.equal(p.dev.last().code, "move", JSON.stringify(p.dev.last()));
-  }
-  assert.equal((await w.store.getGame(code)).t.log.length, 0);
-  await p.do({ op: "act", action: { type: "play", tiles: [at("x", 0), at("q", 1)], anyway: true } });
-  assert.deepEqual(view(q).log[0].unlisted, ["xq"]);
-  assert.equal(view(q).log[0].player, 1);
-  assert.equal(view(p).log[0].player, 0);
-});
-
-t("word board: days between moves are fine, and leaving lets the friend play on", async () => {
-  const w = world();
-  const { code, people } = await setUp(w, "wordboard");
-  const g = await w.store.getGame(code);
-  assert.ok(g.expires - g.updated / 1000 > 13 * 24 * 3600);
-  const p = people[g.t.turn], q = people[1 - g.t.turn];
-  w.advance(3 * 24 * 3600 * 1000);
-  await q.do({ op: "tick" });
-  assert.equal((await w.store.getGame(code)).t.log.length, 0, "nobody is hurried");
-  await p.do({ op: "resume" });
-  assert.equal((await w.store.getGame(code)).deadline, null);
-  // The one whose turn it is leaves: the computer moves for them straight away.
-  await p.do({ op: "leave" });
-  assert.equal(view(q).log.length, 1);
-  assert.equal(view(q).turn, 0);
-  assert.equal(q.dev.last("lobby").lobby.seats[p.seat].left, true);
-  await q.do({ op: "act", action: W.decide(view(q), 0, dict, "medium") });
-  assert.equal(view(q).log.length, 3);
-  // The last one out doesn't set the computer playing itself.
-  await q.do({ op: "leave" });
-  assert.equal((await w.store.getGame(code)).t.log.length, 3);
-});
-
 /* ----- Reversi and Mancala ----- */
 const BOARDS = { reversi: require("../../../reversi/engine.js"), mancala: require("../../../mancala/engine.js") };
 for (const [id, R] of Object.entries(BOARDS)) {
@@ -296,9 +215,9 @@ t("an invitation works only in its own game", async () => {
   const w = world();
   const a = w.device("a"), b = w.device("b");
   await a.send({ op: "create", name: "Rama", game: "cribbage" });
-  await b.send({ op: "join", code: a.last("joined").code, name: "Pal", game: "wordboard" });
+  await b.send({ op: "join", code: a.last("joined").code, name: "Pal", game: "mancala" });
   assert.equal(b.last("error").code, "wronggame");
-  assert.deepEqual(Object.keys(KINDS), ["poker", "hearts", "spades", "cribbage", "wordboard", "reversi", "mancala"]);
+  assert.deepEqual(Object.keys(KINDS), ["poker", "hearts", "spades", "cribbage", "reversi", "mancala"]);
 });
 
 (async () => {

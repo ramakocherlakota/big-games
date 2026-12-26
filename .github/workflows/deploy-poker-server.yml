@@ -18,9 +18,6 @@ on:
       - "shared/tricks/view.js"
       - "cribbage/engine.js"
       - "cribbage/view.js"
-      - "word-board/engine.js"
-      - "word-board/view.js"
-      - "word-board/words.js"
       - "reversi/engine.js"
       - "mancala/engine.js"
       - ".github/workflows/deploy-poker-server.yml"
@@ -48,7 +45,6 @@ jobs:
           for f in poker/test/*.test.js; do node "$f"; done
           node shared/tricks/test/tricks.test.js
           node cribbage/test/engine.test.js 100
-          node word-board/test/engine.test.js
           node reversi/test/engine.test.js rules
           node mancala/test/engine.test.js rules
       - name: Server tests

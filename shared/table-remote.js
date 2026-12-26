@@ -32,7 +32,7 @@
     const onStatus = opts.onStatus || noop, onError = opts.onError || noop;
     const WS = opts.WebSocket || root.WebSocket;
     const url = opts.url;
-    const game = opts.game;                // "poker", "hearts", "spades", "cribbage", "wordboard", "reversi" or "mancala"; none means poker
+    const game = opts.game;                // "poker", "hearts", "spades", "cribbage", "reversi" or "mancala"; none means poker
 
     let st = load("online", null);         // { code, token, seat, name } once you have a seat
     let ws = null, status = "offline", backoff = 1000, retryTimer = null, pingTimer = null;
