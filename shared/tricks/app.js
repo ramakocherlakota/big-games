@@ -287,7 +287,7 @@
         const w = handWords(e.result);
         both(w.show, w.say);
       } else if (e.type === "gameOver") {
-        both(gameOverWords(e.winners));
+        both([gameOverWords(e.winners), tooFarDown(e.winners)].filter(Boolean).join(" "));
       }
     }
     return { show: show.join(" "), say: sayIt.join(" | ") };
@@ -315,6 +315,15 @@
       return `Game over. ${list(winners.map(who))} ${winners.length > 1 ? "win" : "wins"} the game.`;
     }
     return winners.includes(ME) ? `Game over. You and ${who(partnerOf(ME))} win the game!` : `Game over. ${who(winners[0])} and ${who(winners[1])} win the game.`;
+  }
+
+  // Spades: why the game is over when nobody reached the target.
+  function tooFarDown(winners) {
+    const tb = t();
+    if (HEARTS || tb.teams.some((x) => x.score >= tb.target)) return "";
+    const lost = 1 - (winners[0] % 2);
+    const names = lost === ME % 2 ? "Your team" : `${who((ME + 1) % 4)} and ${who((ME + 3) % 4)}`;
+    return `${names} fell to minus ${-tb.teams[lost].score}. A team at minus ${-T.LOSE_AT} or below loses the game.`;
   }
 
   function handOver() {
@@ -354,6 +363,7 @@
       for (const n of m.nils) sub += ` ${who(n.player)} ${n.made ? "made" : "missed"} ${n.blind ? "blind nil" : "nil"}.`;
       if (m.bagPenalty) sub += " Ten bags: minus 100.";
       if (tb.phase !== "over") cls = m.points > 0 ? "won" : "lost";
+      else sub = `${tooFarDown(tb.winners)} ${sub}`;
     }
     return { head, sub: sub.trim(), cls };
   }
