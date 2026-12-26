@@ -6,7 +6,6 @@ no server or account.
 
 | App | What it is |
 |---|---|
-| [Word Guess](word-guess/) | Guess a hidden 4- or 5-letter word. Giant letters, spoken clues. |
 | [Word Flower](word-flower/) | Make as many words as you can from seven big letters. Spoken hints. |
 | [Gin Rummy](gin/) | Standard gin rummy against the computer. Giant cards, spoken moves, hints. |
 | [Cribbage](cribbage/) | Two-player cribbage against the computer or with a friend, to 121. Spoken counting, a pegboard. |
@@ -24,7 +23,7 @@ page that links to all of them:
 
 ```
 https://<your-github-username>.github.io/big-games/              ← home page (index.html)
-https://<your-github-username>.github.io/big-games/word-guess/   ← Word Guess
+https://<your-github-username>.github.io/big-games/word-flower/  ← Word Flower
 https://<your-github-username>.github.io/big-games/<next-app>/   ← future apps
 ```
 
@@ -36,7 +35,7 @@ offline play. A new app needs its own `sw.js`, and its name in `GAMES` in the ro
 `sw.js` clears only its own old caches, since all of them share one store.
 
 To add an app: create a new folder with its own `index.html`, and add a card for it
-to the root `index.html` (copy the Word Guess `<a class="app">` line) and a row to the
+to the root `index.html` (copy the Word Flower `<a class="app">` line) and a row to the
 table above. Each app keeps its own settings and can be added to the iPad Home Screen
 separately.
 
@@ -47,35 +46,6 @@ themes, the Atkinson Hyperlegible font, cards, buttons and panels). A new card g
 loads those first and adds its own `engine.js`, `app.js` and `style.css`; its service
 worker caches the shared files too.
 
-## Word Guess
-
-Guess the hidden word. After each guess, every letter shows whether it is in the
-right spot, somewhere else in the word, or not in the word at all.
-
-### Low-vision design
-
-- **One big row at a time.** Instead of a grid of six small rows, you see only your
-  current guess in giant letters. Past guesses are one tap away under **Guesses**.
-- **A "Known" line** under the guess sums up everything learned so far, so you never
-  have to scan old guesses: letters already placed, plus "Also in word" letters.
-- **Shape, not just color:** right spot = green **square** with ✓; in the word but
-  wrong spot = orange **circle** with ↔; not in the word = dim, dashed outline with ✕.
-  Green vs. orange is used because macular degeneration often weakens blue/yellow
-  discrimination first.
-- **Everything can be spoken.** Each tapped letter is said aloud ("B, as in ball"),
-  results are read after each guess, **Clues** reads a full summary ("The first
-  letter is C. The word also has R, but not in the third or fifth spot…"), and
-  tapping any letter tile on screen says what it is.
-- **High contrast** themes (yellow on black by default, also white on black and black
-  on white), two size settings, and the
-  [Atkinson Hyperlegible](https://brailleinstitute.org/freefont) font, designed by
-  the Braille Institute for low-vision readers.
-- **Large keys** in QWERTY order (or A-B-C), the same place every time.
-- **No timers, gentle mistakes.** Made-up words don't use up a guess; you can turn
-  off the real-word check or the guess limit entirely.
-- **Works offline** once loaded, and remembers the game in progress, settings and
-  win streak on the device.
-
 ## Word Flower
 
 Seven letters are arranged as a flower: one in the middle and six around it. Make
@@ -84,7 +54,7 @@ be reused. Four-letter words score 1 point, longer words 1 point per letter, and
 word that uses all seven letters scores 7 extra. Each puzzle has 20 to 45 familiar
 answer words; any other real word is accepted as a "bonus word".
 
-Low-vision design (same themes, sizes, font and speech settings as Word Guess):
+Low-vision design (the same themes, sizes, font and speech settings as the other games):
 
 - **Seven giant round letter buttons in fixed places.** The middle letter is solid
   (inverted colors) with a ring, so it stands out without relying on color. The six
@@ -518,23 +488,6 @@ deck order.
 feeding the opponent was tried and played no better than Medium over thousands of hands,
 so it was left out; a genuinely stronger player would need to look ahead.
 
-### How lucky was I?
-
-After a five-letter game, **How lucky was I?** rates each guess with the same service
-as [Wordle Luck](https://github.com/ramakocherlakota/wordle-luck): for each guess it
-shows how many possible words were left, how many that guess leaves on average, a
-plain verdict (Lucky / About average / Unlucky, at ±0.5 bits) and the same luck score
-Wordle Luck shows. It's read aloud too. Results are saved with the game.
-
-To make every game ratable, Word Guess's five-letter answers are limited to Wordle
-Luck's plausible-answer list and its allowed guesses are exactly Wordle's guess list
-(copies in `tools/wordle-lists/`). The button is hidden for four-letter games and when
-"accept anything" let in a word Wordle doesn't accept.
-
-The page calls `https://luck.ramakocherlakota.net/service` from
-`ramakocherlakota.github.io`, so that endpoint must send CORS headers allowing this
-origin.
-
 ### Setting it up on an iPad
 
 These steps apply to every game; each one gets its own Home Screen icon.
@@ -571,12 +524,4 @@ token it shows AWS, so after another rename, add the new name there and run
 `amd-apps` holds: pages that forward old links to the same place here.
 
 To try it locally: `python3 -m http.server` in the repo root, then open
-http://localhost:8000/word-guess/.
-
-### Word lists
-
-`word-guess/words.js` is generated by `tools/build_words.py`. Answers are about
-1,400 five-letter and 1,050 four-letter common, familiar words (no names, slang, rude
-or grim words; see `tools/blocklist.txt`). Any real dictionary word is accepted as
-a guess. To ban a word from being an answer, add it to the blocklist and rerun the
-script.
+http://localhost:8000/.
