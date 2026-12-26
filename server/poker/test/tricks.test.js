@@ -191,8 +191,8 @@ t("spades blind nil with friends: hidden cards, the choice, the swap; switched o
   await people[0].dev.send({ op: "act", code, token: people[0].token, action: { type: "blind", blind: true } });
   assert.equal(latestView(people[0].dev).players[0].hand.length, 13);
   await people[1].dev.send({ op: "act", code, token: people[1].token, action: { type: "blind", blind: true } });
-  assert.equal(people[1].dev.last().code, "move", "only one blind nil per team");
-  await people[1].dev.send({ op: "act", code, token: people[1].token, action: { type: "blind", blind: false } });
+  assert.notEqual(latestView(people[1].dev).phase, "blind", "only one blind nil per team: the partner isn't asked");
+  assert.equal(latestView(people[1].dev).players[2].blind, false);
   // Bidding: the blind nil bidder is skipped; then the two partners swap.
   for (let k = 0; k < 10; k++) {
     v = latestView(people[1].dev);
@@ -210,6 +210,19 @@ t("spades blind nil with friends: hidden cards, the choice, the swap; switched o
   const end = await playOn(w, code, people, 1);
   assert.equal(end.result.teams[0].nils[0].blind, true);
   checkPrivacy(people);
+  // With a computer partner, the person decides first.
+  const w3 = world();
+  const s3 = await setUp(w3, "spades", 0, {});
+  await playOn(w3, s3.code, s3.people, 1);
+  const g3 = await w3.store.getGame(s3.code);
+  g3.t.teams[0].score = 0; g3.t.teams[1].score = 250;
+  await w3.store.putGame(g3, g3.version);
+  const solo = s3.people[0];
+  await solo.dev.send({ op: "next", code: s3.code, token: solo.token });
+  assert.equal(latestView(solo.dev).phase, "blind");
+  assert.deepEqual(T.pending(latestView(solo.dev)), [0, 2], "the computer partner waits");
+  await solo.dev.send({ op: "act", code: s3.code, token: solo.token, action: { type: "blind", blind: false } });
+  assert.equal(latestView(solo.dev).players[2].blind, true, "then it may bid blind nil itself");
   // A host who switches blind nil off never sees it offered.
   const w2 = world();
   const s2 = await setUp(w2, "spades", 0, { blindNil: false });

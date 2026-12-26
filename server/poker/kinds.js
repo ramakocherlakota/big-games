@@ -9,6 +9,7 @@
      turnTimes    how many times the usual minute each move gets
      untimed      moves have no time limit at all
      nextMs       how long the others get after someone taps "Next hand"
+     pendingComputers(t, isPerson)  which computer seats may move now, if some must wait for a person
      options(x)   what the person starting a table may choose, made safe (game.options)
      expireS      how long a game nobody touches is kept */
 "use strict";
@@ -69,6 +70,7 @@ function trickKind(id, title) {
     startHand: (t, random) => T.startHand(t, random),
     handDone: (t) => T.isOver(t),
     pending: (t) => T.pending(t),
+    pendingComputers: (t, isPerson) => T.pendingComputers(t, isPerson),
     computerMove(game, i, random) { T.act(game.t, i, TAI.decide(game.t, i, random)); },
     // Someone who's away or out of time plays as the computer would.
     autoMove(game, i) { T.act(game.t, i, TAI.decide(game.t, i)); },

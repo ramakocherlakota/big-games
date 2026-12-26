@@ -320,8 +320,9 @@ trick. You play against three computer players (Rose, Hank and Mae), or with fri
   team to 500 (or 300 or 200) wins; a team at −200 loses.
   **Blind nil**: when your team is 100 or more behind, you decide before seeing your cards
   (they stay face down: *Look at my cards* or *Bid blind nil*). It's ±200; after the bidding
-  the blind nil bidder and their partner each give the other 2 cards. One per team; Menu →
-  Blind nil turns it off. The computer players only go blind when 200 behind or when the
+  the blind nil bidder and their partner each give the other 2 cards. One per team: a
+  computer partner lets you decide first, and once one of you bids it the other isn't asked.
+  Menu → Blind nil turns it off. The computer players only go blind when 200 behind or when the
   other team is close to winning, deciding from the score alone (they never peek).
   When their partner bids nil they cover it: they lead high cards (sure winners first, or a
   suit the nil bidder is out of) and win tricks high when the nil bidder plays after them.

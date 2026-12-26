@@ -31,7 +31,7 @@
     function others(frames) {
       const t = st.t;
       for (let guard = 0; guard < 200; guard++) {
-        const who = T.pending(t).filter((i) => i !== SEAT);
+        const who = T.pendingComputers(t, (i) => i === SEAT);
         if (!who.length) break;
         T.act(t, who[0], AI.decide(t, who[0], random));
         frames.push(frame());

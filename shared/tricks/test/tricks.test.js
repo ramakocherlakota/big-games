@@ -193,9 +193,9 @@ t("Spades blind nil: offered only when 100 behind, cards hidden until decided, Â
   assert.throws(() => T.act(tb, 0, { type: "blind", blind: true }));
   T.act(tb, 1, { type: "blind", blind: true });
   assert.equal(V.view(tb, 1).players[1].hand.length, 13, "decided: the cards show");
-  assert.throws(() => T.act(tb, 3, { type: "blind", blind: true }), /partner already/);
-  T.act(tb, 3, { type: "blind", blind: false });
-  assert.equal(tb.phase, "bid");
+  assert.equal(tb.phase, "bid", "one blind nil per team: the partner isn't asked");
+  assert.equal(tb.players[3].blind, false);
+  assert.equal(V.view(tb, 3).players[3].hand.length, 13);
   assert.equal(tb.players[1].bid, 0);
   while (tb.phase === "bid") { const i = T.pending(tb)[0]; assert.notEqual(i, 1, "a blind nil bidder isn't asked again"); T.act(tb, i, AI.decide(tb, i)); }
   assert.equal(tb.phase, "swap");
@@ -217,6 +217,20 @@ t("Spades blind nil: offered only when 100 behind, cards hidden until decided, Â
   const other = tb.players[3].taken, p3 = tb.players[3].bid;
   const contract = other >= p3 ? 10 * p3 + (other - p3) : -10 * p3;
   assert.equal(tb.result.teams[1].points, (nil.made ? 200 : -200) + nil.taken + contract - 100 * tb.result.teams[1].bagPenalty);
+  // Against the computer, you decide before your computer partner does.
+  for (const yes of [true, false]) {
+    let saved = null, seen = [];
+    const table = Local.create({ game: "spades", load: () => saved, save: (k, v) => { saved = v; }, opponents: four().slice(1), onFrames: (f) => { seen = f; }, random: rnd });
+    table.newGame({});
+    saved.t.phase = "done"; saved.t.teams[0].score = 0; saved.t.teams[1].score = 250;   // far enough behind for Hank to want it
+    table.nextHand();
+    assert.equal(table.current().phase, "blind");
+    assert.deepEqual(T.pending(table.current()), [0, 2], "Hank waits for you");
+    table.act({ type: "blind", blind: yes });
+    assert.equal(table.current().players[2].blind, !yes, yes ? "Hank isn't asked" : "then Hank may bid it");
+    assert.notEqual(table.current().phase, "blind");
+    assert.ok(seen.length);
+  }
   // Switched off: never offered.
   const off = T.newTable(four(), { game: "spades", blindNil: false });
   off.phase = "done"; off.teams[0].score = 300;

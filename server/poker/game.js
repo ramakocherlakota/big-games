@@ -180,7 +180,8 @@ function carryOn(game, rec, now, waitingBefore) {
   const t = game.t;
   let moves = rec.frames[Object.keys(rec.frames)[0]].length;
   for (let guard = 0; guard < 500 && !kind.handDone(t); guard++) {
-    const i = kind.pending(t).find((k) => game.seats[k].kind === "computer" || game.seats[k].away);
+    const isPerson = (k) => game.seats[k].kind !== "computer" && !game.seats[k].away;
+    const i = kind.pendingComputers ? kind.pendingComputers(t, isPerson)[0] : kind.pending(t).find((k) => !isPerson(k));
     if (i === undefined) break;
     if (game.seats[i].kind === "computer") kind.computerMove(game, i, random);
     else kind.autoMove(game, i);

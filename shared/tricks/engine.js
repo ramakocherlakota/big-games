@@ -27,7 +27,8 @@
    Blind nil (Spades): a player whose team is behind by 100 or more may bid nil
    before looking at their cards. It scores 200 if they take no tricks, minus 200 if
    they take any. After the bidding, the blind nil bidder and their partner each give
-   the other 2 cards. */
+   the other 2 cards. Only one player on a team can bid it: once one does, the other
+   isn't asked. */
 (function (root) {
   "use strict";
   const isNode = typeof module !== "undefined" && module.exports;
@@ -151,6 +152,14 @@
     return [];
   }
 
+  /* The computer's seats that may act now; isPerson(i) says who's a person playing.
+     A computer partner lets the person decide on blind nil first, since only one of
+     them can bid it. */
+  function pendingComputers(t, isPerson) {
+    return pending(t).filter((i) => !isPerson(i)
+      && !(t.phase === "blind" && isPerson(partner(i)) && t.players[partner(i)].blind === null));
+  }
+
   // The cards seat i may play now.
   function legal(t, i) {
     const hand = t.players[i].hand;
@@ -222,6 +231,8 @@
       if (yes && t.players[partner(i)].blind) throw new Error("Your partner already bid blind nil.");
       p.blind = yes;
       t.events.push({ type: "blind", player: i, blind: yes });
+      // Only one player on a team can, so there's nothing left for the partner to decide.
+      if (yes && t.players[partner(i)].blind === null) t.players[partner(i)].blind = false;
       if (pending(t).length === 0) beginBidding(t);
       return;
     }
@@ -355,7 +366,7 @@
   const api = {
     SPADES, HEARTS, DIAMONDS, CLUBS, QS, TWO_C, DIRS, DIR_OFFSET, TARGETS, LOSE_AT, BLIND_BEHIND, SUIT_ORDER,
     hi, byHand, cardPoints, team, partner, isOver, mayBlind,
-    newTable, startHand, pending, legal, whyNot, winningPlay, act,
+    newTable, startHand, pending, pendingComputers, legal, whyNot, winningPlay, act,
   };
   if (isNode) module.exports = api;
   else root.Tricks = api;
