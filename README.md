@@ -479,6 +479,8 @@ Low-vision design (same themes, sizes, font and speech settings as the word game
 - **Hold a card to see it big**: pressing and holding any card in the hand, or the
   discard pile, shows a large copy above the finger; letting go or starting to drag hides
   it. Looking at the discard this way doesn't take it; a quick tap or the button does.
+  All the card games work this way (`shared/ui.js`): a tap does what the card does, and a
+  hold (0.4 seconds) only shows the card and says its name.
 - **On phones** the cards are laid out about four to a row instead of six, so each is much
   bigger; finished melds are drawn smaller so the loose cards stay large. The message box
   starts hidden there: **💬 What's happening?** shows it and reads it out (the choice is

@@ -149,6 +149,9 @@
     }
 
     // ---------- Holding a card shows a big copy of it ----------
+    /* A tap does whatever the card does (choose it, draw it...). Holding it only
+       looks: the big copy shows, its name is said, and letting go does nothing else. */
+    const HOLD_MS = 400;
     let zoomTimer = null;
     let zoomed = false;   // did the latest press on a card show the big copy?
     function showZoom(c, el) {
@@ -156,6 +159,7 @@
       zoomed = false;
       zoomTimer = setTimeout(() => {
         zoomed = true;
+        if (settings.speakCards) speak(Cards.cardName(c));
         let z = document.getElementById("zoom");
         if (!z) {
           z = document.createElement("div");
@@ -174,16 +178,22 @@
         if (top < 8) top = Math.min(root.innerHeight - zh - 8, r.bottom + 16);
         z.style.left = left + "px";
         z.style.top = Math.max(8, top) + "px";
-      }, 140);
+      }, HOLD_MS);
     }
     function hideZoom() {
       clearTimeout(zoomTimer);
       const z = document.getElementById("zoom");
       if (z) z.hidden = true;
     }
-    // For click handlers: was this click the end of a press that showed the big copy?
-    // (A click from the keyboard has no press, so it never counts.)
-    const endedZoom = (e) => zoomed && e.detail !== 0;
+    // The click that ends such a hold never reaches the game. (A click from the
+    // keyboard has no press, so it always counts.)
+    root.addEventListener("pointerdown", () => { zoomed = false; }, true);
+    root.addEventListener("click", (e) => {
+      if (!zoomed || e.detail === 0) return;
+      zoomed = false;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }, true);
     root.addEventListener("pointerup", hideZoom);
     root.addEventListener("pointercancel", hideZoom);
     root.addEventListener("scroll", hideZoom, true);
@@ -288,7 +298,7 @@
     return {
       settings, defaults, load, save,
       speak, stopSpeech, initVoices,
-      cardEl, showZoom, hideZoom, endedZoom,
+      cardEl, showZoom, hideZoom,
       openPanel, closePanels, showHelp,
       applySettings, wireChoices, registerServiceWorker,
     };
