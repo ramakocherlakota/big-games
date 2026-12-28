@@ -210,7 +210,8 @@
       $("btn-prev").disabled = $("btn-next").disabled = !list.length;
       const go = $("btn-go"), waiting = asked || friends.asked();
       go.className = "act" + (mine && pick === null ? "" : mine || (G.s.over && !waiting) ? " go" : " info");
-      go.disabled = mine && pick === null;
+      // Not really disabled: its words can still be held to see them big.
+      go.setAttribute("aria-disabled", String(mine && pick === null));
       go.textContent = shown ? "Skip" : G.s.over ? (waiting ? friends.waiting() : "New game") : !mine ? (friends.offline() ? "Reconnecting…" : sending ? "Sending…" : friends.online ? friends.waiting() : `${who(G.s.turn)} is thinking…`) : pick === null ? o.choose : o.look(G.s, pick, who).button;
       fit(go);
       $("btn-prev").hidden = $("btn-next").hidden = G.s.over && !shown;

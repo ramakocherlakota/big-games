@@ -153,10 +153,13 @@
        looks: the big copy shows, its name is said, and letting go does nothing else. */
     const HOLD_MS = 400;
     let zoomTimer = null;
+    let cardPressed = false;   // is a card being pressed? (then its words aren't shown too)
+    root.addEventListener("pointerdown", () => { cardPressed = false; }, true);
     let zoomed = false;   // did the latest press on a card show the big copy?
     // extras (optional) gives more elements to put on the big copy.
     function showZoom(c, el, extras) {
       clearTimeout(zoomTimer);
+      cardPressed = true;
       zoomed = false;
       zoomTimer = setTimeout(() => {
         zoomed = true;
@@ -214,6 +217,7 @@
     // How to play: shown on screen in large type as well as read aloud, so the
     // button visibly does something even when the sound is off.
     function showHelp(text) {
+      text += " | Hold any button or message with your finger to see it very big and hear it.";
       let panel = document.getElementById("panel-help");
       if (!panel) {
         panel = document.createElement("div");
@@ -295,6 +299,11 @@
         navigator.serviceWorker.register("sw.js").catch(() => {});
         navigator.serviceWorker.register("../sw.js").catch(() => {});     // the page with all the games
       }
+    }
+
+    // ---------- Holding a button or message shows its words big, and says them ----------
+    if (root.HoldText) {
+      root.HoldText.install({ speak: (text) => speak(Cards.speakable(text)), busy: () => cardPressed, skip: opts.noHold });
     }
 
     return {

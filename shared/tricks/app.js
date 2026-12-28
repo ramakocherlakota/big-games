@@ -642,6 +642,9 @@
       // as someone plays still reaches the box.
       const seat = $("seat-" + PLACE[k]);
       seat.className = "seat seat-" + PLACE[k];
+      // Held: who it is and their numbers.
+      seat.dataset.hold = `${mine ? "You" : p.name}\n` + (HEARTS ? `Tricks: ${p.taken}\nPoints: ${p.points}`
+        : p.blind && p.bid === null ? "Bidding blind nil" : p.bid === null ? "No bid yet" : `Bid: ${p.blind ? "blind nil" : bidWord(p)}\nWon: ${p.taken}`);
       const parts = [];
       const turn = !over() && T.pending(tb).includes(i) && !(choosing(tb) && p.picked);
       if (turn) seat.classList.add("turn");

@@ -1,8 +1,8 @@
 // Offline support: the app's files are saved so it works without internet.
-const CACHE = "hearts-v6";
+const CACHE = "hearts-v7";
 const FILES = [
   "./", "../icons/icon.svg", "index.html", "manifest.webmanifest", "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png",
-  "../shared/cards.css", "../shared/cards.js", "../shared/ui.js", "../shared/table-remote.js", "../shared/online-config.js",
+  "../shared/cards.css", "../shared/cards.js", "../shared/ui.js", "../shared/hold.js", "../shared/table-remote.js", "../shared/online-config.js",
   "../shared/tricks/style.css", "../shared/tricks/engine.js", "../shared/tricks/ai.js", "../shared/tricks/view.js",
   "../shared/tricks/table-local.js", "../shared/tricks/app.js",
   "../shared/fonts/atkinson-hyperlegible-latin-400-normal.woff2",

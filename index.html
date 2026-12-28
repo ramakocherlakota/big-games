@@ -27,8 +27,8 @@
     ol, ul { margin: 0 0 16px; padding-left: 1.4em; }
     li { margin-bottom: 12px; }
     .intro, .help { max-width: 900px; margin: 0 auto; overflow-wrap: break-word; }
-    .intro { margin-bottom: 32px; }
-    .help { margin-top: 56px; padding-top: 32px; border-top: 4px solid var(--line); }
+    .intro { margin-top: 40px; }
+    .help { margin-top: 32px; padding-top: 32px; border-top: 4px solid var(--line); }
     a.jump { display: block; padding: 18px 24px; border: 4px solid var(--fg); border-radius: 24px;
       color: inherit; text-align: center; text-decoration: none; font-size: clamp(26px, 4.4vw, 42px); }
     .address { margin-top: 16px; }
@@ -42,13 +42,7 @@
   </style>
 </head>
 <body>
-  <header class="intro">
-    <h1>Big Games</h1>
-    <p>Free card and board games for people with low vision. Big cards, big print, and a
-      voice that reads the game to you.</p>
-    <p>Tap a game to start. There is nothing to buy and no account to make.</p>
-    <a class="jump" href="#help">Help with iPad and VoiceOver</a>
-  </header>
+  <h1>Big Games</h1>
   <main>
   <nav class="apps" aria-label="Games">
     <a class="app" href="reversi/"><img src="reversi/icon-512.png" alt="">Reversi</a>
@@ -59,12 +53,19 @@
     <a class="app" href="hearts/"><img src="hearts/icon-512.png" alt="">Hearts</a>
     <a class="app" href="spades/"><img src="spades/icon-512.png" alt="">Spades</a>
   </nav>
+  <section class="intro">
+    <p>Free card and board games for people with low vision. Big cards, big print, and a
+      voice that reads the game to you.</p>
+    <p>Tap a game to start. There is nothing to buy and no account to make.</p>
+  </section>
   <section class="help" aria-labelledby="help">
     <h2 id="help" tabindex="-1">Help</h2>
 
     <h3>Starting a game</h3>
     <p>Each game has a <b>Menu</b> button at the top. There you can hear how to play, change the
       colors, and choose how much is read aloud.</p>
+    <p>If something is hard to read, <b>hold your finger on it</b>. Cards, buttons and messages
+      show very big and are read aloud while you hold.</p>
     <p>The Big Games picture at the top left of every game brings you back to this page.</p>
 
     <h3>Put Big Games on your iPad</h3>

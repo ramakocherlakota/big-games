@@ -1,6 +1,6 @@
 // Offline support for the home page (index.html). Each game has its own sw.js, which takes
 // care of everything in the game's folder.
-const CACHE = "big-games-home-v4";
+const CACHE = "big-games-home-v5";
 const GAMES = ["reversi", "mancala", "gin", "cribbage", "poker", "hearts", "spades"];
 const FILES = [
   "./", "index.html", "manifest.webmanifest",
