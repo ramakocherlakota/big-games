@@ -11,11 +11,12 @@
   "use strict";
   const HOLD_MS = 500;
   const TARGETS = "button, [role=button], [data-hold], p, li, h1, h2, h3, th, td, label, .hold";
-  const SKIP = "input, select, textarea, a, .lobby-link, .card:not(.back), [role=application]";
+  const SKIP = "input, select, textarea, a:not([data-hold]), .lobby-link, .card:not(.back), [role=application]";
   // The pictures on buttons (not the card suits), left out when the words are said.
   const PICTURES = /(?![\u2660\u2663\u2665\u2666])[\p{Extended_Pictographic}\u25A0-\u25FF\u2190-\u21FF\u27F0-\u27FF\u232B\u2713\uFE0F]/gu;
   const STYLE = `
     button, [role=button], p, li, h1, h2, h3, th, td, label { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    a[data-hold], a[data-hold] * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
     #hold-text { position: fixed; z-index: 60; pointer-events: none; box-sizing: border-box; width: max-content; max-width: calc(100vw - 16px);
       padding: 0.3em 0.45em; background: var(--bg, #000); color: var(--fg, #ffe600); border: 6px solid var(--line, #ffe600); border-radius: 20px;
       box-shadow: 0 0 0 6px var(--bg, #000), 0 12px 40px rgba(0, 0, 0, 0.7);
@@ -89,6 +90,8 @@
     root.addEventListener("scroll", () => { if (start) hide(); }, true);
     // Android's own menu for a long press.
     root.addEventListener("contextmenu", (e) => { if (start) e.preventDefault(); });
+    // A link would be dragged instead of held.
+    root.addEventListener("dragstart", (e) => { if (start) e.preventDefault(); });
     // The click that ends a hold never reaches the game. (One from the keyboard always does.)
     root.addEventListener("click", (e) => {
       if (!shown || e.detail === 0) return;

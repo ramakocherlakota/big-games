@@ -463,7 +463,7 @@ Low-vision design:
 - **Hold anything else to read it big**: in every game, holding a button or a message for half
   a second shows its words very big and says them; letting go does nothing else
   (`shared/hold.js`). Single letters, the squares of a board and
-  links are left out. `data-hold` on an element gives other words to show.
+  ordinary links are left out (the button back to all the games is not). `data-hold` on an element gives other words to show.
 - **On phones** the cards are laid out about four to a row instead of six, so each is much
   bigger; finished melds are drawn smaller so the loose cards stay large. The message box
   starts hidden there: **💬 What's happening?** shows it and reads it out (the choice is
