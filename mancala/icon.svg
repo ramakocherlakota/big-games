@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#000"/>
+  <rect x="28" y="116" width="456" height="280" rx="70" fill="#1d1d1d" stroke="#ffe600" stroke-width="12"/>
+  <g fill="#000" stroke="#7a7a7a" stroke-width="8">
+    <circle cx="136" cy="196" r="52"/><circle cx="256" cy="196" r="52"/><circle cx="376" cy="196" r="52"/>
+    <circle cx="136" cy="318" r="52"/><circle cx="256" cy="318" r="52"/><circle cx="376" cy="318" r="52"/>
+  </g>
+  <g fill="#ffffff"><circle cx="118" cy="196" r="15"/><circle cx="156" cy="196" r="15"/><circle cx="256" cy="176" r="15"/><circle cx="238" cy="210" r="15"/><circle cx="275" cy="210" r="15"/><circle cx="376" cy="196" r="15"/></g>
+  <g fill="#ffe600"><circle cx="136" cy="298" r="15"/><circle cx="118" cy="332" r="15"/><circle cx="155" cy="332" r="15"/><circle cx="238" cy="318" r="15"/><circle cx="276" cy="318" r="15"/>
+    <circle cx="358" cy="300" r="15"/><circle cx="395" cy="300" r="15"/><circle cx="358" cy="337" r="15"/><circle cx="395" cy="337" r="15"/></g>
+</svg>

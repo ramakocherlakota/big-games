@@ -1,0 +1,179 @@
+/* Gin Rummy layout. Shared card-game styles are in ../shared/cards.css. */
+
+/* ---------- Sizes ----------
+   Card width is limited by the screen width (about 6 cards per row) and by height
+   (two rows of hand plus the table must fit). */
+:root {
+  --card-cap: 150px;
+  --per-row: 6.4;
+  --card-w: min(var(--card-cap), calc((100vw - 92px) / var(--per-row)), calc((100vh - 305px) / 4.07));
+  --card-h: calc(var(--card-w) * 1.38);
+  --act-h: clamp(64px, 9vh, 96px);
+}
+
+body { grid-template-rows: auto auto 1fr auto; }
+
+/* ---------- Table ---------- */
+.table {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 16px 0;
+  min-height: 0;
+}
+.piles { display: flex; gap: 14px; flex: none; }
+.pile {
+  position: relative;
+  padding: 0;
+  background: none;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+/* The deck and discard pile are a little smaller than hand cards, to leave room
+   for two full rows of hand on a sideways iPad. */
+.pile { --card-w: calc(min(var(--card-cap), calc((100vw - 92px) / var(--per-row)), calc((100vh - 305px) / 4.07)) * 0.85); }
+.pile-label { font-size: clamp(18px, 2.4vw, 26px); }
+.pile.active .card { border: 6px solid var(--line); box-shadow: 0 0 0 4px var(--bg), 0 0 0 8px var(--line); }
+.pile .empty {
+  width: var(--card-w);
+  height: calc(var(--card-w) * 1.38);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px dashed var(--soft-line);
+  border-radius: 12px;
+  color: var(--dim);
+  font-size: calc(var(--card-w) * 0.18);
+}
+
+/* ---------- Hand ---------- */
+.hand-area {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 16px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hand {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  gap: 14px 10px;
+  padding-top: calc(var(--card-w) * 0.14);
+}
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  border: 4px solid var(--line);
+  border-radius: 16px;
+}
+.group.loose { border: 4px dashed var(--soft-line); }
+.group.plain { border-color: transparent; padding: 6px 0; }
+
+/* Result panel */
+.result-hands { display: flex; flex-direction: column; gap: 18px; }
+.result-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 3px solid var(--soft-line);
+  padding-top: 14px;
+}
+.result-side h3 { font-size: clamp(26px, 3.4vw, 36px); }
+.result-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  --card-w: min(84px, calc((100vw - 90px) / 5));   /* at least five to a row, on a phone too */
+}
+.result-cards .group { gap: 4px; padding: 4px; }
+.result-cards .card.laid { border: 4px dotted var(--line); }
+.result-score {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  gap: 8px 28px;
+  justify-content: center;
+  font-size: clamp(26px, 3.4vw, 38px);
+  border-top: 3px solid var(--soft-line);
+  padding-top: 14px;
+}
+.result-score .head { font-weight: 400; }
+.result-buttons { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
+.result-buttons .big-btn { flex: 1 1 300px; }
+
+/* Cards played panel */
+.played-suits { display: flex; flex-direction: column; gap: 12px; }
+.played-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 80px;
+  padding: 8px 14px;
+  background: var(--key-bg);
+  border: 3px solid var(--soft-line);
+  border-radius: 14px;
+  text-align: left;
+}
+.played-row .big-suit { font-size: 84px; line-height: 1; min-width: 92px; text-align: center; }
+.played-row .ranks { font-size: clamp(28px, 4vw, 44px); letter-spacing: 0.04em; }
+.played-row.s0 .ranks { color: var(--spades); }
+.played-row.s1 .ranks { color: var(--hearts); }
+.played-row.s2 .ranks { color: var(--diamonds); }
+.played-row.s3 .ranks { color: var(--clubs); }
+.played-row.s0 .big-suit { color: var(--spades); }
+.played-row.s1 .big-suit { color: var(--hearts); }
+.played-row.s2 .big-suit { color: var(--diamonds); }
+.played-row.s3 .big-suit { color: var(--clubs); }
+.mini-cards { display: flex; flex-wrap: wrap; gap: 10px; --card-w: 84px; }
+
+/* ---------- Arranging cards ---------- */
+.hand-row { display: flex; gap: 8px; }
+.hand-row .hand-label { flex: 1 1 auto; min-width: 0; }
+.hand-row .sort-btn { flex: 0 0 auto; white-space: nowrap; }
+.card.movable { touch-action: none; }
+.card.dragging {
+  position: relative;
+  z-index: 5;
+  opacity: 0.9;
+  border: 6px solid var(--line);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+  transition: none;
+}
+.act.arrow { flex: 0 0 auto; min-width: 84px; font-size: clamp(28px, 3.6vw, 40px); }
+/* Narrow screens: the sort button goes under "Your hand" instead of beside it. */
+@media (max-width: 600px) {
+  .hand-row { flex-direction: column; }
+}
+
+/* ---------- Phones ----------
+   About four cards per row instead of six, so each card is much bigger. Finished
+   melds shrink (holding one shows it big), so the loose cards she is deciding
+   about stay large and two rows of them still fit. */
+@media (max-width: 600px) {
+  :root {
+    --phone-card: min(112px, calc((100vw - 34px) / 4.25), calc((100vh - 270px) / 4.3));
+    --card-w: var(--phone-card);
+  }
+  .group.meld, .result-cards { --card-w: calc(var(--phone-card) * 0.62); }
+  .pile { --card-w: calc(var(--phone-card) * 0.72); }
+  .table { gap: 10px; padding: 8px 10px 0; align-items: stretch; }
+  .piles { gap: 8px; }
+  .pile-label { font-size: 15px; }
+  .info { gap: 6px; }
+  .info .hand-label { font-size: 17px; padding: 4px 6px; min-height: 40px; }
+  .hand-row { flex-direction: column; gap: 6px; }
+  .message { font-size: 18px; padding: 6px 8px; }
+  .hand-area { padding: 4px 8px; }
+  .hand { gap: 8px 6px; }
+  .group { gap: 4px; padding: 4px; border-width: 3px; border-radius: 12px; }
+  .actions { padding: 6px 8px 10px; gap: 8px; }
+  .act { font-size: 20px; }
+  .act.arrow { min-width: 56px; }
+}

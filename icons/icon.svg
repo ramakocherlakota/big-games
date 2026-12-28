@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- A pair of playing cards, a spade and a heart. -->
+  <rect width="512" height="512" fill="#000"/>
+  <g transform="translate(166 246) rotate(-10)">
+    <rect x="-122" y="-180" width="244" height="360" rx="30" fill="#fff"/>
+    <path transform="translate(-34 0) scale(0.88)" d="M0 -98 C38 -60 94 -26 94 26 C94 58 70 76 46 76 C32 76 20 70 12 60 C14 78 22 92 36 102 H-36 C-22 92 -14 78 -12 60 C-20 70 -32 76 -46 76 C-70 76 -94 58 -94 26 C-94 -26 -38 -60 0 -98 Z" fill="#000"/>
+  </g>
+  <g transform="translate(346 270) rotate(10)">
+    <rect x="-130" y="-188" width="260" height="376" rx="38" fill="#fff" stroke="#000" stroke-width="16"/>
+    <path transform="scale(1.12)" d="M0 92 C-38 56 -92 20 -92 -32 C-92 -66 -68 -88 -40 -88 C-22 -88 -8 -78 0 -60 C8 -78 22 -88 40 -88 C68 -88 92 -66 92 -32 C92 20 38 56 0 92 Z" fill="#e8141c"/>
+  </g>
+</svg>

@@ -1,0 +1,410 @@
+/* Texas Hold'em layout. Shared card-game styles are in ../shared/cards.css. */
+
+/* ---------- Sizes ----------
+   Board cards: five across the middle; your two cards a quarter bigger. Both are
+   limited by the height left after the top bar, players and buttons, so the board
+   row plus your row always fit. */
+:root {
+  --board-w: min(120px, calc((100vw - 300px) / 5.4), calc((100vh - 340px) / 3.1));
+  --hole-w: min(150px, calc(var(--board-w) * 1.25));
+  --act-h: clamp(64px, 9vh, 96px);
+}
+
+/* Upright tablets: the message box wraps under the board, so the board gets the full
+   width, and there's height to spare for bigger cards. */
+@media (max-aspect-ratio: 1/1) and (min-width: 601px) {
+  :root {
+    --board-w: min(140px, calc((100vw - 70px) / 5.4), calc((100vh - 400px) / 3.1));
+    --hole-w: min(180px, calc(var(--board-w) * 1.3));
+  }
+}
+
+body {
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "top" "seats" "middle" "me" "actions";
+}
+.topbar { grid-area: top; }
+.seats { grid-area: seats; }
+.middle { grid-area: middle; }
+.me { grid-area: me; }
+.actions { grid-area: actions; }
+
+/* ---------- The other players ---------- */
+.seats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 16px 0;
+}
+.seat {
+  flex: 1 1 150px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--key-bg);
+  border: 3px solid var(--soft-line);
+  border-radius: 14px;
+  text-align: left;
+  position: relative;
+}
+.seat.turn { border: 5px solid var(--line); }
+.seat.folded { opacity: 0.45; }
+.seat.winner { border: 5px solid var(--good); }
+/* Two compact lines: name and chips; then style or last action. */
+.seat-text {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  column-gap: 10px;
+  row-gap: 0;
+}
+.seat-name { grid-column: 1; grid-row: 1; }
+.seat-chips { grid-column: 2; grid-row: 1; align-self: baseline; }
+.seat-act { grid-column: 1 / span 2; grid-row: 2; }
+.seat-style { grid-column: 1 / span 2; grid-row: 3; }
+.seat-name { font-size: clamp(20px, 2.6vw, 30px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat-style { font-size: clamp(14px, 1.6vw, 18px); font-weight: 400; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat-chips { font-size: clamp(18px, 2.2vw, 26px); font-weight: 400; }
+.seat-act { font-size: clamp(18px, 2.2vw, 26px); }
+.seat-cards { --card-w: clamp(30px, 4vw, 48px); display: flex; gap: 3px; flex: none; }
+.seat-cards .card { border-width: 2px; border-radius: 6px; }
+.seat.shown .seat-cards { --card-w: clamp(44px, 5.4vw, 64px); }
+.dealer {
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 15px;
+  white-space: nowrap;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 18px;
+}
+
+/* ---------- Board and pot ---------- */
+.middle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 16px;
+  padding: 10px 16px 0;
+}
+.board { --card-w: var(--board-w); display: flex; gap: 8px; }
+.board .slot {
+  width: var(--card-w);
+  height: calc(var(--card-w) * 1.38);
+  border: 3px dashed var(--soft-line);
+  border-radius: 12px;
+}
+.card.best { border: 5px solid var(--good); }
+.pot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 16px;
+  background: var(--key-bg);
+  border: 4px solid var(--line);
+  border-radius: 18px;
+  font-size: clamp(30px, 4.4vw, 56px);
+  line-height: 1.05;
+}
+.pot small { font-size: 0.42em; font-weight: 400; }
+.pot .pot-bet { font-size: max(0.4em, 18px); font-weight: 700; }
+
+/* ---------- Message box: beside the board when there's room, else below ---------- */
+.info-row { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 8px; align-self: stretch; }
+.info-row .info-btn { flex: 1 1 auto; }
+.info-btns { display: flex; flex-wrap: wrap; gap: 8px; flex: none; }
+.info-row .message {
+  min-height: 2.6em;
+  max-height: calc(var(--board-w) * 1.38 - 46px);   /* never taller than the board row */
+  overflow-y: auto;
+  align-items: flex-start;
+  font-size: clamp(20px, 2.4vw, 30px);
+}
+
+/* ---------- You ---------- */
+.me {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 10px 16px;
+  min-height: 0;
+}
+.hole { --card-w: var(--hole-w); display: flex; gap: 10px; flex: none; position: relative; }
+.hole .dealer { top: -12px; right: -10px; min-width: 40px; height: 36px; border-radius: 18px; font-size: 22px; padding: 0 10px; z-index: 2; }
+.me-info { min-width: 0; display: flex; flex-direction: column; gap: 8px; max-width: 520px; }
+.best-hand {
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: clamp(24px, 3.4vw, 40px);
+  line-height: 1.2;
+}
+.me-status { font-size: clamp(20px, 2.6vw, 30px); font-weight: 400; }
+.me.turn .hole .card { border-color: var(--line); }
+
+/* ---------- Raise panel ---------- */
+.raise-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.raise-presets .big-btn { min-height: 90px; }
+.raise-presets .big-btn small { display: block; font-size: 0.6em; font-weight: 400; }
+.raise-presets .big-btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.raise-tune { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.raise-tune .tune { min-width: 110px; font-size: 48px; }
+.raise-amount { font-size: clamp(44px, 7vw, 80px); min-width: 4ch; text-align: center; }
+
+/* ---------- Review ---------- */
+.review-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px; }
+.review-item {
+  border: 4px solid var(--soft-line);
+  border-radius: 16px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.review-item.mistake { border-color: var(--hearts); }
+.review-item.good { border-color: var(--good); }
+.review-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: clamp(24px, 3.2vw, 36px); }
+.badge-v { padding: 2px 12px; border-radius: 999px; font-size: 0.8em; }
+.badge-v.good { background: var(--good); color: var(--on-good); }
+.badge-v.ok { border: 3px solid var(--soft-line); }
+.badge-v.mistake { background: var(--hearts); color: #000; }
+.review-cards { --card-w: 52px; display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.review-cards .sep { width: 14px; }
+.review-why { margin: 0; font-weight: 400; font-size: clamp(22px, 2.8vw, 30px); line-height: 1.35; }
+
+/* ---------- Hand rankings ---------- */
+.ranks-list { display: flex; flex-direction: column; gap: 12px; }
+
+/* ---------- One player's shown cards ---------- */
+.player-body { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.player-hole { --card-w: min(190px, 38vw, 26vh); display: flex; gap: 14px; }
+.player-best { margin: 6px 0 0; font-size: clamp(28px, 4vw, 44px); font-weight: 700; }
+.player-five-label, .player-result { margin: 0; font-size: clamp(20px, 2.6vw, 28px); }
+.player-five { --card-w: min(80px, 16vw); display: flex; gap: 6px; }
+.player-result { font-weight: 700; }
+
+.player-why { align-self: stretch; text-align: left; font-size: clamp(20px, 2.6vw, 28px); display: flex; flex-direction: column; gap: 8px; }
+.player-why h3 { margin: 8px 0 0; font-size: 1.05em; }
+.player-why .why-item { padding: 8px 12px; background: var(--key-bg); border: 3px solid var(--soft-line); border-radius: 12px; }
+.player-why .why-note { margin: 4px 0 0; font-size: 0.85em; }
+
+/* ---------- The result of a hand ---------- */
+.outcome {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 8;                      /* above the table, below panels and the big card */
+  width: min(620px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 18px 16px;
+  background: var(--bg);
+  border: 6px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55);
+  text-align: center;
+}
+.outcome[hidden] { display: none; }
+.outcome.won { border-color: var(--good); }
+.outcome.lost { border-color: var(--hearts); }
+.outcome-head { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-size: clamp(34px, 6vw, 60px); font-weight: 700; line-height: 1.1; }
+.outcome.won .outcome-head { color: var(--good); }
+.outcome-hand { margin: 0; font-size: clamp(24px, 3.6vw, 38px); font-weight: 700; }
+.outcome-cards { --card-w: min(84px, 16vw); display: flex; gap: 6px; justify-content: center; }
+.outcome-cards[hidden], .outcome-pots[hidden] { display: none; }
+.outcome-caption { margin: -4px 0 0; font-size: clamp(16px, 2vw, 20px); color: var(--dim); }
+.outcome-caption[hidden] { display: none; }
+.outcome-pots { margin: 0; padding: 0; list-style: none; font-size: clamp(18px, 2.4vw, 24px); }
+.outcome-chips { margin: 0; font-size: clamp(26px, 4vw, 40px); font-weight: 700; }
+.outcome.lost .outcome-chips { color: var(--hearts); }
+.outcome.won .outcome-chips { color: var(--good); }
+.outcome-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 4px; }
+.outcome-btns .big-btn { font-size: clamp(20px, 2.8vw, 28px); }
+
+/* ---------- Chen score practice ---------- */
+.chen-whose, .chen-ask { margin: 0 0 8px; font-size: clamp(22px, 2.8vw, 30px); }
+.chen-cards { --card-w: min(130px, 30vw); display: flex; gap: 12px; margin-bottom: 14px; }
+.chen-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.chen-num { font-size: clamp(24px, 3vw, 32px); padding: 8px 0; min-width: 0; }
+.chen-num:disabled { opacity: 0.45; }
+.chen-num.answer { opacity: 1; background: var(--good); color: var(--on-good); border-color: var(--good); }
+.chen-num.wrong { opacity: 1; background: var(--hearts); color: #000; border-color: var(--hearts); }
+.chen-result { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; font-size: clamp(20px, 2.6vw, 28px); }
+.chen-result p { margin: 0; }
+.chen-verdict { font-size: 1.2em; font-weight: 700; }
+.chen-verdict.right { color: var(--good); }
+.chen-verdict.wrong { color: var(--hearts); }
+.chen-steps { border-collapse: collapse; width: 100%; }
+.chen-steps td { padding: 6px; border-top: 1px solid var(--soft-line); vertical-align: top; }
+.chen-steps td.num { text-align: right; white-space: nowrap; font-weight: 700; }
+.chen-steps td.total { min-width: 2.5em; }
+.chen-more { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.chen-rules { font-size: clamp(20px, 2.6vw, 28px); line-height: 1.4; }
+.chen-rules li { margin-bottom: 6px; }
+.chen-rules a { color: inherit; text-decoration: underline; }
+
+/* ---------- The math ---------- */
+.math-panel { z-index: 60; }
+.math-btn { display: block; margin-top: 10px; font-size: clamp(18px, 2.2vw, 24px); padding: 6px 14px; }
+.math-body { display: flex; flex-direction: column; gap: 12px; font-size: clamp(20px, 2.6vw, 28px); line-height: 1.35; }
+.math-body p { margin: 0; }
+.math-body a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.math-what { font-weight: 700; font-size: 1.1em; }
+.math-hand { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.math-cards { --card-w: 52px; display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.math-cards.small { --card-w: 40px; }
+.math-hand .sep { width: 14px; }
+.math-sec { padding: 10px 14px; background: var(--key-bg); border: 3px solid var(--line); border-radius: 14px; display: flex; flex-direction: column; gap: 8px; }
+.math-sec h3 { margin: 0; font-size: 1.05em; }
+.math-rule { font-weight: 700; }
+.math-note { font-size: 0.85em; color: var(--dim); }
+.math-table { border-collapse: collapse; width: 100%; }
+.math-table td { padding: 4px 6px; border-top: 1px solid var(--soft-line); vertical-align: top; }
+.math-table td.num { text-align: right; font-weight: 700; }
+.math-table td.ex { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.math-cards.tiny { --card-w: 30px; gap: 2px; }
+.math-table tr:first-child td { border-top: none; }
+.math-outs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.math-progress { font-weight: 700; }
+
+/* ---------- Betting history ---------- */
+.history-list { display: flex; flex-direction: column; gap: 14px; font-size: clamp(22px, 2.8vw, 30px); }
+.history-list h3 { margin: 0 0 6px; font-size: 1.05em; }
+.hist-order, .hist-street { padding: 10px 14px; background: var(--key-bg); border: 3px solid var(--line); border-radius: 14px; }
+.hist-order ol { margin: 0; padding-left: 1.6em; }
+.hist-order li.now { font-weight: 700; }
+.history-list li.you { color: var(--good); font-weight: 700; }
+.hist-street ul { margin: 0; padding-left: 1.2em; }
+.hist-board { --card-w: 52px; display: flex; gap: 4px; margin-bottom: 8px; }
+.hist-pot { margin: 0; font-weight: 700; }
+.rank-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 10px 14px;
+  background: var(--key-bg);
+  border: 3px solid var(--soft-line);
+  border-radius: 14px;
+  text-align: left;
+}
+.rank-row .rank-name { flex: 1 1 260px; font-size: clamp(24px, 3.2vw, 34px); }
+.rank-row .rank-name small { display: block; font-size: 0.65em; font-weight: 400; }
+.rank-row .rank-cards { --card-w: 48px; display: flex; gap: 4px; }
+
+/* ---------- Phones ---------- */
+@media (max-width: 600px) {
+  :root {
+    --board-w: min(72px, calc((100vw - 40px) / 5.3));
+    --hole-w: min(124px, calc((100vh - 380px) / 1.4));
+  }
+  .seats { gap: 6px; padding: 6px 8px 0; }
+  /* Phones: each player's box stacks name, chips and last action; face-down cards
+     are left out (a box that isn't dimmed is still in the hand). */
+  .seat { flex: 1 1 100px; flex-direction: column; align-items: stretch; padding: 5px 6px; gap: 3px; border-width: 2px; }
+  .seat-text { grid-template-columns: 1fr; text-align: center; }
+  .seat-name { grid-column: 1; grid-row: 1; font-size: 17px; }
+  .seat-chips { grid-column: 1; grid-row: 2; font-size: 15px; }
+  .seat-act { grid-column: 1; grid-row: 3; font-size: 15px; }
+  .seat-style { display: none; }
+  .seat-cards { order: 2; justify-content: center; --card-w: 30px; }
+  .seat-cards .card.back { display: none; }
+  .seat.shown .seat-cards { --card-w: 32px; }
+  .dealer { min-width: 24px; height: 24px; padding: 0 5px; font-size: 14px; top: -8px; right: -6px; }
+  .middle { flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 6px 8px 0; }
+  .info-row { flex: none; width: 100%; flex-direction: row; gap: 6px; }
+  .info-row .message { max-height: 4.2em; }
+  .board { gap: 4px; }
+  .pot { flex-direction: row; gap: 10px; align-items: baseline; font-size: 28px; padding: 4px 14px; border-width: 3px; }
+  .info-row .info-btn { font-size: 15px; padding: 4px 6px; }
+  .info-row { flex-direction: column; }
+  .info-btns { flex-direction: row; gap: 6px; }
+  .info-btns .info-btn { flex: 1 1 0; white-space: nowrap; }
+  .pot .pot-bet { font-size: 17px; font-weight: 700; }
+  .message { font-size: 17px; padding: 6px 8px; }
+  .me { gap: 10px; padding: 6px 8px; }
+  .best-hand { font-size: 20px; }
+  .me-status { font-size: 16px; }
+  .not-phone { display: none; }
+  /* The message box takes room when it's showing: make your cards a little smaller. */
+  :root[data-info="shown"] .hole { --card-w: min(124px, calc((100vh - 480px) / 1.4)); }
+  .chen-grid { grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .chen-num { font-size: 22px; padding: 6px 0; }
+  .actions { padding: 6px 8px 10px; gap: 8px; }
+  .act { font-size: 19px; padding: 4px 6px; }
+  .raise-tune .tune { min-width: 80px; }
+}
+
+/* ---------- Playing with friends ---------- */
+.friends-intro { margin: 0; font-size: clamp(22px, 2.8vw, 30px); line-height: 1.35; }
+.field { display: grid; gap: 6px; font-size: clamp(24px, 3vw, 32px); font-weight: 700; }
+.big-input {
+  font: inherit; font-size: clamp(28px, 4vw, 40px); padding: 10px 16px; min-height: 72px;
+  background: var(--key-bg); color: var(--fg); border: 4px solid var(--soft-line); border-radius: 14px; width: 100%;
+}
+.big-input:focus { border-color: var(--fg); outline: none; }
+.code-input { text-transform: uppercase; letter-spacing: 0.25em; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.friends-status { margin: 0; font-size: clamp(24px, 3vw, 32px); font-weight: 700; line-height: 1.35; }
+.friends-status:empty { display: none; }
+.lobby-code { margin: 0; font-size: clamp(28px, 4vw, 42px); }
+.lobby-code strong { letter-spacing: 0.2em; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.3em; }
+.lobby-link { word-break: break-all; user-select: all; }
+.lobby-seats { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lobby-seats li {
+  font-size: clamp(26px, 3.4vw, 36px); padding: 10px 16px; border: 3px solid var(--soft-line); border-radius: 12px;
+  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.lobby-seats li small { color: var(--dim); font-size: 0.75em; }
+.lobby-seats li.you { border-color: var(--fg); }
+.act.clock { font-variant-numeric: tabular-nums; min-width: 4.2em; }
+.act.clock.low { border-color: var(--hearts); color: var(--hearts); }
+.seat-style.away { color: var(--hearts); }
+
+/* ---------- Quick estimate (from the math box) ---------- */
+.quick-panel { z-index: 70; }
+.link-btn {
+  background: none; border: none; padding: 0; color: inherit; font: inherit; font-weight: 700;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.quick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.quick-grid > span { padding: 6px 10px; border: 2px solid var(--soft-line); border-radius: 10px; display: flex; justify-content: space-between; gap: 8px; }
+.quick-grid b { font-variant-numeric: tabular-nums; }
+.quick-steps { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 4px; }
+.quick-ex { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-top: 8px; border-top: 1px solid var(--soft-line); }
+.quick-ex:first-of-type { border-top: none; padding-top: 0; }
+.quick-total { font-size: 1.15em; font-weight: 700; }
+
+/* ---------- A short note on screen: hints, chips, a player's seat ---------- */
+.note-pop {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  z-index: 9;                      /* above the result box, below panels and the big card */
+  width: min(620px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 18px; background: var(--bg); border: 6px solid var(--line); border-radius: 22px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55); text-align: center;
+}
+.note-pop[hidden], .note-title[hidden] { display: none; }
+.note-title { margin: 0; font-size: clamp(32px, 5.5vw, 52px); line-height: 1.1; }
+.note-body { display: flex; flex-direction: column; gap: 8px; font-size: clamp(24px, 3.6vw, 36px); line-height: 1.3; }
+.note-body p { margin: 0; }
+.note-body p.lead { font-weight: 700; }
+.note-pop .big-btn { min-width: min(100%, 260px); }

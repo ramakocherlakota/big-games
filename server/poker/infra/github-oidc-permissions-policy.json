@@ -1,0 +1,143 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DeployTheStack",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:CreateStack",
+        "cloudformation:UpdateStack",
+        "cloudformation:DescribeStacks",
+        "cloudformation:DescribeStackEvents",
+        "cloudformation:DescribeStackResource",
+        "cloudformation:DescribeStackResources",
+        "cloudformation:ListStackResources",
+        "cloudformation:CreateChangeSet",
+        "cloudformation:DescribeChangeSet",
+        "cloudformation:ExecuteChangeSet",
+        "cloudformation:DeleteChangeSet",
+        "cloudformation:DeleteStack"
+      ],
+      "Resource": "arn:aws:cloudformation:us-east-1:*:stack/amd-apps-poker-server/*"
+    },
+    {
+      "Sid": "GetTemplateSummaryTakesNoResource",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:GetTemplateSummary",
+        "cloudformation:ValidateTemplate"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "TheTable",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:*"
+      ],
+      "Resource": "arn:aws:dynamodb:us-east-1:*:table/amd-apps-poker"
+    },
+    {
+      "Sid": "TheLogGroup",
+      "Effect": "Allow",
+      "Action": [
+        "logs:*"
+      ],
+      "Resource": [
+        "arn:aws:logs:us-east-1:*:log-group:/aws/lambda/amd-apps-poker-server",
+        "arn:aws:logs:us-east-1:*:log-group:/aws/lambda/amd-apps-poker-server:*",
+        "arn:aws:logs:us-east-1:*:log-group:/aws/lambda/amd-apps-poker-guard",
+        "arn:aws:logs:us-east-1:*:log-group:/aws/lambda/amd-apps-poker-guard:*"
+      ]
+    },
+    {
+      "Sid": "CloudFormationLooksUp",
+      "Effect": "Allow",
+      "Resource": "*",
+      "Action": [
+        "logs:DescribeLogGroups",
+        "application-autoscaling:DescribeScalableTargets",
+        "application-autoscaling:DescribeScalingPolicies"
+      ]
+    },
+    {
+      "Sid": "TheFunctionRole",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:CreateRole",
+        "iam:DeleteRole",
+        "iam:UpdateRole",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:PutRolePolicy",
+        "iam:GetRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:TagRole",
+        "iam:UntagRole",
+        "iam:ListRoleTags",
+        "iam:PassRole"
+      ],
+      "Resource": [
+        "arn:aws:iam::*:role/amd-apps-poker-server-lambda",
+        "arn:aws:iam::*:role/amd-apps-poker-guard-lambda"
+      ]
+    },
+    {
+      "Sid": "TheFunction",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:*"
+      ],
+      "Resource": [
+        "arn:aws:lambda:us-east-1:*:function:amd-apps-poker-server",
+        "arn:aws:lambda:us-east-1:*:function:amd-apps-poker-guard"
+      ]
+    },
+    {
+      "Sid": "TheWebSocketApi",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:*"
+      ],
+      "Resource": [
+        "arn:aws:apigateway:us-east-1::/apis",
+        "arn:aws:apigateway:us-east-1::/apis/*",
+        "arn:aws:apigateway:us-east-1::/tags/*"
+      ]
+    },
+    {
+      "Sid": "TheCostAlert",
+      "Effect": "Allow",
+      "Action": [
+        "budgets:*"
+      ],
+      "Resource": [
+        "arn:aws:budgets::*:budget/big-games-monthly",
+        "arn:aws:budgets::*:budget/amd-apps-poker-monthly"
+      ]
+    },
+    {
+      "Sid": "TheGuardSchedule",
+      "Effect": "Allow",
+      "Action": [
+        "events:*"
+      ],
+      "Resource": "arn:aws:events:us-east-1:*:rule/amd-apps-poker-guard"
+    },
+    {
+      "Sid": "TheAlerts",
+      "Effect": "Allow",
+      "Action": [
+        "sns:*"
+      ],
+      "Resource": [
+        "arn:aws:sns:us-east-1:*:big-games-alerts",
+        "arn:aws:sns:us-east-1:*:big-games-alerts:*",
+        "arn:aws:sns:us-east-1:*:amd-apps-poker-alerts",
+        "arn:aws:sns:us-east-1:*:amd-apps-poker-alerts:*"
+      ]
+    }
+  ]
+}
