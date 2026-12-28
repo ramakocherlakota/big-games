@@ -116,28 +116,24 @@
         <button class="big-btn close" data-close type="button">Close</button>
       </div>
 
-      <button id="btn-new" class="big-btn primary wide" type="button">Start a new game</button>
-      <button id="btn-help" class="big-btn wide" type="button">🔊 How to play</button>
-      <button id="btn-friends" class="big-btn wide" type="button">👥 Play with friends</button>
-
-      <div class="setting">
-        <h3>Play to</h3>
-        <div class="choices" data-setting="target">
-          <button type="button" data-value="500">500 points</button>
-          <button type="button" data-value="300">300 points</button>
-          <button type="button" data-value="200">200 points (a short game)</button>
+      <div id="new-options" class="new-options">
+        <h3 id="target-label">Play a new game to</h3>
+        <div class="choices radios" data-setting="target" role="group" aria-labelledby="target-label">
+          <button type="button" data-value="500">500<span class="unit"> points</span></button>
+          <button type="button" data-value="300">300<span class="unit"> points</span></button>
+          <button type="button" data-value="200">200<span class="unit"> points</span></button>
         </div>
-        <p class="note">The first team to reach this score wins (or a team that falls to minus 200 loses). Takes effect when you start a new game.</p>
-      </div>
-
-      <div class="setting">
-        <h3>Blind nil</h3>
-        <div class="choices" data-setting="blindNil">
+        <h3 id="blind-label">Blind nil</h3>
+        <div class="choices radios" data-setting="blindNil" role="group" aria-labelledby="blind-label">
           <button type="button" data-value="true">Allowed</button>
           <button type="button" data-value="false">Not played</button>
         </div>
-        <p class="note">When your team is 100 or more behind, you may bid nil before looking at your cards: 200 points if you take no tricks, minus 200 if you take any. Then you and your partner swap 2 cards. Takes effect when you start a new game.</p>
+        <p id="target-now" class="note" hidden></p>
       </div>
+      <button id="btn-new" class="big-btn primary wide" type="button">Start a new game</button>
+      <button id="btn-friends" class="big-btn wide" type="button">👥 Play with friends</button>
+      <button id="btn-help" class="big-btn wide" type="button">🔊 How to play</button>
+
       <div class="setting">
         <h3>How fast the others play</h3>
         <div class="choices" data-setting="pace">
@@ -191,7 +187,7 @@
       </div>
 
       <p id="menu-stats" class="note"></p>
-      <p class="note version">Version 2026-12-27h</p>
+      <p class="note version">Version 2026-12-28a</p>
     </div>
   </div>
 

@@ -107,18 +107,17 @@
         <button class="big-btn close" data-close type="button">Close</button>
       </div>
 
-      <button id="btn-new" class="big-btn primary wide" type="button">Start a new game</button>
-      <button id="btn-help" class="big-btn wide" type="button">🔊 How to play</button>
-      <button id="btn-friends" class="big-btn wide" type="button">👥 Play with friends</button>
-
-      <div class="setting">
-        <h3>Play to</h3>
-        <div class="choices" data-setting="target">
-          <button type="button" data-value="100">100 points</button>
-          <button type="button" data-value="50">50 points (a shorter game)</button>
+      <div id="new-options" class="new-options">
+        <h3 id="target-label">Play a new game to</h3>
+        <div class="choices radios" data-setting="target" role="group" aria-labelledby="target-label">
+          <button type="button" data-value="100">100<span class="unit"> points</span></button>
+          <button type="button" data-value="50">50<span class="unit"> points</span></button>
         </div>
-        <p class="note">The game ends when someone reaches this score; the lowest score wins. Takes effect when you start a new game.</p>
+        <p id="target-now" class="note" hidden></p>
       </div>
+      <button id="btn-new" class="big-btn primary wide" type="button">Start a new game</button>
+      <button id="btn-friends" class="big-btn wide" type="button">👥 Play with friends</button>
+      <button id="btn-help" class="big-btn wide" type="button">🔊 How to play</button>
 
       <div class="setting">
         <h3>How fast the others play</h3>
@@ -173,7 +172,7 @@
       </div>
 
       <p id="menu-stats" class="note"></p>
-      <p class="note version">Version 2026-12-27h</p>
+      <p class="note version">Version 2026-12-28a</p>
     </div>
   </div>
 

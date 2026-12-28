@@ -355,6 +355,22 @@ t("swap test: two games that differ only in another player's cards look the same
   }
 });
 
+t("a new game after a finished one uses the points chosen now", () => {
+  let st = null;
+  const table = Local.create({ game: "hearts", load: () => st, save: (k, v) => { st = v; }, opponents: ["Rose", "Hank", "Mae"].map((name) => ({ name })), onFrames() {} });
+  table.newGame({ target: 100 });
+  table.nextHand({ target: 50 });                   // mid-game: nothing changes
+  assert.equal(table.current().target, 100);
+  for (let k = 0; k < 5000 && table.current().phase !== "over"; k++) {
+    const v = table.current();
+    if (T.isOver(v)) table.nextHand({ target: 50 }); else table.act(AI.decide(v, 0));
+    assert.equal(table.current().target, 100);
+  }
+  assert.equal(table.current().phase, "over");
+  table.nextHand({ target: 50 });
+  assert.equal(table.current().target, 50);
+});
+
 t("the offline table plays whole games through views", () => {
   for (const game of ["hearts", "spades"]) {
     const store = {};

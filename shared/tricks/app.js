@@ -143,6 +143,7 @@
   }
 
   // ---------- The flow of the game ----------
+  const newGameOptions = () => ({ target: Number(settings.target), blindNil: settings.blindNil !== false });
   function newGame() {
     stopPlayback();
     hideOutcome();
@@ -151,7 +152,7 @@
     game.sel = [];
     hideNote();
     closePanels();
-    table.newGame({ target: Number(settings.target), blindNil: settings.blindNil !== false });
+    table.newGame(newGameOptions());
   }
   function nextHand() {
     if (game.queue.length || !over()) return;
@@ -160,7 +161,7 @@
     hideOutcome();
     closePanels();
     if (mode === "online") { waitingNext = true; render(); }
-    table.nextHand();
+    table.nextHand(newGameOptions());
   }
   function send(action) {
     if (!myTurn()) return;
@@ -1151,13 +1152,21 @@
     ui.applySettings();
     $("btn-new").textContent = mode === "online" ? "Leave the game with friends" : "Start a new game";
     $("btn-friends").textContent = mode === "online" ? "👥 Your table with friends" : "👥 Play with friends";
+    // What a new game will be. With friends that's settled when the table starts.
+    if ($("new-options")) {
+      $("new-options").hidden = mode === "online";
+      const now = game && game.shown && !over() ? t().target : null;
+      $("target-now").hidden = !now || now === Number(settings.target);
+      $("target-now").textContent = `The game you're playing now still goes to ${now}. Start a new game to play to ${settings.target}.`;
+    }
     $("menu-stats").textContent = stats.games ? `Games finished: ${fmt(stats.games)}. You've won ${fmt(stats.won)}.` : "";
   }
   function onSettingChange(key, value) {
     if (game && game.shown) render();
     if (key === "silent" && value) setMessage("Playing silently. Hints will appear here.");
-    if (key === "target") { speak(`Play to ${value}, from your next new game.`); return false; }
-    if (key === "blindNil") { speak(value ? "Blind nil is allowed, from your next new game." : "No blind nil, from your next new game."); return false; }
+    applySettings();
+    if (key === "target") { speak(`New games go to ${value}.` + ($("target-now") && !$("target-now").hidden ? ` ${$("target-now").textContent}` : "")); return false; }
+    if (key === "blindNil") { speak(value ? "Blind nil is allowed in new games." : "No blind nil in new games."); return false; }
     return undefined;
   }
 
@@ -1229,7 +1238,7 @@
     $("btn-help").addEventListener("click", () => ui.showHelp(HEARTS ? HELP_HEARTS : HELP_SPADES));
     $("btn-new").addEventListener("click", () => {
       $("confirm-text").textContent = mode === "online" ? "Leave the game with friends, and go back to playing the computer?"
-        : "Start a new game? The scores go back to 0.";
+        : `Start a new game to ${settings.target} points? The scores go back to 0.`;
       $("btn-confirm-yes").textContent = mode === "online" ? "Yes, leave" : "Yes, new game";
       openPanel("panel-confirm");
     });

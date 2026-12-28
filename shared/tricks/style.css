@@ -170,6 +170,19 @@ body {
 .me.turn .hand .card.selected { border-color: var(--line); }
 .act.go:disabled, .act:disabled { opacity: 0.45; cursor: default; }
 
+/* ---------- Menu: what the next game is played to ----------
+   In a box with the buttons that start one, with a round mark on each choice. */
+.new-options { display: flex; flex-direction: column; gap: 10px; }
+.new-options[hidden] { display: none; }
+.new-options h3 { margin: 0; }
+.radios { gap: 10px; }
+.radios button { flex: 1 1 0; min-height: 68px; padding: 8px 6px; white-space: nowrap; }
+.radios button::before, .radios button[aria-pressed="true"]::before {
+  content: ""; display: inline-block; width: 0.72em; height: 0.72em; margin-right: 0.35em; vertical-align: -0.05em;
+  border: 3px solid currentColor; border-radius: 50%; box-sizing: border-box;
+}
+.radios button[aria-pressed="true"]::before { background: radial-gradient(circle, currentColor 45%, transparent 50%); }
+
 /* ---------- Bid ---------- */
 .bid-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; }
 .bid-grid .big-btn { min-height: 96px; font-size: clamp(30px, 4.4vw, 46px); padding: 6px; }
@@ -338,6 +351,7 @@ body {
   .me { padding: 4px 6px; gap: 4px; }
   .actions { padding: 6px 8px 10px; gap: 8px; }
   .act { font-size: 19px; padding: 4px 6px; }
+  .radios .unit { display: none; }
   .bid-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .bid-grid .big-btn { min-height: 72px; font-size: 28px; }
 }

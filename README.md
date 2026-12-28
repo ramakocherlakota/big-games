@@ -282,7 +282,7 @@ trick. You play against three computer players (Rose, Hank and Mae), or with fri
 - **Hearts**: pass 3 cards (left, right, across, then no passing), the 2 of clubs leads, no
   points on the first trick, hearts can't be led until broken. Each heart is 1 point, the
   queen of spades 13; take all 26 (shoot the moon) and everyone else gets 26. The game
-  ends at 100 (or 50, Menu → Play to) and the lowest score wins.
+  ends at 100 (or 50, chosen in the Menu above *Start a new game*) and the lowest score wins.
   The computer players shoot the moon when their cards look strong enough: they pass low
   cards, then lead cards nobody can beat, and give up once someone else has a point. When
   one player has 8 or more points, all of them so far, and keeps winning tricks, the others

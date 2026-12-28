@@ -47,8 +47,13 @@
         st = { t: T.newTable([{ name: "You" }].concat(opts.opponents.slice(0, 3)), { game: opts.game, target: o && o.target, blindNil: !(o && o.blindNil === false) }) };
         return this.nextHand();
       },
-      nextHand() {
+      // o: what a new game is played to, when the last one is finished.
+      nextHand(o) {
         if (!T.isOver(st.t) && st.t.phase !== "waiting") return send([]);
+        if (o && st.t.phase === "over") {
+          st.t.target = Number(o.target) || st.t.target;
+          st.t.blindNil = o.blindNil !== false;
+        }
         T.startHand(st.t, random);
         const frames = [frame()];
         others(frames);
