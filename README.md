@@ -491,10 +491,18 @@ deck order.
   still live, takes a discard only when it completes or extends a meld (or gets it down
   to knocking range), and knocks as soon as it can.
 
-`node gin/test/engine.test.js 2000` runs the rule tests and computer-vs-computer matches
-(Medium wins about two hands in three against Easy). A stronger level that avoided
-feeding the opponent was tried and played no better than Medium over thousands of hands,
-so it was left out; a genuinely stronger player would need to look ahead.
+- **Hard** (`gin/hard.js`) looks ahead: for each choice it imagines 600 hands you might be
+  holding, given what you've picked up, thrown away and left lying, plays each one out quickly,
+  and does what comes out best on average. So it's three times less likely to throw a card close
+  to one you took than close to one you left, and it often waits for a better moment to knock.
+  It takes a few hundredths of a second.
+
+`node gin/test/engine.test.js 2000` runs the rule tests and computer-vs-computer matches.
+Medium wins about two hands in three against Easy. Hard and Medium win about as many hands as
+each other, but Hard's are worth more: over 4,000 hands it gained 4.0 points a hand on Medium
+(give or take 0.7). Making Hard refuse more firmly to throw useful cards made it weaker.
+**Played** shows the discard pile by suit and by who threw each card, and what each player has
+picked up.
 
 ### Hosting
 

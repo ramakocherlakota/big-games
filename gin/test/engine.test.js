@@ -1,5 +1,6 @@
 // Run with: node gin/test/engine.test.js
 const G = require("../engine.js");
+const H = require("../hard.js");
 const assert = require("assert");
 
 // Card helper: c("7H") -> card number
@@ -105,6 +106,37 @@ t("computer takes a discard that completes a meld", () => {
   assert.ok(!G.shouldTake(hand, c("4C"), ctx));
 });
 
+t("the Hard player's quick meld finder agrees with the real one", () => {
+  for (let i = 0; i < 4000; i++) {
+    // Half of them from two suits, so there are plenty of melds.
+    const hand = G.shuffled().filter((x) => i % 2 || x < 26).slice(0, 8 + (i % 4));
+    const b = H.split(hand);
+    assert.equal(b.value, G.best(hand).value);
+    assert.equal(G.total(b.loose), b.value);
+  }
+});
+// A repeatable random number, so these always come out the same.
+const seeded = (a) => () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };
+t("the Hard player notices what you pick up", () => {
+  const hand = cs("5S 9S 7H AH JC 4C 4S 6D 2S 2C KC");
+  const ctx = { stockLeft: 22, seen: cs("QD 7S JD 4H 9C"), oppThrown: cs("JD 9C"), mineThrown: cs("7S 4H") };
+  const risky = cs("9S 7H");      // they go with the 7 of spades
+  // You took the 7 of spades: Medium throws the 9 of spades all the same, Hard doesn't.
+  const took = Object.assign({ oppPicked: cs("7S") }, ctx);
+  assert.equal(G.chooseDiscard(hand, Object.assign({ level: "medium" }, took)).discard, c("9S"));
+  assert.ok(!risky.includes(H.chooseDiscard(hand, Object.assign({ random: seeded(5) }, took)).discard));
+  // You left it lying: those two are now the safe ones.
+  assert.ok(risky.includes(H.chooseDiscard(hand, Object.assign({ random: seeded(5) }, ctx, { oppPicked: [] })).discard));
+});
+t("the Hard player goes gin when it can, and never throws back the card it took", () => {
+  const ctx = { stockLeft: 12, seen: cs("QS JH"), oppPicked: [], oppThrown: cs("JH"), mineThrown: [], random: seeded(9), worlds: 60 };
+  const m = H.chooseDiscard(cs("2S 3S 4S KH KC KD 6D 7D 8D 9D 5H"), ctx);
+  assert.ok(m.gin && m.knock && m.discard === c("5H"));
+  assert.notEqual(H.chooseDiscard(cs("2S 3S 4S KH KC KD 6D 7D 8D 9D 5H"), ctx, c("5H")).discard, c("5H"));
+  assert.ok(H.shouldTake(cs("7H 8H KS KD 2C 5D 9S JC QD 3S"), c("9H"), ctx));
+  assert.ok(!H.shouldTake(cs("7H 8H KS KD 2C 5D 9S JC QD 3S"), c("4C"), ctx));
+});
+
 console.log(`${n} rule tests passed`);
 
 // ---------- Computer vs computer ----------
@@ -116,14 +148,15 @@ function playHand(levels, dealer) {
   const mem = [ { picked: [], discarded: [] }, { picked: [], discarded: [] } ];
   const seen = [discard[0]];
   const ctxFor = (p) => ({ level: levels[p], stockLeft: deck.length, seen: seen.slice(),
-    oppPicked: mem[1 - p].picked });
+    oppPicked: mem[1 - p].picked, oppThrown: mem[1 - p].discarded, mineThrown: mem[p].discarded, worlds: 150 });
+  const brain = (p) => (levels[p] === "hard" ? H : G);
   let p = 1 - dealer;
   // Upcard: non-dealer, then dealer, may take it; otherwise non-dealer draws.
   let first = true, passes = 0;
   for (let turn = 0; turn < 200; turn++) {
     let taken = null;
     if (first) {
-      if (G.shouldTake(hands[p], discard[discard.length - 1], ctxFor(p))) {
+      if (brain(p).shouldTake(hands[p], discard[discard.length - 1], ctxFor(p))) {
         taken = discard.pop(); hands[p].push(taken); mem[p].picked.push(taken); first = false;
       } else {
         passes++;
@@ -132,11 +165,11 @@ function playHand(levels, dealer) {
       }
     } else {
       const top = discard[discard.length - 1];
-      if (G.shouldTake(hands[p], top, ctxFor(p))) { taken = discard.pop(); hands[p].push(taken); mem[p].picked.push(taken); }
+      if (brain(p).shouldTake(hands[p], top, ctxFor(p))) { taken = discard.pop(); hands[p].push(taken); mem[p].picked.push(taken); }
       else hands[p].push(deck.pop());
     }
     assert.equal(hands[p].length, 11);
-    const m = G.chooseDiscard(hands[p], ctxFor(p), taken);
+    const m = brain(p).chooseDiscard(hands[p], ctxFor(p), taken);
     assert.notEqual(m.discard, taken);
     hands[p] = hands[p].filter((x) => x !== m.discard);
     discard.push(m.discard); seen.push(m.discard); mem[p].discarded.push(m.discard);
@@ -163,7 +196,7 @@ function match(levels, hands) {
 }
 
 const N = Number(process.argv[2] || 300);
-for (const lv of [["medium", "easy"], ["easy", "medium"]]) {
-  const r = match(lv, N);
-  console.log(`${lv[0]} vs ${lv[1]} over ${N} hands: hands won ${r.wins[0]}-${r.wins[1]}, points ${r.pts[0]}-${r.pts[1]}`, JSON.stringify(r.kinds));
+for (const lv of [["medium", "easy"], ["easy", "medium"], ["hard", "medium"], ["hard", "easy"]]) {
+  const r = match(lv, lv[0] === "hard" ? Math.min(N, 100) : N);   // Hard thinks for longer
+  console.log(`${lv[0]} vs ${lv[1]} over ${lv[0] === "hard" ? Math.min(N, 100) : N} hands: hands won ${r.wins[0]}-${r.wins[1]}, points ${r.pts[0]}-${r.pts[1]}`, JSON.stringify(r.kinds));
 }

@@ -67,8 +67,10 @@
         <button class="big-btn close" data-close type="button">Close</button>
       </div>
       <button id="btn-played-hear" class="big-btn wide speech-only" type="button">🔊 Read them to me</button>
-      <p class="note">Every card in the discard pile this hand, by suit:</p>
+      <p class="note">Every card in the discard pile this hand, by suit, and who threw it away:</p>
       <div id="played-suits" class="played-suits"></div>
+      <h3>Cards you picked up from the pile</h3>
+      <div id="played-picked-you" class="mini-cards"></div>
       <h3 id="picked-heading">Cards I picked up from the pile</h3>
       <div id="played-picked" class="mini-cards"></div>
     </div>
@@ -90,6 +92,7 @@
         <div class="choices" data-setting="level">
           <button type="button" data-value="easy">Easy</button>
           <button type="button" data-value="medium">Medium</button>
+          <button type="button" data-value="hard">Hard</button>
         </div>
       </div>
 
@@ -150,7 +153,7 @@
       </div>
 
       <p id="menu-stats" class="note"></p>
-      <p class="note version">Version 2026-12-28f</p>
+      <p class="note version">Version 2026-12-28g</p>
     </div>
   </div>
 
@@ -166,6 +169,7 @@
   <script src="../shared/hold.js"></script>
   <script src="../shared/ui.js"></script>
   <script src="engine.js"></script>
+  <script src="hard.js"></script>
   <script src="../shared/table-remote.js"></script>
   <script src="../shared/online-config.js"></script>
   <script src="../shared/friends.js"></script>

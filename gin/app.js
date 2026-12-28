@@ -345,8 +345,21 @@
 
   // ---------- Computer's moves ----------
   function ctx() {
-    return { level: settings.level, stockLeft: game.deck.length, seen: game.seen, oppPicked: game.youPicked };
+    return { level: settings.level, stockLeft: game.deck.length, seen: game.seen, oppPicked: game.youPicked,
+      oppThrown: thrownBy("you"), mineThrown: thrownBy("cpu") };
   }
+  // The Hard player looks ahead (hard.js); the others go by simple rules (engine.js).
+  const player = () => (settings.level === "hard" ? window.GinHard : G);
+
+  // Who threw away each card there has been on the pile: "you", "cpu", or "" for the first one turned up.
+  function throwers() {
+    // The deal passes on as soon as a hand is won.
+    const dealer = game.phase === "over" && game.result && game.result.type !== "draw" ? other(game.dealer) : game.dealer;
+    // You take turns from the first throw, by whoever took the first card (or had to draw).
+    const first = game.passes === 1 ? dealer : other(dealer);
+    return game.seen.map((c, i) => ({ card: c, who: i === 0 ? "" : i % 2 ? first : other(first) }));
+  }
+  const thrownBy = (who) => throwers().filter((x) => x.who === who).map((x) => x.card);
 
   function scheduleCpu() {
     clearTimeout(cpuTimer);
@@ -357,7 +370,7 @@
     if (friends.online) return;
     if (game.phase === "upcard" && game.upTurn === "cpu") {
       const c = top();
-      if (G.shouldTake(game.hands.cpu, c, ctx())) {
+      if (player().shouldTake(game.hands.cpu, c, ctx())) {
         cpuTakeAndDiscard(c, `I'll take the ${name(c)}.`, `I took the ${short(c)}`);
         return;
       }
@@ -388,7 +401,7 @@
       cpuDiscard(null, "I drew from the deck.", "I drew from the deck");
       return;
     }
-    if (G.shouldTake(game.hands.cpu, c, ctx())) {
+    if (player().shouldTake(game.hands.cpu, c, ctx())) {
       cpuTakeAndDiscard(c, `I took your ${name(c)}.`, `I took the ${short(c)}`);
     } else {
       game.hands.cpu.push(game.deck.pop());
@@ -404,7 +417,7 @@
   }
 
   function cpuDiscard(taken, say, show) {
-    const m = G.chooseDiscard(game.hands.cpu, ctx(), taken);
+    const m = player().chooseDiscard(game.hands.cpu, ctx(), taken);
     game.hands.cpu = game.hands.cpu.filter((x) => x !== m.discard);
     game.discard.push(m.discard);
     game.seen.push(m.discard);
@@ -575,17 +588,30 @@
       (friends.online ? "" : ` I'm playing at ${settings.level} level.`);
   }
 
+  // The discard pile, by suit and by who threw each card away: [{ who, cards }] for a suit.
+  function playedIn(s) {
+    const last = new Map(throwers().map((x) => [x.card, x.who]));     // a card can go back on the pile
+    const cards = game.discard.filter((c) => G.suit(c) === s).sort(G.byRank);
+    return ["you", "cpu", ""].map((who) => ({ who, cards: cards.filter((c) => (last.get(c) || "") === who) })).filter((x) => x.cards.length);
+  }
+  const rankNames = (cards) => list(cards.map((c) => G.RANK_NAMES[G.rank(c)]));
+  const suitSpeech = (s) => playedIn(s).map((x) => (x.who === "" ? `the first card up was the ${rankNames(x.cards)}`
+    : `${x.who === "you" ? "you" : They()} threw the ${rankNames(x.cards)}`)).join("; ");
+  // Cards someone picked up, and which of those they've thrown away since.
+  function pickedUp(who) {
+    const cards = who === "you" ? game.youPicked : game.cpuPicked;
+    return cards.map((c) => ({ card: c, back: thrownBy(who).includes(c) }));
+  }
+  function pickedSpeech(who) {
+    const all = pickedUp(who), back = all.filter((x) => x.back);
+    const I = who === "you" ? "You" : They();
+    if (!all.length) return `${who === "you" ? "You haven't" : friends.online ? `${them()} hasn't` : "I haven't"} picked up anything from the pile.`;
+    return `${I} picked up the ${list(all.map((x) => name(x.card)))}.` + (back.length ? ` ${I} threw the ${list(back.map((x) => name(x.card)))} away again.` : "");
+  }
   function playedSpeech() {
-    const parts = [];
-    for (let s = 0; s < 4; s++) {
-      const rs = game.discard.filter((c) => G.suit(c) === s).sort(G.byRank).map((c) => G.RANK_NAMES[G.rank(c)]);
-      if (rs.length) parts.push(`${G.SUITS[s]}: ${list(rs)}.`);
-    }
-    let say = parts.length ? "Cards in the discard pile. " + parts.join(" ") : "The discard pile is empty.";
-    say += game.cpuPicked.length
-      ? ` ${They()} picked up the ${list(game.cpuPicked.map(name))}.`
-      : ` ${friends.online ? `${them()} hasn't` : "I haven't"} picked up anything from the pile.`;
-    return say;
+    const parts = [0, 1, 2, 3].filter((s) => playedIn(s).length).map((s) => `${G.SUITS[s]}: ${suitSpeech(s)}.`);
+    return (parts.length ? "Cards in the discard pile. | " + parts.join(" | ") : "The discard pile is empty.") +
+      ` | ${pickedSpeech("you")} | ${pickedSpeech("cpu")}`;
   }
 
   const HELP = "Gin rummy. Make melds: three or four cards of the same number, or three or more " +
@@ -999,7 +1025,6 @@
   function showPlayed() {
     const rows = [];
     for (let s = 0; s < 4; s++) {
-      const cards = game.discard.filter((c) => G.suit(c) === s).sort(G.byRank);
       const b = document.createElement("button");
       b.type = "button";
       b.className = `played-row s${s}`;
@@ -1008,26 +1033,41 @@
       sym.textContent = G.SUIT_SYMBOLS[s] + VS;
       const rs = document.createElement("span");
       rs.className = "ranks";
-      rs.textContent = cards.length ? cards.map((c) => G.RANK_LABELS[G.rank(c)]).join("  ") : "—";
+      const parts = playedIn(s);
+      for (const x of parts) {
+        const line = document.createElement("span"), w = document.createElement("small");
+        w.textContent = x.who === "you" ? "You" : x.who === "cpu" ? Me() : "First";
+        line.append(w, " " + x.cards.map((c) => G.RANK_LABELS[G.rank(c)]).join("  "));
+        rs.append(line);
+      }
+      if (!parts.length) rs.textContent = "—";
       b.append(sym, rs);
-      b.addEventListener("click", () => speak(cards.length
-        ? `${G.SUITS[s]} thrown away: ${list(cards.map((c) => G.RANK_NAMES[G.rank(c)]))}.`
-        : `No ${G.SUITS[s]} thrown away yet.`));
+      b.addEventListener("click", () => speak(parts.length ? `${G.SUITS[s]}: ${suitSpeech(s)}.` : `No ${G.SUITS[s]} thrown away yet.`));
       rows.push(b);
     }
     $("played-suits").replaceChildren(...rows);
-    const picked = game.cpuPicked.map((c) => {
-      const el = cardEl(c);
-      el.addEventListener("click", () => speak(`${They()} picked up the ${name(c)}.`));
-      return el;
-    });
-    if (!picked.length) {
-      const p = document.createElement("p");
-      p.className = "note";
-      p.textContent = "Nothing yet.";
-      picked.push(p);
+    for (const who of ["you", "cpu"]) {
+      const I = who === "you" ? "You" : They();
+      const picked = pickedUp(who).map((x) => {
+        const box = document.createElement("div"), el = cardEl(x.card);
+        el.addEventListener("pointerdown", () => showZoom(x.card, el));
+        el.addEventListener("click", () => speak(`${I} picked up the ${name(x.card)}${x.back ? ", and threw it away again" : ""}.`));
+        box.appendChild(el);
+        if (x.back) {
+          const t = document.createElement("small");
+          t.textContent = "Thrown";
+          box.appendChild(t);
+        }
+        return box;
+      });
+      if (!picked.length) {
+        const p = document.createElement("p");
+        p.className = "note";
+        p.textContent = "Nothing yet.";
+        picked.push(p);
+      }
+      $(who === "you" ? "played-picked-you" : "played-picked").replaceChildren(...picked);
     }
-    $("played-picked").replaceChildren(...picked);
     $("picked-heading").textContent = `Cards ${They()} picked up from the pile`;
     openPanel("panel-played");
   }

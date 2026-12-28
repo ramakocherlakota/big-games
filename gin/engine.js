@@ -171,8 +171,7 @@
              seen: [cards],              // every card ever discarded (public)
              oppPicked: [cards] }        // cards the opponent took from the discard pile
      The computer only ever uses its own hand and public information.
-     (A "strong" level that also avoided feeding the opponent was tried and, over
-     thousands of simulated hands, played no better than medium, so it was dropped.) */
+     The Hard level is in hard.js: it looks ahead instead. */
 
   // How many cards that could complete a pair/near-run are still unaccounted for.
   function liveCount(cards, hand, ctx) {

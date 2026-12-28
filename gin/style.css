@@ -130,6 +130,10 @@ body { grid-template-rows: auto auto 1fr auto; }
 }
 .played-row .big-suit { font-size: 84px; line-height: 1; min-width: 92px; text-align: center; }
 .played-row .ranks { font-size: clamp(28px, 4vw, 44px); letter-spacing: 0.04em; }
+.played-row .ranks { display: flex; flex-direction: column; min-width: 0; }
+.played-row .ranks small { display: inline-block; min-width: 2.6em; font-size: 0.72em; font-weight: 400; letter-spacing: 0; color: var(--fg); }
+.mini-cards > div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.mini-cards small { font-size: 20px; }
 .played-row.s0 .ranks { color: var(--spades); }
 .played-row.s1 .ranks { color: var(--hearts); }
 .played-row.s2 .ranks { color: var(--diamonds); }

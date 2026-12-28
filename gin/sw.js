@@ -1,7 +1,7 @@
 // Offline support: the app's files are saved so it works without internet.
-const CACHE = "gin-v14";
+const CACHE = "gin-v15";
 const FILES = [
-  "./", "../icons/icon.svg", "index.html", "style.css", "engine.js", "app.js", "manifest.webmanifest",
+  "./", "../icons/icon.svg", "index.html", "style.css", "engine.js", "hard.js", "app.js", "manifest.webmanifest",
   "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png",
   "../shared/cards.css", "../shared/cards.js", "../shared/ui.js", "../shared/hold.js",
   "../shared/friends.css", "../shared/friends.js", "../shared/table-remote.js", "../shared/online-config.js",
