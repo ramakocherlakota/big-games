@@ -117,6 +117,10 @@ function playGame(levels, seed) {
     if (st.phase === "over") break;
     assert.equal(st.phase, "show");
     assert.ok(st.peg.left.every((h) => h.length === 0), "every card was pegged");
+    const sum = C.playSummary(st);
+    assert.deepEqual(sum.players.map((x) => x.points), st.scores.map((x, p) => x - startScores[p]), "the summary has every point of the play");
+    for (const x of sum.players) assert.equal(x.why.reduce((n, w) => n + Number(/(\d+)(?= for the)|(\d+)(?= for his)|(\d+)$/.exec(w)[0]), 0), x.points, x.why.join());
+    assert.equal(sum.seq[sum.seq.length - 1], st.peg.played[st.peg.played.length - 1].card);
     while (!C.showDone(st) && st.phase !== "over") C.countNext(st);
     if (st.phase === "over") break;
     for (let p = 0; p < nPlayers; p++) assert.ok(st.scores[p] >= startScores[p]);

@@ -50,7 +50,17 @@
   const cribOwner = () => (st().dealer === YOU ? "your" : their());
   /* The scores to show. With a friend the hands are already counted when you start going
      through them, so the score goes up hand by hand as you do. */
-  const counted = () => (friends.online && st().show ? st().show.steps[game.step] : null);
+  const counted = () => {
+    const s = st();
+    if (!friends.online || !s.show) return null;
+    return game.step < 0 ? beforeCount() : s.show.steps[game.step];
+  };
+  // The scores when the last card was played, before any hand was counted (step -1).
+  function beforeCount() {
+    const first = st().show.steps[0], pts = K.playSummary(st()).players;
+    const now = first.scores.map((x, p) => (p === first.player && first.result.total ? first.prev[p] : x));
+    return { scores: now, prev: now.map((x, p) => x - pts[p].last) };
+  }
   const scores = () => (counted() || st()).scores;
   const prev = () => (counted() || st()).prev;
   const scoreLine = () => `You have ${scores()[YOU]}, ${They()} ${have()} ${scores()[CPU]}.`;
@@ -67,6 +77,7 @@
   // ---------- Game flow ----------
   function newGame() {
     clearTimeout(cpuTimer);
+    clearTimeout(playTimer);
     // The computer deals first, so you have the first count and the first look at the cards.
     game = { st: K.newGame(2, CPU), msg: "", log: [], showing: null };
     closePanels();
@@ -131,7 +142,7 @@
       const msg = same && JSON.stringify(s) === JSON.stringify(v) ? game.msg : "";     // nothing new
       sending = false;
       asked = friends.asked();
-      game = { online: true, st: v, msg, log: s && s.gameNo === v.gameNo ? game.log : [], showing: null, step: same && s.show ? game.step : 0 };
+      game = { online: true, st: v, msg, log: s && s.gameNo === v.gameNo ? game.log : [], showing: null, step: same && s.show ? game.step : -1 };
       if (!same) closePanels();
       begin();
       return;
@@ -198,15 +209,86 @@
     const s = st();
     const told = narrate(events || s.events.splice(0));
     const { prompt, promptSay } = whatNow();
-    if (friends.online && s.show) game.step = 0;
+    if (friends.online && s.show) { game.step = -1; game.showing = null; }
     setMessage((told.show + prompt).trim());
     persist();
     render();
-    if (friends.online && s.show) { showCounted(0, told.say); return; }
-    if (s.phase === "over") { finishGame(told.say); return; }
-    if (s.phase === "show") { countNextHand(told.say); return; }
+    if (playJustEnded()) { speakIf(told.say); playEndSoon(); return; }
     speakIf((told.say + promptSay).trim());
     if (s.phase === "peg" && s.peg.turn === CPU) scheduleCpu();
+  }
+
+  // ---------- The end of the play ----------
+  /* The last card has been played, and you haven't gone on from there yet: to the
+     hands, or to the result if the play ended the game. */
+  function playJustEnded() {
+    const s = st();
+    if (s.show) return friends.online ? game.step < 0 : s.show.next === 0;
+    return s.phase === "over" && !game.counted;
+  }
+  let playTimer = null;
+  const LOOK_MS = 2500, LOOK_MAX_MS = 10000;
+  // First a look at the table, until what's being said has been said.
+  function playEndSoon() {
+    clearTimeout(playTimer);
+    const from = Date.now(), synth = window.speechSynthesis;
+    let quiet = from;
+    const check = () => {
+      if (!game || !playJustEnded()) return;
+      const now = Date.now();
+      if (synth && (synth.speaking || synth.pending)) quiet = now;
+      const open = document.querySelector(".panel:not([hidden])");
+      if (!open && now - from >= Math.min(LOOK_MS, cpuDelay * 2) && (now - quiet >= 700 || now - from > LOOK_MAX_MS)) afterPlay(true);
+      else playTimer = setTimeout(check, 200);
+    };
+    playTimer = setTimeout(check, 200);
+  }
+  function afterPlay(announce) {
+    clearTimeout(playTimer);
+    if (st().show) showPlay(announce);
+    else finishGame("");
+  }
+
+  // What each player scored in the play, and where that leaves the game.
+  function playParts() {
+    const lines = K.playSummary(st()).players.map((x, p) => {
+      const times = new Map();
+      for (const w of x.why) times.set(w, (times.get(w) || 0) + 1);
+      const why = [...times].map(([w, n]) => (n === 1 ? w : `${w}, ${n === 2 ? "twice" : `${n} times`}`));
+      return { head: `${p === YOU ? "You" : They()} scored ${x.points || "nothing"}`, why };
+    });
+    const [you, me] = scores();
+    const ahead = you === me ? (friends.online ? "It's a tie." : "We're tied.")
+      : you > me ? `You're ahead by ${you - me}.` : `${friends.online ? `${them()} is` : "I'm"} ahead by ${me - you}.`;
+    return { lines, ahead };
+  }
+  function playSpeech() {
+    const { lines, ahead } = playParts();
+    return `The play is over. | ${lines.map((x) => x.head + (x.why.length ? `: ${x.why.join(". | ")}` : "") + ".").join(" | ")} | ${scoreLine()} | ${ahead}`;
+  }
+  function showPlay(announce) {
+    const { lines, ahead } = playParts();
+    $("play-lines").replaceChildren(...lines.map((x) => {
+      const p = document.createElement("p");
+      p.textContent = x.head + (x.why.length ? ":" : "");
+      if (x.why.length) {
+        const why = document.createElement("span");
+        why.className = "why";
+        why.textContent = cap(x.why.join("; ")) + ".";
+        p.append("\n", why);
+      }
+      return p;
+    }));
+    $("play-total").textContent = `Score: you ${scores()[YOU]}, ${Me().replace(/^Me$/, "me")} ${scores()[CPU]}.\n${ahead}`;
+    logMessage(`In the play: ${lines.map((x) => `${x.head}.`).join(" ")} ${scoreLine()}`);
+    persist();
+    openPanel("panel-play");
+    if (announce) speakIf(playSpeech());
+  }
+  function countFirst() {
+    stopSpeech();
+    if (friends.online) showCounted(0, "");
+    else countNextHand("");
   }
 
   // What you're to do now, if anything.
@@ -250,8 +332,8 @@
         show.push("The count goes back to 0.");
         say.push("The count goes back to 0.");
       } else if (e.type === "show") {
-        show.push("All the cards are played. Time to count the hands.");
-        say.push("All the cards are played. Time to count the hands.");
+        show.push("All the cards are played.");
+        say.push("All the cards are played.");
       }
     }
     return { show: show.join(" "), say: say.join(" | ") };
@@ -428,6 +510,7 @@
       return;
     }
     if (s.phase === "peg") { tell(friends.online ? `It's ${them()}'s turn.` : "It's my turn. One moment."); return; }
+    if (playJustEnded()) { tell("All the cards are played. Next, how the play went, and then we count the hands."); return; }
     if (s.phase === "show") { tell("Tap Next to keep counting the hands."); return; }
     tell("The game is over. Tap New game to play again.");
   }
@@ -569,15 +652,19 @@
   function renderPeg() {
     const s = st();
     const area = $("peg-area");
-    area.hidden = s.phase !== "peg";
-    if (s.phase !== "peg") return;
+    // The last cards stay in view until you go on to the hands.
+    const ended = !!s.peg && playJustEnded();
+    area.hidden = s.phase !== "peg" && !ended;
+    if (area.hidden) return;
+    const inPlay = ended ? K.playSummary(s).seq : s.peg.seq;
+    const count = K.sum(inPlay);
     $("count").innerHTML = "";
     const small = document.createElement("small");
     small.textContent = "Count";
-    $("count").append(small, document.createTextNode(String(s.peg.count)));
+    $("count").append(small, document.createTextNode(String(count)));
     const seq = $("peg-seq");
     // Cards in the current count, oldest first, each marked with who played it.
-    const inCount = s.peg.played.slice(s.peg.played.length - s.peg.seq.length);
+    const inCount = s.peg.played.slice(s.peg.played.length - inPlay.length);
     if (!inCount.length) {
       const e = document.createElement("span");
       e.className = "peg-empty";
@@ -604,7 +691,7 @@
   function handCards() {
     const s = st();
     if (s.phase === "discard") return s.hands[YOU];
-    if (s.phase === "peg") return s.peg.left[YOU];
+    if (s.phase === "peg" || (s.peg && playJustEnded())) return s.peg.left[YOU];
     return s.kept ? s.kept[YOU] : s.hands[YOU];
   }
 
@@ -661,6 +748,8 @@
       a.push(actButton(friends.online ? friends.waiting() : "My turn…", "info", null));
     } else if (isAsked()) {
       a.push(actButton(friends.waiting(), "info", null));
+    } else if (playJustEnded()) {
+      a.push(actButton(s.show ? "How the play went" : "See the result", "primary", () => { stopSpeech(); afterPlay(true); }));
     } else if (s.phase === "show" || !countOver()) {
       a.push(actButton("Count the hands", "primary", () => game.showing ? showStep(game.showing, true) : countNextHand("")));
     } else if (s.phase === "over") {
@@ -776,14 +865,15 @@
   // The count or the result, if that's where the game is.
   function showWhereWeAre() {
     const s = st();
-    if (friends.online && s.show && !countOver()) showStep(game.showing, false);
+    if (playJustEnded()) afterPlay(false);
+    else if (friends.online && s.show && !countOver()) showStep(game.showing, false);
     else if (s.phase === "over") finishGame("");
     else if (s.phase === "show" && game.showing) showStep(game.showing, false);
   }
   // Come back to a game with a friend, as it is now.
   function begin() {
     const s = st();
-    if (s.show) game.showing = s.show.steps[game.step];
+    if (s.show) game.showing = s.show.steps[game.step] || null;
     const now = whatNow().promptSay.trim();
     if (!game.msg) setMessage(now || (s.show || s.phase === "over" ? "All the cards are played." : friends.waiting()));
     render();
@@ -820,6 +910,8 @@
       else openPanel("panel-confirm");
     });
     $("btn-confirm-yes").addEventListener("click", newGame);
+    $("btn-play-next").addEventListener("click", countFirst);
+    $("btn-play-hear").addEventListener("click", () => speak(playSpeech()));
     $("btn-show-next").addEventListener("click", showNext);
     $("btn-show-hear").addEventListener("click", () => { if (game.showing) speak(stepSpeech(game.showing)); });
     $("btn-result-new").addEventListener("click", () => (friends.online ? askNext() : newGame()));

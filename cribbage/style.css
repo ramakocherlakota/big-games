@@ -146,6 +146,10 @@ body {
 }
 .show-items .pts { font-weight: 400; }
 .show-items .none { list-style: none; margin-left: -1.6em; font-weight: 400; }
+.play-lines { display: flex; flex-direction: column; gap: 14px; }
+.play-lines p { margin: 0; padding: 12px 18px; border: 3px solid var(--soft-line); border-radius: 16px; font-size: clamp(26px, 3.6vw, 40px); line-height: 1.25; }
+.play-lines .why { display: block; font-weight: 400; }
+#play-total { white-space: pre-line; }
 .result-buttons { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
 .result-buttons .big-btn { flex: 1 1 300px; }
 

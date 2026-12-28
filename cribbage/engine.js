@@ -252,6 +252,33 @@
     st.events.push({ type: "show" });
   }
 
+  /* What happened while the cards were played (the pegging), worked out by playing them
+     again: each player's points, what they were for, and the cards of the last count. */
+  function playSummary(st) {
+    const hands = new Array(st.n).fill(0).map(() => []);
+    for (const x of st.peg.played) hands[x.player].push(x.card);
+    const r = {
+      n: st.n, dealer: st.dealer, scores: new Array(st.n).fill(0), prev: new Array(st.n).fill(0), winner: null,
+      hands, crib: [], deck: [st.starter], starter: null, discarded: [], events: [],
+    };
+    cut(r);
+    const out = r.scores.map(() => ({ points: 0, last: 0, why: [] }));
+    let seq = [];
+    for (const x of st.peg.played) {
+      while (mustGo(r, r.peg.turn)) go(r, r.peg.turn);
+      seq = r.peg.seq.length ? seq.concat(x.card) : [x.card];
+      play(r, x.player, x.card);
+    }
+    for (const e of r.events) {
+      if (e.type === "play") out[e.player].why.push(...describePeg(e.items));
+      if (e.type !== "score") continue;
+      out[e.player].points += e.points;
+      out[e.player].last = e.points;
+      if (e.why !== "play") out[e.player].why.push(`${e.points} for ${e.why === "his heels" ? "" : "the "}${e.why}`);
+    }
+    return { players: out, seq };
+  }
+
   // Count the next hand in the show. Returns the step, or null when all are counted.
   function countNext(st) {
     if (st.phase !== "show") return null;
@@ -421,7 +448,7 @@
 
   const api = {
     GAME_POINTS, DEAL, value, sum, scoreHand, pegPoints,
-    newGame, deal, discard, legalPlays, mustGo, play, go, countNext, countAll, showDone, nextDeal,
+    newGame, deal, discard, legalPlays, mustGo, play, go, playSummary, countNext, countAll, showDone, nextDeal,
     chooseDiscard, choosePlay, cribGuess, describeItem, countAloud, describePeg,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

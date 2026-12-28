@@ -403,6 +403,9 @@ The deal alternates; the computer deals first. Skunks (under 91) and double skun
 - **Two taps** to act: choose two cards and tap Put in crib; choose a card and tap
   Play. Cards that would go over 31 are dimmed; when nothing fits, a big **Go** button
   appears.
+- **After the last card** the table stays in view for a moment (until the voice is done), then
+  a box says what each player scored in the play, what for, and where the game stands. It
+  stays until you tap **Count the hands**.
 - **Counting the hands** gets its own screen: the four cards and the starter, then each
   item with its cards ("Fifteen 4: 4♣ + 5♦ + 6♠", "A run of 4: 3♠ 4♣ 5♦ 6♠"), read aloud
   the way people count ("fifteen 2, fifteen 4, a pair makes 6…").
