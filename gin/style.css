@@ -15,13 +15,17 @@ body { grid-template-rows: auto auto 1fr auto; }
 
 /* ---------- Table ---------- */
 .table {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+  display: grid;
+  grid-template: "piles info" minmax(0, 1fr) "piles row" auto / auto minmax(0, 1fr);
+  gap: 8px 16px;
   padding: 10px 16px 0;
   min-height: 0;
 }
-.piles { display: flex; gap: 14px; flex: none; }
+.piles { grid-area: piles; display: flex; gap: 14px; }
+/* The messages never push anything down: long ones scroll in the space beside the piles. */
+.info { grid-area: info; position: relative; min-height: 116px; }
+.info .message { position: absolute; inset: 0; width: 100%; align-items: flex-start; }
+.message > span { margin: auto; display: flex; flex-direction: column; gap: 0.3em; }
 .pile {
   position: relative;
   padding: 0;
@@ -66,6 +70,9 @@ body { grid-template-rows: auto auto 1fr auto; }
   gap: 14px 10px;
   padding-top: calc(var(--card-w) * 0.14);
 }
+/* --fit: set by the game, below 1 when the whole hand wouldn't be in view. */
+.hand .card { --card-w: calc(var(--hand-card) * var(--fit, 1)); }
+.hand .group { --hand-card: var(--card-w); }
 .group {
   display: flex;
   flex-wrap: wrap;
@@ -134,7 +141,7 @@ body { grid-template-rows: auto auto 1fr auto; }
 .mini-cards { display: flex; flex-wrap: wrap; gap: 10px; --card-w: 84px; }
 
 /* ---------- Arranging cards ---------- */
-.hand-row { display: flex; gap: 8px; }
+.hand-row { grid-area: row; display: flex; gap: 8px; }
 .hand-row .hand-label { flex: 1 1 auto; min-width: 0; }
 .hand-row .sort-btn { flex: 0 0 auto; white-space: nowrap; }
 .card.movable { touch-action: none; }
@@ -147,10 +154,6 @@ body { grid-template-rows: auto auto 1fr auto; }
   transition: none;
 }
 .act.arrow { flex: 0 0 auto; min-width: 84px; font-size: clamp(28px, 3.6vw, 40px); }
-/* Narrow screens: the sort button goes under "Your hand" instead of beside it. */
-@media (max-width: 600px) {
-  .hand-row { flex-direction: column; }
-}
 
 /* ---------- Phones ----------
    About four cards per row instead of six, so each card is much bigger. Finished
@@ -163,17 +166,33 @@ body { grid-template-rows: auto auto 1fr auto; }
   }
   .group.meld, .result-cards { --card-w: calc(var(--phone-card) * 0.62); }
   .pile { --card-w: calc(var(--phone-card) * 0.72); }
-  .table { gap: 10px; padding: 8px 10px 0; align-items: stretch; }
+  .table { grid-template-areas: "piles info" "row row"; gap: 6px 10px; padding: 8px 10px 0; }
   .piles { gap: 8px; }
   .pile-label { font-size: 15px; }
-  .info { gap: 6px; }
-  .info .hand-label { font-size: 17px; padding: 4px 6px; min-height: 40px; }
-  .hand-row { flex-direction: column; gap: 6px; }
-  .message { font-size: 18px; padding: 6px 8px; }
+  .info { min-height: 100px; }
+  .hand-row .hand-label { flex: 1 1 0; font-size: 18px; padding: 4px 6px; min-height: 42px; }
+  .message { font-size: 18px; line-height: 1.2; padding: 4px 8px; }
   .hand-area { padding: 4px 8px; }
   .hand { gap: 8px 6px; }
   .group { gap: 4px; padding: 4px; border-width: 3px; border-radius: 12px; }
   .actions { padding: 6px 8px 10px; gap: 8px; }
   .act { font-size: 20px; }
   .act.arrow { min-width: 56px; }
+}
+
+/* ---------- A phone held sideways ----------
+   Everything above the hand in one line, and the whole hand in one row. */
+@media (max-height: 480px) and (min-width: 480px) {
+  :root { --card-w: min(80px, calc((100vw - 120px) / 11)); --act-h: 52px; }
+  .pile { --card-w: 44px; }
+  .pile-label { font-size: 14px; }
+  .table { grid-template: "piles info row" auto / auto minmax(0, 1fr) auto; gap: 8px; padding: 4px 10px 0; }
+  .info { min-height: 84px; }
+  .message { font-size: 18px; line-height: 1.2; padding: 4px 8px; }
+  .hand-row { flex-direction: column; gap: 4px; }
+  .hand-row .hand-label { flex: 1 1 0; font-size: 17px; padding: 2px 10px; min-height: 0; }
+  .hand-area { padding: 2px 8px; }
+  .hand { flex-wrap: wrap; gap: 4px; }
+  .group { gap: 4px; padding: 3px; border-width: 3px; }
+  .actions { padding: 4px 10px 6px; }
 }

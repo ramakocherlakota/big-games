@@ -73,6 +73,7 @@
   }
 
   function startHand() {
+    game.lastMove = "";
     const deck = G.shuffled();
     const hands = { you: [], cpu: [] };
     for (let i = 0; i < 10; i++) {
@@ -177,7 +178,7 @@
   // Put what the server sent on the table, keeping your own arrangement of the cards.
   function take(v) {
     const old = game && game.gameNo === v.gameNo && game.handNo === v.handNo ? game : {};
-    game = Object.assign({ customOrder: old.customOrder || null, theirMove: old.theirMove || "", msg: old.msg || "", key: JSON.stringify(v) }, v);
+    game = Object.assign({ customOrder: old.customOrder || null, theirMove: old.theirMove || "", lastMove: old.lastMove || "", msg: old.msg || "", key: JSON.stringify(v) }, v);
     if (game.phase !== "discard" || !game.hands.you.includes(selected)) selected = null;
   }
   // One move, in words: { show, say }. If time ran out, it wasn't your own choice, so say that first.
@@ -198,14 +199,16 @@
       return game.passes === 2 ? both(`${them()} passed on the ${c} too. Draw a card from the deck.`) : both(`${them()} passed on the ${c}. Do you want it? Take it, or pass.`);
     }
     if (e.type === "take" || e.type === "draw") {
-      if (mine) return both(`You ${e.type === "take" ? "took" : "drew"} the ${c}. Now tap a card to throw away.`);
+      if (mine) return both(`You ${e.type === "take" ? "took" : "drew"} the ${c}.`, `You ${e.type === "take" ? "took" : "drew"} the ${c}. Now tap a card to throw away.`);
       game.theirMove = e.type === "take" ? `took the ${c}` : "drew from the deck";
+      game.lastMove = "";
       return both(`${them()} ${game.theirMove}.`);
     }
-    if (mine) return both(`You threw away the ${c}. ${friends.waiting()}`, `You threw away the ${c}.`);
+    if (mine) return both(`You threw away the ${c}.`);
     const how = game.theirMove;
     game.theirMove = "";       // it belongs to this turn only
-    return both(`${them()} ${how ? how + " and " : ""}threw away the ${c}. Your turn: draw a card.`,
+    game.lastMove = `${them()} ${how ? how + " and " : ""}threw away the ${c}.`;
+    return both(`${game.lastMove} Your turn: draw a card.`,
       `${them()} threw away the ${c}. Your turn. Draw from the deck, or take the ${c}.`);
   }
   function whereWeAre() {
@@ -264,7 +267,7 @@
     game.mustDraw = false;
     game.phase = "discard";
     selected = null;
-    setMessage(`You drew the ${short(c)}. Now tap a card to throw away.`);
+    setMessage(`You drew the ${short(c)}.`);
     persist();
     render();
     speakIf(`You drew the ${name(c)}. Now choose a card to throw away.`);
@@ -280,7 +283,7 @@
     game.justTaken = c;
     game.phase = "discard";
     selected = null;
-    setMessage(`You took the ${short(c)}. Now tap a card to throw away.`);
+    setMessage(`You took the ${short(c)}.`);
     persist();
     render();
     speakIf(`You took the ${name(c)}. Now choose a card to throw away.`);
@@ -334,7 +337,7 @@
     }
     if (game.deck.length <= 2) { handDrawn(); return; }
     game.phase = "cpu";
-    setMessage(`You threw away the ${short(c)}. My turn…`);
+    setMessage(`You threw away the ${short(c)}.`);
     persist();
     render();
     scheduleCpu();
@@ -413,7 +416,8 @@
     game.phase = "draw";
     game.mustDraw = false;
     const d = top();
-    setMessage(`${show} and threw away the ${short(d)}. Your turn: draw a card.`);
+    game.lastMove = `${show} and threw away the ${short(d)}.`;
+    setMessage(`${game.lastMove} Your turn: draw a card.`);
     persist();
     render();
     speakIf(`${say} I threw away the ${name(d)}. Your turn. Draw from the deck, or take the ${name(d)}.`);
@@ -636,11 +640,21 @@
     renderPiles();
     renderHand();
     renderActions();
-    $("message").textContent = game.msg;
+    drawMessage();
+    fitHand();
+  }
+
+  // Make the cards a little smaller if that's what it takes to see the whole hand.
+  function fitHand() {
+    const area = document.querySelector(".hand-area"), hand = $("hand");
+    for (let size = 100; size >= 60; size -= 4) {
+      hand.style.setProperty("--fit", String(size / 100));
+      if (area.scrollHeight <= area.clientHeight) return;
+    }
+    hand.style.setProperty("--fit", "1");      // no use: scroll instead
   }
 
   const narrow = () => window.innerWidth < 600;
-  const infoShown = () => (settings.showInfo === null ? !narrow() : settings.showInfo);
 
   // A long name, cut so that the points always fit on the score button.
   const brief = (n) => { const first = Array.from(n.split(" ")[0]); return first.length > 7 ? first.slice(0, 6).join("") + "…" : first.join(""); };
@@ -648,14 +662,11 @@
     $("score-text").textContent = narrow()
       ? `You ${game.scores.you}\n${brief(Me())} ${game.scores.cpu}`
       : `You ${game.scores.you} · ${brief(Me())} ${game.scores.cpu}`;
-    const shown = infoShown();
-    document.documentElement.dataset.info = shown ? "shown" : "hidden";
-    $("btn-info").textContent = shown ? "💬 Hide messages" : "💬 What's happening?";
   }
 
   // Read the message box aloud, with card labels like "J♠" spoken as full names.
   function sayMessage() {
-    speak(Cards.speakable(game.msg));
+    speak(Cards.speakable((earlierMove() ? earlierMove() + " | " : "") + game.msg));
   }
 
   function renderPiles() {
@@ -893,7 +904,27 @@
 
   function setMessage(text) {
     game.msg = text;
-    $("message").textContent = text;
+    drawMessage();
+  }
+  // While you take your turn, what the other player did last stays above your own move.
+  function earlierMove() {
+    return game.lastMove && /^(You|The computer played for you)/.test(game.msg) ? game.lastMove : "";
+  }
+  function drawMessage() {
+    const box = document.createElement("span");
+    for (const t of [earlierMove(), game.msg]) {
+      if (!t) continue;
+      const line = document.createElement("span");
+      line.textContent = t;
+      box.appendChild(line);
+    }
+    const m = $("message");
+    m.replaceChildren(box);
+    m.scrollTop = 0;
+    // A line too long: slightly smaller letters, and past that it scrolls.
+    m.style.fontSize = "";
+    const full = parseFloat(getComputedStyle(m).fontSize);
+    for (let f = full - 1; f >= full * 0.85 && m.scrollHeight > m.clientHeight; f--) m.style.fontSize = f + "px";
   }
 
   // ---------- Panels ----------
@@ -1058,15 +1089,10 @@
     // Read short card labels like "J♠" as "Jack of spades" (a lone capital letter
     // would be read as "capital J").
     $("message").addEventListener("click", sayMessage);
-    // Show or hide the message box; showing it also reads it out (if speech is on).
-    $("btn-info").addEventListener("click", () => {
-      settings.showInfo = !infoShown();
-      save("settings", settings);
-      render();
-      if (settings.showInfo) sayMessage();
-    });
+    // The space for the hand also changes with the buttons below it.
+    if (window.ResizeObserver) new ResizeObserver(() => { if (game && game.hands) fitHand(); }).observe(document.querySelector(".hand-area"));
     let wasNarrow = narrow();
-    window.addEventListener("resize", () => { if (narrow() !== wasNarrow) { wasNarrow = narrow(); if (game) render(); } });
+    window.addEventListener("resize", () => { if (narrow() !== wasNarrow) { wasNarrow = narrow(); if (game) render(); } else if (game) fitHand(); });
     $("hand-label").addEventListener("click", () => tell(handSpeech()));
     $("btn-sort").addEventListener("click", quickSort);
     $("btn-score").addEventListener("click", () => tell(scoreSpeech()));

@@ -468,9 +468,11 @@ Low-vision design:
   (`shared/hold.js`). Single letters, the squares of a board and
   ordinary links are left out (the button back to all the games is not). `data-hold` on an element gives other words to show.
 - **On phones** the cards are laid out about four to a row instead of six, so each is much
-  bigger; finished melds are drawn smaller so the loose cards stay large. The message box
-  starts hidden there: **💬 What's happening?** shows it and reads it out (the choice is
-  remembered per device). On an iPad it is shown by default.
+  bigger; finished melds are drawn smaller so the loose cards stay large. If the
+  whole hand still wouldn't fit, the cards shrink a little.
+- **Messages** always show, in a box of fixed size beside the piles, so they never push the
+  hand down; a long one scrolls. While you take your turn, the other player's last move stays
+  above your own.
 - **Play silently** (Menu → Speech) turns all speech off. Hints, the score and the
   hand summary then appear in the message box instead, and the speech-only settings and
   buttons are hidden.
