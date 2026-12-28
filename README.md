@@ -501,7 +501,8 @@ deck order.
 Medium wins about two hands in three against Easy. Hard and Medium win about as many hands as
 each other, but Hard's are worth more: over 4,000 hands it gained 4.0 points a hand on Medium
 (give or take 0.7). Making Hard refuse more firmly to throw useful cards made it weaker.
-**Played** shows the discard pile by suit and by who threw each card, and what each player has
+**Hint** asks the Hard player, whatever the level, and says when a card could help the other
+player or when it's better to wait than to knock. **Played** shows the discard pile by suit and by who threw each card, and what each player has
 picked up.
 
 ### Hosting

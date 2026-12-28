@@ -524,24 +524,37 @@
   }
 
   // ---------- Hints ----------
+  // Hints come from the Hard player, whatever level the computer plays at. It sees what you
+  // can see. The same position always gives the same hint.
+  function hintCtx() {
+    let a = game.hands.you.reduce((n, c) => (n * 53 + c) >>> 0, game.seen.length);
+    return {
+      stockLeft: game.deck.length, seen: game.seen, oppPicked: game.cpuPicked,
+      oppThrown: thrownBy("cpu"), mineThrown: thrownBy("you"),
+      random: () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; },
+    };
+  }
+  // A card the other player picked up (and still has) that this one goes with.
+  function helpsThem(c) {
+    const held = pickedUp("cpu").filter((x) => !x.back).map((x) => x.card);
+    return held.find((x) => G.rank(x) === G.rank(c) || (G.suit(x) === G.suit(c) && Math.abs(G.rank(x) - G.rank(c)) <= 2));
+  }
   function hint() {
     if (game.phase === "upcard" && game.upTurn === "you" || game.phase === "draw") {
       const c = top();
       if (game.phase === "draw" && game.mustDraw) return tell("Draw a card from the deck. That's the only choice right now.");
-      const hctx = { level: "medium", stockLeft: game.deck.length, seen: game.seen, oppPicked: game.cpuPicked };
-      if (G.shouldTake(game.hands.you, c, hctx)) {
+      if (window.GinHard.shouldTake(game.hands.you, c, hintCtx())) {
         const why = G.takeReason(game.hands.you, c);
         tell(`Take the ${name(c)}: ${why || "it lowers your deadwood enough to think about knocking"}.`);
       } else {
-        tell(game.phase === "upcard"
-          ? `Pass. The ${name(c)} doesn't fit with your cards.`
-          : `Draw from the deck. The ${name(c)} doesn't fit with your cards.`);
+        tell(`${game.phase === "upcard" ? "Pass" : "Draw from the deck"}. ` + (G.takeReason(game.hands.you, c)
+          ? `The ${name(c)} would go in a meld, but it doesn't help you enough.`
+          : `The ${name(c)} doesn't fit with your cards.`));
       }
       return;
     }
     if (game.phase === "discard") {
-      const hctx = { level: "medium", stockLeft: game.deck.length, seen: game.seen, oppPicked: game.cpuPicked };
-      const m = G.chooseDiscard(game.hands.you, hctx, game.justTaken);
+      const m = window.GinHard.chooseDiscard(game.hands.you, hintCtx(), game.justTaken);
       selected = m.discard;
       render();
       if (m.gin) return tell(`Throw away the ${name(m.discard)} and you have gin! I've chosen it for you. Tap Gin.`);
@@ -558,6 +571,14 @@
         why = `It's a loose card worth ${plural(G.value(c), "point")}` +
           (near ? ", and your other near-melds are more promising. " : ", and it isn't close to a meld. ");
       }
+      // The obvious card to throw would help the other player?
+      const plain = G.chooseDiscard(game.hands.you, Object.assign({ level: "medium" }, hintCtx()), game.justTaken).discard;
+      const mate = plain === c ? undefined : helpsThem(plain);
+      if (mate !== undefined && helpsThem(c) === undefined) {
+        why += `Keep the ${name(plain)} for now: ${They()} picked up the ${name(mate)}, so it could help ${friends.online ? them() : "me"}. `;
+      }
+      // You could knock, but it's better to wait.
+      if (m.deadwood <= 10) why += `You could knock with ${m.deadwood}, but it looks better to wait for gin, or for ${friends.online ? them() : "me"} to knock with more. `;
       tell(`Throw away the ${name(c)}. ${why}I've chosen it for you. Tap Discard if you agree.`);
       return;
     }
