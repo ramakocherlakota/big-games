@@ -49,7 +49,7 @@ else
   echo "==> Creating $ROLE_NAME"
   aws iam create-role \
     --role-name "$ROLE_NAME" \
-    --description "Deploys the Big Games server from GitHub Actions." \
+    --description "Deploys the EZ Eyes Games server from GitHub Actions." \
     --assume-role-policy-document "$trust" >/dev/null
 fi
 

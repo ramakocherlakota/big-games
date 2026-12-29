@@ -15,12 +15,12 @@
 # tags everything here app=amd-apps-poker, and the budget counts only that tag (once the
 # tag is switched on in Billing → Cost allocation tags; until then it counts nothing).
 AWSTemplateFormatVersion: "2010-09-09"
-Description: Big Games - WebSocket server for playing with friends
+Description: EZ Eyes Games - WebSocket server for playing with friends
 
 Parameters:
   AllowedOrigins:
     Type: String
-    Default: https://ramakocherlakota.github.io,http://localhost:8765
+    Default: https://ramakocherlakota.github.io,https://ez-eyes-games.org,http://localhost:8765
     Description: Web pages allowed to connect (comma-separated origins).
   AlertEmail:
     Type: String
@@ -175,7 +175,7 @@ Resources:
     Condition: WantAlerts
     Properties:
       TopicName: big-games-alerts
-      DisplayName: Big Games
+      DisplayName: EZ Eyes Games
       Subscription:
         - { Protocol: email, Endpoint: !Ref AlertEmail }     # AWS emails a link to confirm this
 

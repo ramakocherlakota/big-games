@@ -84,13 +84,13 @@ async function check(env, now) {
   const about = `about $${cost.toFixed(2)} so far this month; the limit is $${limit}`;
   if (shouldBeOff && !isOff) {
     await lambda.send(new PutFunctionConcurrencyCommand({ FunctionName, ReservedConcurrentExecutions: 0 }));
-    await tell(env, "Big Games: playing with friends is switched off",
+    await tell(env, "EZ Eyes Games: playing with friends is switched off",
       `The game server has reached its monthly spending limit (${about}), so it has been switched off.\n\n`
       + "Games against the computer still work. Playing with friends comes back by itself on the first of next month. "
       + "To bring it back sooner, raise the limit: set the repository variable MONTHLY_LIMIT_USD on GitHub, then run the \"Deploy poker server\" workflow.");
   } else if (!shouldBeOff && isOff) {
     await lambda.send(new DeleteFunctionConcurrencyCommand({ FunctionName }));
-    await tell(env, "Big Games: playing with friends is back on", `The game server is switched on again (${about}).`);
+    await tell(env, "EZ Eyes Games: playing with friends is back on", `The game server is switched on again (${about}).`);
   }
   return { cost, off: shouldBeOff };
 }
@@ -102,7 +102,7 @@ exports.handler = async () => {
   } catch (e) {
     // A shutoff that has quietly stopped working is worse than none: say so, once a day.
     if (now.getUTCHours() === 15 && now.getUTCMinutes() < 15) {
-      await tell(process.env, "Big Games: the spending shutoff isn't working", `It couldn't check the game server's costs: ${e && e.message}`);
+      await tell(process.env, "EZ Eyes Games: the spending shutoff isn't working", `It couldn't check the game server's costs: ${e && e.message}`);
     }
     throw e;
   }
