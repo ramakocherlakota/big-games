@@ -1174,6 +1174,16 @@
   }
 
   // ---------- Wiring ----------
+  // The very first time: choose how to play.
+  const first = ui.firstTime({
+    choices: () => [...($("new-options") ? [$("new-options")] : []), document.querySelector('[data-setting="pace"]').closest(".setting"), ...ui.looks()],
+    start: () => newGame(),
+    help: () => ui.showHelp(HEARTS ? HELP_HEARTS : HELP_SPADES),
+    friends: () => showFriends(""),
+    friendsText: "👥 Play with friends",
+  });
+  const askFirst = () => { if (mode === "local" && !table.hasGame()) first.show(); };
+
   function init() {
     applySettings();
     const params = new URLSearchParams(location.search);
@@ -1191,13 +1201,14 @@
     const notice = load("notice", null);
     if (notice) { save("notice", null); setMessage(notice); render(); }
     if (joinCode && !(mode === "online" && table.code === joinCode)) showFriends(joinCode);
+    else askFirst();
     setInterval(tickClock, 1000);
     wire();
   }
   function initLocal() {
     table = window.TricksLocal.create({ game: GAME, load, save, opponents: OPPONENTS, onFrames });
     game = Object.assign(freshScreen(), load("screen", null) || {}, { sel: [] });
-    if (!table.hasGame()) { game = freshScreen(); newGame(); }
+    if (!table.hasGame()) { game = freshScreen(); render(); }      // the first time: init asks how to play
     else {
       if (!game.queue.length || !game.shown) game.shown = table.current();
       ME = game.shown.me;
@@ -1276,7 +1287,7 @@
     });
     let wasNarrow = narrow();
     window.addEventListener("resize", () => { if (narrow() !== wasNarrow) { wasNarrow = narrow(); if (game.shown) render(); } else fitHand(); });
-    for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); });
+    for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); askFirst(); });
     ui.wireChoices(onSettingChange);
     ui.initVoices($("voice-select"), $("btn-test-voice"), HEARTS ? "Hank plays the queen of spades. Rose takes the trick." : "Hank bids 3. Rose plays the ace of spades.");
     ui.registerServiceWorker();

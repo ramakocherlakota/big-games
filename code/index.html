@@ -47,21 +47,6 @@
     <button id="btn-go" class="act" type="button"></button>
   </nav>
 
-  <div id="panel-mode" class="panel" hidden>
-    <div class="panel-body">
-      <div class="level-head">
-        <a class="bar-btn home-btn" href="../" aria-label="All the games" data-hold="Back to all the games"><img src="../icons/icon.svg" alt=""></a>
-        <h2 class="big-title">Who’s playing?</h2>
-      </div>
-      <div class="levels">
-        <button class="big-btn" data-mode="solo" type="button">On my own<small>You work out the computer’s secret code.</small></button>
-        <button class="big-btn" data-mode="computer" type="button">Against the computer<small>You each have a secret code, and take turns guessing.</small></button>
-        <button class="big-btn" data-mode="friend" type="button">With a friend<small>Each on your own phone, tablet or computer.</small></button>
-      </div>
-      <p class="note center-text">You can change this later: tap Menu, then Start a new game.</p>
-    </div>
-  </div>
-
   <div id="panel-new" class="panel" hidden>
     <div class="panel-body">
       <div class="panel-head"><h2>New game</h2><button class="big-btn close" data-close type="button">Close</button></div>
@@ -73,6 +58,7 @@
           <button type="button" data-value="computer">Me and the computer</button>
           <button type="button" data-value="friend">Me and a friend, on their own device</button>
         </div>
+        <p id="mode-note" class="note"></p>
       </div>
       <div id="new-level" class="setting">
         <h3>How well should the computer play?</h3>
@@ -185,7 +171,7 @@
       <button id="btn-test-voice" class="big-btn" type="button">🔊 Test voice</button>
     </div>
       <p id="menu-stats" class="note"></p>
-      <p class="note version">Version 2026-12-30b</p>
+      <p class="note version">Version 2026-12-30c</p>
     </div>
   </div>
 

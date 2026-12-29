@@ -551,6 +551,7 @@
   const narrow = () => window.innerWidth < 600;
 
   function setMessage(text) {
+    if (!game) return;           // still choosing how to play
     game.msg = text;
     $("message").textContent = text;
     logMessage(text);
@@ -880,13 +881,21 @@
     if (!isAsked()) showWhereWeAre();
   }
 
+  // The very first time: choose how to play.
+  const first = ui.firstTime({
+    choices: () => [$("menu-level"), ...ui.looks()],
+    start: () => newGame(),
+    help: () => ui.showHelp(HELP),
+    friends: () => friends.open(),
+  });
+
   function init() {
     const withFriend = friends.start();
     applySettings();
     if (withFriend) game = load("game-online", null);
     if (withFriend && !game) friends.connecting();
     else if (!game || !game.st || !game.st.phase) {
-      newGame();
+      game = null;           // the first time: see the end of this function
     } else {
       if (!game.log) { game.log = []; logMessage(game.msg); }   // a game saved before messages were kept
       if (withFriend) begin();
@@ -935,18 +944,20 @@
       `The crib is ${cribOwner()}. It has ${plural(st().crib.length, "card")}. It's counted after the hands.`));
     $("pile-cpu").addEventListener("click", () => tell(`${They()} ${have()} ${plural(cpuCardCount(), "card")} left to play.`));
     let wasNarrow = narrow();
-    window.addEventListener("resize", () => { if (narrow() !== wasNarrow) { wasNarrow = narrow(); render(); } });
+    window.addEventListener("resize", () => { if (narrow() !== wasNarrow) { wasNarrow = narrow(); if (game) render(); } });
     for (const b of document.querySelectorAll("[data-close]")) {
       b.addEventListener("click", () => {
         stopSpeech();
         closePanels();
         if (game && !isAsked()) showWhereWeAre();
+        else if (!game && !friends.online) first.show();
       });
     }
     ui.wireChoices(onSettingChange);
     ui.initVoices($("voice-select"), $("btn-test-voice"), "I play the 5 of hearts. Fifteen for 2.");
     ui.registerServiceWorker();
     friends.invited();
+    if (!withFriend && !game && $("panel-friends").hidden) first.show();
   }
 
   // Exposed for automated tests only.

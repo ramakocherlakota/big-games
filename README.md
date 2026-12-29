@@ -22,6 +22,9 @@ playing with friends on other devices needs the internet.
 | [Hearts](hearts/) | Hearts against three computer players. Passing, shooting the moon, hints. | Yes, up to four people |
 | [Spades](spades/) | Partnership spades with bidding, nil and bags, against computer players. | Yes, up to four people |
 
+The first time you open a game, it asks how you want to play: the game's own choices, colors and speech
+(`firstTime` in `shared/ui.js`). After that it goes straight to your game, and the choices are in the Menu.
+
 ## Help for players
 
 The [home page](https://ramakocherlakota.github.io/big-games/#help) has the same help in large type.

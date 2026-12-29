@@ -1618,11 +1618,21 @@
   function onSettingChange(key, value) {
     render();
     if (key === "silent" && value) setMessage("Playing silently. Hints will appear here.");
-    if (key === "opponents") { speak(`${value} computer players, from your next new table.`); return false; }
+    if (key === "opponents") { speak(`${value} computer ${value === 1 ? "player" : "players"}${table.hasGame && !table.hasGame() ? "" : ", from your next new table"}.`); return false; }
     return undefined;
   }
 
   // ---------- Wiring ----------
+  // The very first time: choose how to play.
+  const first = ui.firstTime({
+    choices: () => [document.querySelector('[data-setting="opponents"]').closest(".setting"), document.querySelector('[data-setting="pace"]').closest(".setting"), ...ui.looks()],
+    start: () => newTable(),
+    help: () => ui.showHelp(HELP),
+    friends: () => showFriends(""),
+    friendsText: "👥 Play with friends",
+  });
+  const askFirst = () => { if (mode === "local" && !table.hasGame()) first.show(); };
+
   function init() {
     applySettings();
     const params = new URLSearchParams(location.search);
@@ -1641,6 +1651,7 @@
     const notice = load("notice", null);
     if (notice) { save("notice", null); setMessage(notice); render(); }
     if (joinCode && !(mode === "online" && table.code === joinCode)) showFriends(joinCode);
+    else askFirst();
     setInterval(tickClock, 1000);
     wire();
   }
@@ -1658,7 +1669,7 @@
     }
     if (old) save("game", null);
     game = Object.assign({ shown: null, queue: [], msg: "", decisions: [], startChips: 0 }, game || {});
-    if (!table.hasGame()) newTable();
+    if (!table.hasGame()) render();      // the first time: init asks how to play
     else {
       // Nothing left to play back: the screen shows the table as it is now.
       if (!game.queue.length || !game.shown) game.shown = table.current();
@@ -1737,7 +1748,7 @@
     $("pot").addEventListener("click", showHistory);
     let wasNarrow = narrow();
     window.addEventListener("resize", () => { if (narrow() !== wasNarrow) { wasNarrow = narrow(); render(); } });
-    for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); });
+    for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); askFirst(); });
     ui.wireChoices(onSettingChange);
     ui.initVoices($("voice-select"), $("btn-test-voice"), "Hank raises to 60. Rose folds.");
     ui.registerServiceWorker();

@@ -408,3 +408,6 @@ body {
 .note-body p { margin: 0; }
 .note-body p.lead { font-weight: 700; }
 .note-pop .big-btn { min-width: min(100%, 260px); }
+
+/* 1 to 5 computer players, in one row. */
+.choices[data-setting="opponents"] button { flex: 1 1 52px; padding: 10px 2px; }

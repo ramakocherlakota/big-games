@@ -950,6 +950,7 @@
   }
 
   function setMessage(text) {
+    if (!game) return;           // still choosing how to play
     game.msg = text;
     drawMessage();
   }
@@ -1107,15 +1108,23 @@
 
   // A Menu choice changed (the shared code has saved it and will confirm it aloud).
   function onSettingChange(key, value) {
-    if (key === "sortBy" || key === "meldsFirst") { game.customOrder = null; persist(); }
+    if (game && (key === "sortBy" || key === "meldsFirst")) { game.customOrder = null; persist(); }
     applySettings();
-    render();
+    if (game) render();
     if (key === "silent" && value) setMessage("Playing silently. Hints will appear here.");
     if (key === "level") { speak(`I'll play at ${value} level.`); return false; }
     return undefined;
   }
 
   // ---------- Wiring ----------
+  // The very first time: choose how to play.
+  const first = ui.firstTime({
+    choices: () => [$("menu-level"), $("chk-melds").closest(".setting"), ...ui.looks()],
+    start: () => newGame(),
+    help: () => showHelp(),
+    friends: () => friends.open(),
+  });
+
   function init() {
     const withFriend = friends.start();
     applySettings();
@@ -1128,7 +1137,7 @@
         if (game.phase === "over") showResult(false);
       }
     } else if (!game || !game.hands || !game.phase) {
-      newGame();
+      game = null;           // the first time: see the end of this function
     } else {
       render();
       if (game.phase === "over") showResult(false);
@@ -1176,15 +1185,14 @@
       else startHand();
     });
     $("btn-result-hear").addEventListener("click", () => speak(resultText().say));
-    for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); });
+    for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); if (!game && !friends.online) first.show(); });
     ui.wireChoices(onSettingChange);
     $("chk-melds").addEventListener("click", () => {
       settings.meldsFirst = !settings.meldsFirst;
       save("settings", settings);
-      game.customOrder = null;
-      persist();
+      if (game) { game.customOrder = null; persist(); }
       applySettings();
-      render();
+      if (game) render();
       speak(settings.meldsFirst
         ? "Melds first is on. Your runs and sets come first, and the loose cards follow."
         : "Melds first is off. Your whole hand is sorted together.");
@@ -1196,6 +1204,7 @@
 
     ui.registerServiceWorker();
     friends.invited();
+    if (!withFriend && !game && $("panel-friends").hidden) first.show();
   }
 
   // Exposed for automated tests only.

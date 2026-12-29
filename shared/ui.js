@@ -4,7 +4,7 @@
 
    const ui = CardUI.create({ prefix: "gin.v1.", defaults: {...} });
    ui.settings, ui.load/save, ui.speak/stopSpeech, ui.cardEl, ui.showZoom/hideZoom,
-   ui.openPanel/closePanels, ui.showHelp(text), ui.applySettings(), ui.initVoices(...) */
+   ui.openPanel/closePanels, ui.showHelp(text), ui.firstTime(...) (choose how to play), ui.applySettings(), ui.initVoices(...) */
 (function (root) {
   "use strict";
   const Cards = root.Cards;
@@ -212,11 +212,73 @@
     }
     function closePanels() {
       for (const p of document.querySelectorAll(".panel")) p.hidden = true;
+      putBack();
     }
+
+    /* Before the first game: choose how to play. It borrows the choices (elements) from the
+       Menu or the New game screen, and puts them back when it closes.
+       o.choices(): those elements; o.start(): start the game; o.button: the Start button, if
+       there is one already; o.friends(), o.help(): what those buttons do (each is optional).
+       Gives { show }. While there's no game, the game shows this again when a panel closes. */
+    let first = null, borrowed = [];
+    function putBack() {
+      for (const [e, mark] of borrowed) mark.replaceWith(e);
+      borrowed = [];
+    }
+    function firstTime(o) {
+      const panel = document.createElement("div");
+      panel.id = "panel-first";
+      panel.className = "panel";
+      panel.hidden = true;
+      panel.innerHTML = `
+        <div class="panel-body">
+          <div class="level-head">
+            <a class="bar-btn home-btn" href="../" aria-label="All the games" data-hold="Back to all the games"><img src="../icons/icon.svg" alt=""></a>
+            <h2>How do you want to play?</h2>
+          </div>
+          <p class="note">Choose what you like, then tap Start. You can change it all later in the Menu.</p>
+          <div class="first-more"></div>
+        </div>
+        <div class="first-start"></div>`;
+      const more = panel.querySelector(".first-more"), foot = panel.querySelector(".first-start");
+      const button = (text, cls, click) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "big-btn wide" + cls;
+        b.textContent = text;
+        b.addEventListener("click", click);
+        return b;
+      };
+      if (o.help) more.append(button("🔊 How to play", "", o.help));
+      if (o.friends) panel.querySelector(".note").after(button(o.friendsText || "👥 Play with a friend", "", o.friends));
+      const start = o.button || button("Start", " primary", () => { stopSpeech(); closePanels(); o.start(); });
+      document.body.appendChild(panel);
+      const borrow = (e, put) => {
+        const mark = document.createComment("");
+        e.replaceWith(mark);
+        borrowed.push([e, mark]);
+        put(e);
+      };
+      first = {
+        show() {
+          openPanel("panel-first");
+          for (const e of o.choices()) borrow(e, (x) => more.before(x));
+          if (o.button) borrow(start, (x) => foot.append(x));
+          else foot.append(start);
+          speak("How do you want to play? | Choose what you like, then tap Start.");
+        },
+      };
+      return first;
+    }
+    // The Menu's choices that every game has.
+    const looks = () => ["theme", "silent", "rate"].map((k) => document.querySelector(`#panel-menu [data-setting="${k}"]`).closest(".setting"));
 
     // How to play: shown on screen in large type as well as read aloud, so the
     // button visibly does something even when the sound is off.
+    let fromFirst = false;         // opened from the first screen, so it goes back there
     function showHelp(text) {
+      const at = document.getElementById("panel-first");
+      fromFirst = !!at && !at.hidden;
       text += " | Hold any button or message with your finger to see it very big and hear it.";
       let panel = document.getElementById("panel-help");
       if (!panel) {
@@ -234,7 +296,7 @@
         close.type = "button";
         close.className = "big-btn close";
         close.textContent = "Close";
-        close.addEventListener("click", () => { stopSpeech(); openPanel("panel-menu"); });
+        close.addEventListener("click", () => { stopSpeech(); if (fromFirst) first.show(); else openPanel("panel-menu"); });
         head.append(h, close);
         const again = document.createElement("button");
         again.type = "button";
@@ -310,7 +372,7 @@
       settings, defaults, load, save,
       speak, stopSpeech, initVoices,
       cardEl, showZoom, hideZoom,
-      openPanel, closePanels, showHelp,
+      openPanel, closePanels, showHelp, firstTime, looks,
       applySettings, wireChoices, registerServiceWorker,
     };
   }
