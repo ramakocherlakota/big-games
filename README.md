@@ -12,15 +12,15 @@ playing with friends on other devices needs the internet.
 
 | Game | What it is | Play with friends on other devices |
 |---|---|---|
-| [Reversi](reversi/) | The disc-turning game on an 8 × 8 board, against the computer or for two people sharing a screen. | Yes, one friend |
-| [Mancala](mancala/) | Six cups each, three to six stones a cup (Kalah rules), against the computer or for two people sharing a screen. | Yes, one friend |
-| [Goats and Tigers](tigers/) | Bagh-Chal, from Nepal: 20 goats try to trap 4 tigers. Against the computer or for two people sharing a screen. | Yes, one friend |
-| [Crack the Code](code/) | Work out a hidden row of shapes, on your own or taking turns with the computer. 3 to 6 places, 4 to 8 shapes. | Yes, one friend |
 | [Gin Rummy](gin/) | Standard gin rummy against the computer. Giant cards, spoken moves, hints. | Yes, one friend |
 | [Cribbage](cribbage/) | Two-player cribbage against the computer, to 121. Spoken counting, a pegboard. | Yes, one friend |
 | [Texas Hold'em](poker/) | No-limit hold'em against 1–5 computer players, with a "What did I do wrong?" review. | Yes, up to six people |
 | [Hearts](hearts/) | Hearts against three computer players. Passing, shooting the moon, hints. | Yes, up to four people |
 | [Spades](spades/) | Partnership spades with bidding, nil and bags, against computer players. | Yes, up to four people |
+| [Reversi](reversi/) | The disc-turning game on an 8 × 8 board, against the computer or for two people sharing a screen. | Yes, one friend |
+| [Mancala](mancala/) | Six cups each, three to six stones a cup (Kalah rules), against the computer or for two people sharing a screen. | Yes, one friend |
+| [Goats and Tigers](tigers/) | Bagh-Chal, from Nepal: 20 goats try to trap 4 tigers. Against the computer or for two people sharing a screen. | Yes, one friend |
+| [Crack the Code](code/) | Work out a hidden row of shapes, on your own or taking turns with the computer. 3 to 6 places, 4 to 8 shapes. | Yes, one friend |
 
 The first time you open a game, it asks how you want to play: the game's own choices, colors and speech
 (`firstTime` in `shared/ui.js`). After that it goes straight to your game, and the choices are in the Menu.
