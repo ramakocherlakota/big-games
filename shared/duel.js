@@ -410,7 +410,6 @@
       if (aloud) speak(`${resultTitle()} | ${text}`);
     }
     function showNew() {
-      if (friends.online) { anotherGame(); return; }
       openPanel("panel-new");
       $("new-warning").hidden = settings.opponent === "friend" || !G || G.s.over || !G.past.length;
       [0, 1].forEach((i) => { $("name-" + i).value = names[i]; });
@@ -424,17 +423,27 @@
     }
     function startGame() {
       if (settings.opponent === "friend") { friends.open(); return; }
+      const people = settings.opponent === "person", setup = {};
+      if (people) { [0, 1].forEach((i) => { names[i] = $("name-" + i).value.trim(); }); save("names", names); }
+      // The game's own choices (stones, sides...), kept so that the next game can be the same.
+      for (const g of choices ? choices.parentElement.querySelectorAll("#new-choices [data-setting]") : []) setup[g.dataset.setting] = settings[g.dataset.setting];
+      deal(people ? [{ name: names[0] || "Player 1", kind: "human" }, { name: names[1] || "Player 2", kind: "human" }]
+        : [{ name: "You", kind: "human" }, { name: COMPUTER, kind: "computer" }], settings.level, setup);
+    }
+    // "New game" at the end of one: another just like it. (The Menu's has all the choices.)
+    function again() {
+      stopSpeech();
+      if (friends.online) anotherGame();
+      else deal(G.players, G.level, G.setup);
+    }
+    function deal(players, level, setup) {
       clearTimeout(timer);
       finish = shown = null;
-      const people = settings.opponent === "person";
-      if (people) { [0, 1].forEach((i) => { names[i] = $("name-" + i).value.trim(); }); save("names", names); }
       // Take turns going first.
       const first = load("first", 0);
       save("first", 1 - first);
       G = {
-        s: R.start(first, settings), level: settings.level, last: null, past: [],
-        players: people ? [{ name: names[0] || "Player 1", kind: "human" }, { name: names[1] || "Player 2", kind: "human" }]
-          : [{ name: "You", kind: "human" }, { name: COMPUTER, kind: "computer" }],
+        s: R.start(first, Object.assign({}, settings, setup)), level, setup, last: null, past: [], players,
       };
       persist();
       closePanels();
@@ -476,7 +485,7 @@
     $("btn-next").addEventListener("click", () => step(1));
     $("btn-go").addEventListener("click", () => {
       if (shown) hurry();
-      else if (G && G.s.over) { if (!(asked || friends.asked())) showNew(); }
+      else if (G && G.s.over) { if (!(asked || friends.asked())) again(); }
       else if (myTurn() && pick !== null) play(pick);
     });
     $("btn-menu").addEventListener("click", () => {
@@ -488,7 +497,7 @@
     });
     $("btn-new").addEventListener("click", () => { if (friends.online) friends.askLeave(); else showNew(); });
     $("btn-friends").addEventListener("click", () => friends.open());
-    $("btn-again").addEventListener("click", showNew);
+    $("btn-again").addEventListener("click", again);
     $("btn-start").addEventListener("click", startGame);
     $("btn-back").addEventListener("click", takeBack);
     $("btn-help").addEventListener("click", () => ui.showHelp(o.help));

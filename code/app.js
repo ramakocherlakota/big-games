@@ -289,7 +289,7 @@
   }
   function go() {
     if (!V || catchUp()) return;
-    if (V.phase === "over") { if (!(asked || friends.asked())) showNew(); return; }
+    if (V.phase === "over") { if (!(asked || friends.asked())) again(); return; }
     if (!mine()) return;
     if (!full()) { tell(`Fill every place first. ${count(draft.filter((x) => x === null).length, "place is", "places are")} still empty.`); return; }
     act({ type: V.phase === "set" ? "set" : "guess", code: draft.slice() });
@@ -345,15 +345,17 @@
   }
 
   /* ---------- New games ---------- */
-  function showNew() {
+  // "New game" at the end of one: another just like it. (The Menu's has all the choices.)
+  function again() {
+    stopSpeech();
     if (friends.online) {
       asked = true;
-      stopSpeech();
       closePanels();
       friends.next();
       render();
-      return;
-    }
+    } else deal(T.solo, T.o, T.level);
+  }
+  function showNew() {
     openPanel("panel-new");
     $("new-warning").hidden = !T || T.phase === "over" || !(T.guesses[0].length || T.codes[0]);
     newParts();
@@ -368,10 +370,13 @@
   }
   function startGame() {
     if (settings.mode === "friend") { friends.open(); return; }
+    deal(settings.mode === "solo", settings, settings.level);
+  }
+  function deal(solo, setup, level) {
     clearTimeout(timer);
-    const solo = settings.mode === "solo", first = load("first", 0);
-    T = C.newTable(["You", COMPUTER], settings, solo);
-    T.level = settings.level;
+    const first = load("first", 0);
+    T = C.newTable(["You", COMPUTER], setup, solo);
+    T.level = level;
     if (!solo) { T.first = 1 - first; save("first", 1 - first); }      // take turns going first
     C.startGame(T);
     T.gameNo = Date.now();
@@ -418,7 +423,7 @@
   });
   $("btn-new").addEventListener("click", () => { if (friends.online) friends.askLeave(); else showNew(); });
   $("btn-friends").addEventListener("click", () => friends.open());
-  $("btn-again").addEventListener("click", showNew);
+  $("btn-again").addEventListener("click", again);
   $("btn-start").addEventListener("click", startGame);
   $("btn-help").addEventListener("click", () => ui.showHelp(HELP));
   for (const b of document.querySelectorAll("[data-mode]")) {
