@@ -18,6 +18,10 @@
      steps(s, m)              the states to show on the way, at most: [{ s, step, ms }]
      options(settings), about(options)   what a table for friends starts with (see friends.js)
      result(s, who)           more about the end: text
+     Only where a game needs them: rules.winner(s) (0, 1 or null) if the higher score doesn't
+     always win; points(s, i) and scoreText(s, who), the score in the top bar and in words;
+     sides(s, who), who has what, said at the start; list(s), what the Move buttons go
+     through; choose can also be a function of s
      who(i): "You", "Rose" or a name; who.verb(i, "play", "plays") */
 (function (root) {
   "use strict";
@@ -200,23 +204,24 @@
       if (!G) return;
       const s = shown ? shown.s : G.s, n = R.score(s);
       const mine = myTurn();
+      const list = mine ? (o.list ? o.list(G.s) : R.moves(G.s)) : [];
       o.draw({ s, pick: mine || sending ? pick : null, moves: mine ? R.moves(s) : [], last: shown ? null : G.last, step: shown ? shown.step : null, settings });
       const scores = el("scores", "");
-      [0, 1].forEach((i) => scores.append(el("who", (!G.s.over && G.s.turn === i ? "▸ " : "") + who(i)), el("n", n[i])));
+      [0, 1].forEach((i) => scores.append(el("who", (!G.s.over && G.s.turn === i ? "▸ " : "") + who(i)), el("n", o.points ? o.points(s, i) : n[i])));
       $("btn-score").replaceChildren(scores);
-      $("btn-score").setAttribute("aria-label", scoreText(n));
+      $("btn-score").setAttribute("aria-label", scoreText(s));
       renderMessage();
-      const list = mine ? R.moves(G.s) : [];
       $("btn-prev").disabled = $("btn-next").disabled = !list.length;
       const go = $("btn-go"), waiting = asked || friends.asked();
       go.className = "act" + (mine && pick === null ? "" : mine || (G.s.over && !waiting) ? " go" : " info");
       // Not really disabled: its words can still be held to see them big.
       go.setAttribute("aria-disabled", String(mine && pick === null));
-      go.textContent = shown ? "Skip" : G.s.over ? (waiting ? friends.waiting() : "New game") : !mine ? (friends.offline() ? "Reconnecting…" : sending ? "Sending…" : friends.online ? friends.waiting() : `${who(G.s.turn)} is thinking…`) : pick === null ? o.choose : o.look(G.s, pick, who).button;
+      go.textContent = shown ? "Skip" : G.s.over ? (waiting ? friends.waiting() : "New game") : !mine ? (friends.offline() ? "Reconnecting…" : sending ? "Sending…" : friends.online ? friends.waiting() : `${who(G.s.turn)} is thinking…`) : pick === null ? (typeof o.choose === "function" ? o.choose(G.s) : o.choose) : o.look(G.s, pick, who).button;
       fit(go);
       $("btn-prev").hidden = $("btn-next").hidden = G.s.over && !shown;
     }
-    const scoreText = (n) => `${who(0)} ${n[0]}, ${who(1)} ${n[1]}.`;
+    const scoreText = (s) => { const n = R.score(s); return o.scoreText ? o.scoreText(s, who) : `${who(0)} ${n[0]}, ${who(1)} ${n[1]}.`; };
+    const winner = (s) => { const n = R.score(s); return R.winner ? R.winner(s) : n[0] === n[1] ? null : n[0] > n[1] ? 0 : 1; };
     const turnText = () => (!two() && G.s.turn === 0 ? "Your turn." : `${who(G.s.turn)}'s turn.`);
 
     /* ---------- Choosing and playing ---------- */
@@ -241,7 +246,7 @@
     }
     function step(d) {
       if (!myTurn() || catchUp()) return;
-      const list = R.moves(G.s), i = list.indexOf(pick);
+      const list = o.list ? o.list(G.s) : R.moves(G.s), i = list.indexOf(pick);
       pick = i < 0 ? null : pick;
       const m = list[i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length];
       if (m === pick) { tell("That's your only move."); return; }
@@ -385,20 +390,19 @@
 
     /* ---------- The end, and new games ---------- */
     function count(d) {
-      const st = load("stats", { games: 0, won: 0 }), n = R.score(G.s);
+      const st = load("stats", { games: 0, won: 0 });
       st.games += d || 1;
-      if (n[0] > n[1]) st.won += d || 1;
+      if (winner(G.s) === 0) st.won += d || 1;
       save("stats", st);
     }
     function resultTitle() {
-      const n = R.score(G.s);
-      if (n[0] === n[1]) return "It's a tie!";
-      const w = n[0] > n[1] ? 0 : 1;
+      const w = winner(G.s);
+      if (w === null) return "It's a tie!";
       return `${who(w)} ${who.verb(w, "win", "wins")}!`;
     }
     function showResult(aloud) {
       if (!G.s.over || document.querySelector(".panel:not([hidden])")) return;
-      const text = `${scoreText(R.score(G.s))} ${o.result ? o.result(G.s, who) : ""}`.trim();
+      const text = `${scoreText(G.s)} ${o.result ? o.result(G.s, who) : ""}`.trim();
       $("result-title").textContent = resultTitle();
       $("result-summary").textContent = text;
       $("btn-again").hidden = asked || friends.asked();
@@ -440,8 +444,8 @@
     function begin() {
       pick = null;
       const fresh = friends.online ? !G.n : !G.past.length;
-      if (G.s.over) tell(`${resultTitle()} ${scoreText(R.score(G.s))}`, { quiet: true });
-      else if (fresh) tell(`${friends.online ? `A new game with ${who(1)}. | ` : ""}${who(G.s.turn)} ${who.verb(G.s.turn, "go", "goes")} first.${kind(G.s.turn) === "human" ? ` ${o.first(who, G.s.turn)}` : ""}`);
+      if (G.s.over) tell(`${resultTitle()} ${scoreText(G.s)}`, { quiet: true });
+      else if (fresh) tell(`${friends.online ? `A new game with ${who(1)}. | ` : ""}${o.sides ? `${o.sides(G.s, who)} | ` : ""}${who(G.s.turn)} ${who.verb(G.s.turn, "go", "goes")} first.${kind(G.s.turn) === "human" ? ` ${o.first(who, G.s.turn)}` : ""}`);
       else tell(turnText(), { quiet: true });
       render();
       computerSoon();
@@ -466,7 +470,7 @@
     /* ---------- Wiring ---------- */
     o.build($("space"), tap);
     $("message").addEventListener("click", () => { if (shown) hurry(); else speak(say); });
-    $("btn-score").addEventListener("click", () => { if (G && !shown) { if (G.s.over) showResult(true); else { tell(`${scoreText(R.score(G.s))} | ${turnText()}`); } } });
+    $("btn-score").addEventListener("click", () => { if (G && !shown) { if (G.s.over) showResult(true); else { tell(`${scoreText(G.s)} | ${turnText()}`); } } });
     $("btn-hint").addEventListener("click", hint);
     $("btn-prev").addEventListener("click", () => step(-1));
     $("btn-next").addEventListener("click", () => step(1));

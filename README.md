@@ -14,6 +14,8 @@ playing with friends on other devices needs the internet.
 |---|---|---|
 | [Reversi](reversi/) | The disc-turning game on an 8 × 8 board, against the computer or for two people sharing a screen. | Yes, one friend |
 | [Mancala](mancala/) | Six cups each, three to six stones a cup (Kalah rules), against the computer or for two people sharing a screen. | Yes, one friend |
+| [Goats and Tigers](tigers/) | Bagh-Chal, from Nepal: 20 goats try to trap 4 tigers. Against the computer or for two people sharing a screen. | Yes, one friend |
+| [Crack the Code](code/) | Work out a hidden row of shapes, on your own or taking turns with the computer. 3 to 6 places, 4 to 8 shapes. | Yes, one friend |
 | [Gin Rummy](gin/) | Standard gin rummy against the computer. Giant cards, spoken moves, hints. | Yes, one friend |
 | [Cribbage](cribbage/) | Two-player cribbage against the computer, to 121. Spoken counting, a pegboard. | Yes, one friend |
 | [Texas Hold'em](poker/) | No-limit hold'em against 1–5 computer players, with a "What did I do wrong?" review. | Yes, up to six people |
@@ -195,7 +197,7 @@ against the computer, except that "Why did they bet like that?" is only for comp
 
 #### The server (`server/poker/`)
 
-The same server also hosts Hearts and Spades (below), Cribbage, Gin Rummy, Reversi and Mancala (see *Two-player games with a friend*): `kinds.js` says, for each game, how
+The same server also hosts Hearts and Spades (below), Cribbage, Gin Rummy, Reversi, Mancala, Goats and Tigers, and Crack the Code (see *Two-player games with a friend*): `kinds.js` says, for each game, how
 its table is made, who may move now, how a computer or an absent person moves and what each
 seat may see; `game.js` (seats, turns, deadlines) is the same for all of them. A game record's
 `type` says which game it is (none means poker).
@@ -224,12 +226,12 @@ player's cards early, out-of-turn and bad messages, missed turns and sitting out
 simultaneous presses, reconnecting, and the Lambda handler against fake AWS services;
 `test/tricks.test.js` plays whole games of Hearts and Spades with friends (passing at
 once, partners, invitations for the wrong game, sitting out); `test/pairs.test.js` plays whole
-games of Cribbage, Gin Rummy, Reversi and Mancala between two people.
+games of the two-player games between two people.
 
 Trying it locally: `cd server/poker && npm run dev` (a WebSocket server on port 8787 with
 the same code; `POKER_TURN_MS=6000` for short turns), serve the repo with
 `python3 -m http.server 8765`, and open `http://localhost:8765/poker/?server=ws://localhost:8787`
-(or `/hearts/`, `/spades/`, `/cribbage/`, `/gin/`, `/reversi/`, `/mancala/`) in two browsers.
+(or `/hearts/`, `/spades/`, `/cribbage/`, `/gin/`, `/reversi/`, `/mancala/`, `/tigers/`, `/code/`) in two browsers.
 
 #### Keeping the cost down
 
@@ -343,7 +345,7 @@ An invitation only works in the game it was made for.
 
 ## Two-player games with a friend
 
-Cribbage, Gin Rummy, Reversi and Mancala: Menu → **Play with a friend** (in all but
+Cribbage, Gin Rummy, Reversi, Mancala, Goats and Tigers, and Crack the Code: Menu → **Play with a friend** (in all but
 Cribbage and Gin Rummy also a choice under *New game*). As in poker, one person starts a table and sends the invitation, the other joins, and
 the first taps *Start the game*. There are two seats and no computer player to fill one. The
 game against the computer is kept as it was, and comes back when you leave.
@@ -356,7 +358,7 @@ game against the computer is kept as it was, and comes back when you leave.
   The result of each hand stays up until you tap *Next hand*, in the same way.
   On your turn the time left is said aloud at one minute and at 15 seconds (or tap the clock), and
   you're told when the computer made a move for you, or when the next hand has started without you.
-- **Reversi and Mancala** have no time limit. A game is kept for two weeks after the last move, so
+- **Reversi, Mancala, Goats and Tigers, and Crack the Code** have no time limit. A game is kept for two weeks after the last move, so
   it can go on for days. (Nothing tells you it's your turn while the page is closed.) Each person sees
   themselves as player 0 (the solid discs; the cups on the left or along the bottom), so what is
   theirs looks the same on both screens. In Mancala, whoever starts the table picks the number of
@@ -365,7 +367,7 @@ game against the computer is kept as it was, and comes back when you leave.
 
 `shared/friends.js` has the panels (start, join, the table, leaving) and the connection, for any
 two-player game. `cribbage/view.js` and `gin/table.js` make
-what one person may see: hidden cards (nothing is hidden in Reversi and Mancala: see `boardKind` in
+what one person may see: hidden cards (nothing is hidden in the board games: see `boardKind` in
 `kinds.js`) become `null` (so they can be counted, no more), and the players are
 turned around so that you are always player 0, which is what the screens expect.
 (In gin the two are called "you" and "cpu".) `gin/table.js` also has the flow of a hand between
@@ -389,6 +391,39 @@ the panels and speech. Each game's `engine.js` has the rules and the computer pl
 Tests: `node reversi/test/engine.test.js` (move counts against the published ones) and
 `node mancala/test/engine.test.js`. Both play whole games and check that each level beats the one
 below.
+
+## Goats and Tigers
+
+Bagh-Chal, on the same `shared/duel.js`. The goats go first: 20 are put down one at a time, then
+walk one step along the lines. Tigers walk, or jump a goat to the empty point behind it and take it
+(they needn't). Five goats taken wins for the tigers; four tigers that can't move wins for the
+goats. The same position three times, or 100 moves with no goat put down or taken, is a tie.
+
+- Goats are rings with a G and tigers solid squares with a T (or pictures: Menu). Goats a tiger could
+  take next are marked with an exclamation mark, which can be turned off.
+- Tap a piece, then a dot; or a point that only one piece can reach. The *Move* buttons go through
+  every move, or only those of the piece you've tapped.
+- Players take turns having the goats, or choose a side for a new game. A move is one number:
+  `625 + point` to put a goat down, else `25 * from + to`.
+
+Test: `node tigers/test/engine.test.js` (the rules, whole games, and that each level beats the one below).
+
+## Crack the Code
+
+A code-breaking game in the family of the old pencil-and-paper game Bulls and Cows. Every shape has its
+own outline and its own color. Each answer says how many shapes are in the right place (✓) and how
+many more are right but in the wrong place (↔).
+
+- **On your own:** crack the computer's code in 8, 10 or 12 guesses, or with no limit.
+- **Against the computer, or a friend:** each chooses a secret code, then they take turns guessing the
+  other's. If whoever went first cracks it, the other gets one last guess, so it can be a tie.
+- **Hint** says how many codes still fit every answer and fills in one of them. An option in the Menu
+  says when a guess can't be right.
+- `code/engine.js` has the rules, the table for one or two players, `view` (what each may see: the other's
+  secret only at the end) and the computer, which works only from its own guesses. Easy forgets many
+  answers, Medium a few; Very hard uses them all and picks the guess that should tell it the most.
+
+Test: `node code/test/engine.test.js`.
 
 ## Cribbage
 

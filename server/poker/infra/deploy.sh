@@ -71,7 +71,7 @@ trap 'rm -rf "$BUILD"' EXIT
     poker/engine.js poker/ai.js poker/view.js shared/cards.js \
     shared/tricks/engine.js shared/tricks/ai.js shared/tricks/view.js \
     cribbage/engine.js cribbage/view.js \
-    reversi/engine.js mancala/engine.js gin/engine.js gin/table.js )
+    reversi/engine.js mancala/engine.js tigers/engine.js code/engine.js gin/engine.js gin/table.js )
 
 # Both functions get the same package; each has its own handler. The shutoff goes first.
 for name in "$GUARD" "$FUNCTION"; do

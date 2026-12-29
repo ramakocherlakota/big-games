@@ -155,7 +155,7 @@ t("cribbage: two minutes a move, then it's played for you; the count isn't rushe
 });
 
 /* ----- Reversi and Mancala ----- */
-const BOARDS = { reversi: require("../../../reversi/engine.js"), mancala: require("../../../mancala/engine.js") };
+const BOARDS = { reversi: require("../../../reversi/engine.js"), mancala: require("../../../mancala/engine.js"), tigers: require("../../../tigers/engine.js") };
 for (const [id, R] of Object.entries(BOARDS)) {
   t(`${id}: whole games between two people, each seeing themselves as player 0`, async () => {
     const w = world();
@@ -199,7 +199,7 @@ for (const [id, R] of Object.entries(BOARDS)) {
     await p.do({ op: "leave" });
     assert.equal(view(q).s.turn, 0);
     assert.ok(view(q).n >= 1);
-    for (let k = 0; k < 80 && !view(q).s.over; k++) await q.do({ op: "act", action: { type: "play", at: R.choose(view(q).s, "easy") } });
+    for (let k = 0; k < 400 && !view(q).s.over; k++) await q.do({ op: "act", action: { type: "play", at: R.choose(view(q).s, "easy") } });
     assert.ok(view(q).s.over, "a whole game against the one who left");
   });
 }
@@ -324,7 +324,7 @@ t("gin: the card just taken can't go straight back; when time runs out it's play
 });
 
 t("a guest who leaves before the start frees the seat, for two players or more", async () => {
-  for (const game of ["cribbage", "reversi", "mancala", "gin", "poker", "hearts", "spades"]) {
+  for (const game of ["cribbage", "reversi", "mancala", "gin", "tigers", "code", "poker", "hearts", "spades"]) {
     const w = world();
     const host = w.device("host"), bo = w.device("bo"), cy = w.device("cy"), di = w.device("di");
     await host.send({ op: "create", name: "Ann", game });
@@ -344,13 +344,100 @@ t("a guest who leaves before the start frees the seat, for two players or more",
   }
 });
 
+/* ----- Goats and Tigers: who has which side ----- */
+t("tigers: whoever starts the table may choose a side; otherwise they take turns", async () => {
+  for (const side of ["goats", "tigers", "turns", "lions"]) {
+    const w = world();
+    const { people: [a, b] } = await setUp(w, "tigers", { side });
+    const v = view(a), u = view(b);
+    assert.equal(v.s.goats, 1 - u.s.goats);
+    assert.equal(v.s.turn, v.s.goats, "the goats go first");
+    if (side === "goats" || side === "tigers") assert.equal(v.s.goats, side === "goats" ? 0 : 1);
+    const p = v.s.turn === 0 ? a : b, other = p === a ? b : a;
+    await other.do({ op: "act", action: { type: "play", at: 625 + 2 } });
+    assert.equal(other.dev.last("error").code, "turn");
+    for (const at of [625, 2, 999, -1]) { await p.do({ op: "act", action: { type: "play", at } }); assert.equal(p.dev.last().code, "move"); }
+    await p.do({ op: "act", action: { type: "play", at: 625 + 2 } });
+    assert.equal(view(other).s.b[2], 1);
+    assert.equal(view(other).s.turn, 0);
+  }
+});
+
+/* ----- Crack the Code ----- */
+const Code = require("../../../code/engine.js");
+t("code: whole games, neither ever sent the other's secret before the end", async () => {
+  const w = world();
+  const { code, people } = await setUp(w, "code", { spaces: 5, shapes: 7, repeats: false, tries: 8, junk: 1 });
+  assert.deepEqual(people[1].dev.last("joined").lobby.options, { spaces: 5, shapes: 7, repeats: false });
+  const first = [];
+  for (let game = 1; game <= 3; game++) {
+    const secrets = [[0, 1, 2, 3, 4], [6, 5, 4, 3, 2]];
+    first.push(view(people[0]).first);
+    // The second to choose is not told what the first chose.
+    await people[1].do({ op: "act", action: { type: "set", code: secrets[1] } });
+    assert.deepEqual([view(people[0]).set, view(people[0]).codes], [[false, true], [null, null]]);
+    await people[1].do({ op: "act", action: { type: "set", code: secrets[0] } });
+    assert.equal(people[1].dev.last("error").code, "turn");
+    await people[0].do({ op: "act", action: { type: "set", code: secrets[0] } });
+    for (let n = 0; n < 60 && view(people[0]).phase !== "over"; n++) {
+      for (const [i, p] of people.entries()) {
+        assert.deepEqual(view(p).codes, [secrets[i], null]);
+        assert.equal((await w.store.getGame(code)).deadline, null, "no time limit");
+      }
+      const p = people.find((x) => view(x).turn === 0), v = view(p);
+      await p.do({ op: "act", action: { type: "guess", code: Code.choose(v.o, v.guesses[0], "medium") } });
+      assert.notEqual(p.dev.last().op, "error");
+    }
+    const [v, u] = people.map(view);
+    assert.equal(v.phase, "over");
+    assert.deepEqual(v.codes, [secrets[0], secrets[1]]);
+    assert.deepEqual(u.codes, [secrets[1], secrets[0]]);
+    assert.equal(v.winner === null ? null : 1 - v.winner, u.winner);
+    assert.equal(v.guesses[0].length, v.guesses[1].length);
+    for (const p of people) await p.do({ op: "next" });
+    assert.equal(view(people[0]).gameNo, game + 1);
+  }
+  assert.deepEqual(first, [first[0], 1 - first[0], first[0]], "take turns going first");
+});
+
+t("code: bad codes are refused and change nothing", async () => {
+  const w = world();
+  const { code, people: [a, b] } = await setUp(w, "code");
+  const refused = async (p, action) => {
+    const before = JSON.stringify((await w.store.getGame(code)).t);
+    await p.do({ op: "act", action });
+    assert.equal(p.dev.last().op, "error", JSON.stringify(action));
+    assert.equal(JSON.stringify((await w.store.getGame(code)).t), before);
+  };
+  for (const c of [[0, 1, 2], [0, 1, 2, 6], [0, 1, 2, 3, 4], [0, 1, 2, "3"], [0, 1, 2, null], "0123", null, {}, [0, 1, 2, 1e99]]) await refused(a, { type: "set", code: c });
+  await refused(a, { type: "guess", code: [0, 1, 2, 3] });
+  await a.do({ op: "act", action: { type: "set", code: [0, 1, 2, 3] } });
+  await b.do({ op: "act", action: { type: "set", code: [3, 2, 1, 0] } });
+  const p = view(a).turn === 0 ? a : b;
+  await refused(p, { type: "set", code: [0, 0, 0, 0] });
+  await refused(p, { type: "guess", code: [9, 0, 0, 0] });
+  await refused(p, { type: "__proto__" });
+});
+
+t("code: when someone leaves, the computer chooses and guesses for them", async () => {
+  const w = world();
+  const { people: [a, b] } = await setUp(w, "code");
+  await b.do({ op: "leave" });
+  await a.do({ op: "act", action: { type: "set", code: [0, 1, 2, 3] } });
+  for (let n = 0; n < 80 && view(a).phase !== "over"; n++) {
+    assert.equal(view(a).turn, 0);
+    await a.do({ op: "act", action: { type: "guess", code: [4, 4, 4, 4] } });
+  }
+  assert.equal(view(a).phase, "over");
+});
+
 t("an invitation works only in its own game", async () => {
   const w = world();
   const a = w.device("a"), b = w.device("b");
   await a.send({ op: "create", name: "Rama", game: "cribbage" });
   await b.send({ op: "join", code: a.last("joined").code, name: "Pal", game: "mancala" });
   assert.equal(b.last("error").code, "wronggame");
-  assert.deepEqual(Object.keys(KINDS), ["poker", "hearts", "spades", "cribbage", "reversi", "mancala", "gin"]);
+  assert.deepEqual(Object.keys(KINDS), ["poker", "hearts", "spades", "cribbage", "reversi", "mancala", "tigers", "code", "gin"]);
 });
 
 (async () => {
