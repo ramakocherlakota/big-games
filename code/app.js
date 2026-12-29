@@ -362,6 +362,7 @@
   }
   function newParts() {
     const m = settings.mode;
+    $("mode-note").textContent = m === "solo" ? "You work out the computer's secret code." : "You each have a secret code, and take turns guessing.";
     $("new-level").hidden = m !== "computer";
     $("new-tries").hidden = m !== "solo";
     $("new-choices").hidden = m === "friend";         // chosen when starting the table
@@ -386,9 +387,15 @@
     V = null;
     show(C.view(T, 0));
   }
-  function askMode() {
-    openPanel("panel-mode");
-    speak("Who's playing? | On your own, against the computer, or with a friend?");
+  // The very first time: choose how to play.
+  const first = ui.firstTime({
+    choices: () => [...["mode", "level", "tries"].map((k) => document.querySelector(`#panel-new [data-setting="${k}"]`).closest(".setting")), $("new-choices"), ...ui.looks()],
+    button: $("btn-start"),
+    help: () => ui.showHelp(HELP),
+  });
+  function askFirst() {
+    newParts();
+    first.show();
   }
   // The game may have gone on in another window: take up the saved one. True if it had.
   function catchUp() {
@@ -426,16 +433,7 @@
   $("btn-again").addEventListener("click", again);
   $("btn-start").addEventListener("click", startGame);
   $("btn-help").addEventListener("click", () => ui.showHelp(HELP));
-  for (const b of document.querySelectorAll("[data-mode]")) {
-    b.addEventListener("click", () => {
-      settings.mode = b.dataset.mode;
-      save("settings", settings);
-      ui.applySettings();
-      stopSpeech();
-      startGame();
-    });
-  }
-  for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); if (!V && !friends.online) askMode(); });
+  for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); if (!V && !friends.online) askFirst(); });
   ui.wireChoices(() => { newParts(); render(); });
   ui.initVoices($("voice-select"), $("btn-test-voice"), "It's your turn.");
   document.addEventListener("visibilitychange", () => { if (!document.hidden) catchUp(); });
@@ -453,6 +451,6 @@
     if (T) show(C.view(T, 0));
   }
   friends.invited();
-  if (!withFriend && !V && $("panel-friends").hidden) askMode();
+  if (!withFriend && !V && $("panel-friends").hidden) askFirst();
   window.__code = { get table() { return T; }, get view() { return V; } };
 })();

@@ -421,3 +421,19 @@ button { cursor: pointer; }
   .bar-btn { padding: 2px 0; }
   .topbar .home-btn { width: 48px; }
 }
+
+/* Before the first game: choose how to play. Start stays in sight while you scroll. */
+#panel-first { padding-bottom: 0; }
+#panel-first .later { display: none; }
+.first-more { display: flex; flex-wrap: wrap; gap: 12px; border-top: 3px solid var(--soft-line); padding-top: 18px; }
+.first-more .big-btn { flex: 1 1 300px; width: auto; }
+.first-start {
+  position: sticky;
+  bottom: 0;
+  max-width: 1000px;
+  margin: 18px auto 0;
+  padding: 12px 0 calc(env(safe-area-inset-bottom) + 12px);
+  background: var(--bg);
+  border-top: 4px solid var(--fg);
+}
+@media (max-height: 460px) { .first-start .big-btn { min-height: 60px; padding: 6px 20px; } }

@@ -26,20 +26,6 @@
 (function (root) {
   "use strict";
   const PANELS = `
-  <div id="panel-level" class="panel" hidden>
-    <div class="panel-body">
-      <div class="level-head">
-        <a class="bar-btn home-btn" href="../" aria-label="All the games" data-hold="Back to all the games"><img src="../icons/icon.svg" alt=""></a>
-        <h2 class="big-title">How well should the computer play?</h2>
-      </div>
-      <div class="levels">
-        <button class="big-btn" data-level="easy" type="button">Easy<small></small></button>
-        <button class="big-btn" data-level="medium" type="button">Medium<small></small></button>
-        <button class="big-btn" data-level="hard" type="button">Very hard<small></small></button>
-      </div>
-      <p class="note center-text">You can change this later: tap Menu, then Start a new game.</p>
-    </div>
-  </div>
   <div id="panel-new" class="panel" hidden>
     <div class="panel-body">
       <div class="panel-head"><h2>New game</h2><button class="big-btn close" data-close type="button">Close</button></div>
@@ -59,6 +45,7 @@
           <button type="button" data-value="medium">Medium</button>
           <button type="button" data-value="hard">Very hard</button>
         </div>
+        <p id="level-note" class="note"></p>
       </div>
       <div id="new-names" class="setting">
         <h3>Names</h3>
@@ -143,7 +130,6 @@
       $("btn-start").before(choices);
       choices.id = "new-choices";
     }
-    for (const b of document.querySelectorAll("[data-level]")) b.querySelector("small").textContent = o.levels[b.dataset.level];
 
     const ui = root.CardUI.create({ prefix: o.prefix, defaults: Object.assign({ opponent: "computer", level: "easy" }, o.defaults) });
     const { settings, load, save, speak, stopSpeech, openPanel, closePanels } = ui;
@@ -411,12 +397,14 @@
     }
     function showNew() {
       openPanel("panel-new");
+      fillNames();
       $("new-warning").hidden = settings.opponent === "friend" || !G || G.s.over || !G.past.length;
-      [0, 1].forEach((i) => { $("name-" + i).value = names[i]; });
       showNewParts();
     }
+    const fillNames = () => [0, 1].forEach((i) => { $("name-" + i).value = names[i]; });
     function showNewParts() {
       $("new-level").hidden = settings.opponent !== "computer";
+      $("level-note").textContent = o.levels[settings.level];
       $("new-names").hidden = settings.opponent !== "person";
       if (choices) choices.hidden = settings.opponent === "friend";     // chosen when starting the table
       $("btn-start").textContent = settings.opponent === "friend" ? "Next" : "Start";
@@ -459,9 +447,17 @@
       render();
       computerSoon();
     }
-    function askLevel() {
-      openPanel("panel-level");
-      speak("How well should the computer play? | Easy, medium, or very hard?");
+    // The very first time: choose how to play.
+    const first = ui.firstTime({
+      choices: () => [...["opponent", "level"].map((k) => document.querySelector(`#panel-new [data-setting="${k}"]`).closest(".setting")),
+        $("new-names"), ...(choices ? [choices] : []), ...ui.looks()],
+      button: $("btn-start"),
+      help: () => ui.showHelp(o.help),
+    });
+    function askFirst() {
+      fillNames();
+      showNewParts();
+      first.show();
     }
     // The game may have gone on in another window: take up the saved one. True if it had.
     function catchUp() {
@@ -501,17 +497,7 @@
     $("btn-start").addEventListener("click", startGame);
     $("btn-back").addEventListener("click", takeBack);
     $("btn-help").addEventListener("click", () => ui.showHelp(o.help));
-    for (const b of document.querySelectorAll("[data-level]")) {
-      b.addEventListener("click", () => {
-        settings.opponent = "computer";
-        settings.level = b.dataset.level;
-        save("settings", settings);
-        ui.applySettings();
-        stopSpeech();
-        startGame();
-      });
-    }
-    for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); if (!G && !friends.online) askLevel(); });
+    for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); if (!G && !friends.online) askFirst(); });
     ui.wireChoices(() => { showNewParts(); render(); });
     ui.initVoices($("voice-select"), $("btn-test-voice"), "It's your turn.");
     document.addEventListener("visibilitychange", () => { if (!document.hidden) catchUp(); });
@@ -527,8 +513,8 @@
     if (G) begin();
     else if (withFriend) friends.connecting();
     friends.invited();
-    // The very first time, unless you came to join a friend: ask for a level, then start.
-    if (!withFriend && !G && $("panel-friends").hidden) askLevel();
+    // The very first time, unless you came to join a friend: choose how to play, then start.
+    if (!withFriend && !G && $("panel-friends").hidden) askFirst();
     return { ui, render, get game() { return G; } };
   }
   root.Duel = { create };
