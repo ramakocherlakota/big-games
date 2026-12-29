@@ -1,8 +1,9 @@
-/* The games the server can host: poker, hearts, spades, cribbage, reversi, mancala and gin. game.js (the room:
+/* The games the server can host: poker, hearts, spades, cribbage, reversi, mancala, gin, goats
+   and tigers, and crack the code. game.js (the room:
    seats, turns, deadlines) is the same for all of them; each kind says how its
    table is made, who may move now, how a computer player or an absent person
    moves, and what each seat may see. The rules themselves are the very files the
-   web pages use (poker/*.js, shared/tricks/*.js, cribbage/*.js, reversi/engine.js, mancala/engine.js, gin/*.js).
+   web pages use (poker/*.js, shared/tricks/*.js, cribbage/*.js, reversi/engine.js, mancala/engine.js, tigers/engine.js, code/engine.js, gin/*.js).
 
    Optional settings of a kind:
      friendsOnly  no computer players: it starts once enough people have joined
@@ -23,6 +24,8 @@ const K = require("../../cribbage/engine.js");
 const KV = require("../../cribbage/view.js");
 const Reversi = require("../../reversi/engine.js");
 const Mancala = require("../../mancala/engine.js");
+const Tigers = require("../../tigers/engine.js");
+const Code = require("../../code/engine.js");
 const GT = require("../../gin/table.js");
 
 class MoveError extends Error {}
@@ -149,7 +152,7 @@ const cribbage = {
   arrange: (seats) => seats,
 };
 
-/* Reversi and Mancala (shared/duel.js): nothing is hidden, but each person sees the game
+/* Reversi, Mancala, and Goats and Tigers (shared/duel.js): nothing is hidden, but each person sees the game
    turned around so that they are player 0. Thinking takes as long as it takes: no
    time limit, and a game can be put down and picked up days later. A view has the
    position before the last move too, so a screen can always show that move being made. */
@@ -189,6 +192,35 @@ function boardKind(id, title, R, options) {
 const reversi = boardKind("reversi", "Reversi", Reversi);
 const mancala = boardKind("mancala", "Mancala", Mancala, (x) => ({ stones: [3, 4, 5, 6].includes(Number(x.stones)) ? Number(x.stones) : 4 }));
 
+const tigers = boardKind("tigers", "Goats and Tigers", Tigers, (x) => ({ side: ["goats", "tigers"].includes(x.side) ? x.side : "turns" }));
+
+/* Crack the Code. Both choose a secret code, in any order, then take turns guessing. Like the
+   board games, it has no time limit. Each view leaves out the other player's secret. */
+const code = {
+  id: "code", title: "Crack the Code", maxSeats: 2, exactSeats: 2, friendsOnly: true,
+  untimed: true, nextMs: 60 * 1000, expireS: 14 * 24 * 3600, computers: [],
+  options(x) { const o = Code.options(x); return { spaces: o.spaces, shapes: o.shapes, repeats: o.repeats }; },
+  newTable: (players, opts) => Code.newTable(players.map((p) => p.name), (opts && opts.options) || {}),
+  startHand: (t, random) => Code.startGame(t, random),
+  handDone: (t) => t.phase === "over",
+  pending: (t) => Code.pending(t),
+  autoMove(game, i) {
+    const t = game.t;
+    if (t.phase === "set") Code.act(t, i, { type: "set", code: Code.randomCode(t.o) });
+    else Code.act(t, i, { type: "guess", code: Code.choose(t.o, t.guesses[i], "medium") });
+  },
+  act(game, i, a) {
+    try {
+      Code.act(game.t, i, { type: a.type, code: Array.isArray(a.code) ? a.code.slice(0, 7) : null });
+    } catch (e) {
+      refuse(e, "That move isn't allowed right now.");
+    }
+  },
+  view: (game, seat) => Code.view(game.t, seat),
+  events: () => [],
+  arrange: (seats) => seats,
+};
+
 // Gin rummy for two. A turn is two moves (draw, then throw away), each with its own time.
 const gin = {
   id: "gin", title: "Gin Rummy", maxSeats: 2, exactSeats: 2, friendsOnly: true,
@@ -216,7 +248,7 @@ const gin = {
   arrange: (seats) => seats,
 };
 
-const KINDS = { poker, hearts: trickKind("hearts", "Hearts"), spades: trickKind("spades", "Spades"), cribbage, reversi, mancala, gin };
+const KINDS = { poker, hearts: trickKind("hearts", "Hearts"), spades: trickKind("spades", "Spades"), cribbage, reversi, mancala, tigers, code, gin };
 const kindOf = (game) => KINDS[(game && game.type) || "poker"];
 
 module.exports = { KINDS, kindOf, MoveError };

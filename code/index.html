@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en" data-theme="yellow">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Crack the Code</title>
+  <meta name="description" content="Work out a secret code of shapes, on your own, against the computer or with a friend, with big shapes and spoken play, for low vision.">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Crack the Code">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="../shared/cards.css">
+  <link rel="stylesheet" href="../shared/friends.css">
+  <link rel="stylesheet" href="../shared/duel.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="bar-btn home-btn" href="../" aria-label="All the games" data-hold="Back to all the games"><img src="../icons/icon.svg" alt=""></a>
+    <button id="btn-score" class="bar-btn score-btn" type="button"></button>
+    <button id="btn-hint" class="bar-btn" type="button"><span class="bar-icon" aria-hidden="true">💡</span> <span id="hint-word">Hint</span></button>
+    <button id="btn-menu" class="bar-btn" type="button"><span class="bar-icon" aria-hidden="true">⚙</span> <span>Menu</span></button>
+  </header>
+
+  <button id="message" class="message" type="button" aria-live="polite"></button>
+
+  <main class="space" aria-label="Guesses">
+    <div id="tabs" class="tabs">
+      <button id="tab-0" type="button"></button>
+      <button id="tab-1" type="button"></button>
+    </div>
+    <div id="list" class="list"></div>
+  </main>
+
+  <!-- The code being made: tap a place, then a shape. -->
+  <div class="maker">
+    <div id="slots" class="slots" role="group" aria-label="Your code"></div>
+    <div id="palette" class="palette" role="group" aria-label="Shapes"></div>
+  </div>
+
+  <nav class="actions">
+    <button id="btn-erase" class="act" type="button">⌫ Erase</button>
+    <button id="btn-go" class="act" type="button"></button>
+  </nav>
+
+  <div id="panel-mode" class="panel" hidden>
+    <div class="panel-body">
+      <div class="level-head">
+        <a class="bar-btn home-btn" href="../" aria-label="All the games" data-hold="Back to all the games"><img src="../icons/icon.svg" alt=""></a>
+        <h2 class="big-title">Who’s playing?</h2>
+      </div>
+      <div class="levels">
+        <button class="big-btn" data-mode="solo" type="button">On my own<small>You work out the computer’s secret code.</small></button>
+        <button class="big-btn" data-mode="computer" type="button">Against the computer<small>You each have a secret code, and take turns guessing.</small></button>
+        <button class="big-btn" data-mode="friend" type="button">With a friend<small>Each on your own phone, tablet or computer.</small></button>
+      </div>
+      <p class="note center-text">You can change this later: tap Menu, then Start a new game.</p>
+    </div>
+  </div>
+
+  <div id="panel-new" class="panel" hidden>
+    <div class="panel-body">
+      <div class="panel-head"><h2>New game</h2><button class="big-btn close" data-close type="button">Close</button></div>
+      <p id="new-warning" class="note">This ends the game you’re playing now.</p>
+      <div class="setting">
+        <h3>Who’s playing?</h3>
+        <div class="choices" data-setting="mode">
+          <button type="button" data-value="solo">Just me</button>
+          <button type="button" data-value="computer">Me and the computer</button>
+          <button type="button" data-value="friend">Me and a friend, on their own device</button>
+        </div>
+      </div>
+      <div id="new-level" class="setting">
+        <h3>How well should the computer play?</h3>
+        <div class="choices" data-setting="level">
+          <button type="button" data-value="easy">Easy</button>
+          <button type="button" data-value="medium">Medium</button>
+          <button type="button" data-value="hard">Very hard</button>
+        </div>
+      </div>
+      <div id="new-tries" class="setting">
+        <h3>How many guesses do you get?</h3>
+        <div class="choices short" data-setting="tries">
+          <button type="button" data-value="8">8</button>
+          <button type="button" data-value="10">10</button>
+          <button type="button" data-value="12">12</button>
+          <button type="button" data-value="0">No limit</button>
+        </div>
+      </div>
+      <div id="new-choices">
+        <div class="setting">
+          <h3>How many places in the code?</h3>
+          <div class="choices short" data-setting="spaces">
+            <button type="button" data-value="3">3</button>
+            <button type="button" data-value="4">4</button>
+            <button type="button" data-value="5">5</button>
+            <button type="button" data-value="6">6</button>
+          </div>
+        </div>
+        <div class="setting">
+          <h3>How many shapes to choose from?</h3>
+          <div class="choices short" data-setting="shapes">
+            <button type="button" data-value="4">4</button>
+            <button type="button" data-value="5">5</button>
+            <button type="button" data-value="6">6</button>
+            <button type="button" data-value="7">7</button>
+            <button type="button" data-value="8">8</button>
+          </div>
+        </div>
+        <div class="setting">
+          <h3>Can a shape come more than once?</h3>
+          <div class="choices" data-setting="repeats">
+            <button type="button" data-value="true">Yes</button>
+            <button type="button" data-value="false">No, all different</button>
+          </div>
+          <p class="note must-repeat" hidden>There are more places than shapes, so some shape has to come twice.</p>
+        </div>
+      </div>
+      <button id="btn-start" class="big-btn primary wide" type="button">Start</button>
+    </div>
+  </div>
+
+  <div id="panel-result" class="panel" hidden>
+    <div class="panel-body center">
+      <p id="result-title" class="big-title"></p>
+      <div id="result-codes"></div>
+      <p id="result-summary" class="summary"></p>
+      <button id="btn-again" class="big-btn primary" type="button">New game</button>
+      <button class="big-btn" data-close type="button">See the guesses</button>
+    </div>
+  </div>
+
+  <div id="panel-menu" class="panel" hidden>
+    <div class="panel-body">
+      <div class="panel-head"><h2>Menu</h2><button class="big-btn close" data-close type="button">Close</button></div>
+      <button id="btn-new" class="big-btn primary wide" type="button">Start a new game</button>
+      <button id="btn-friends" class="big-btn wide" type="button"></button>
+      <button id="btn-help" class="big-btn wide" type="button">🔊 How to play</button>
+      <div class="setting">
+        <h3>When a guess can’t be right</h3>
+        <div class="choices" data-setting="check">
+          <button type="button" data-value="false">Let me find out</button>
+          <button type="button" data-value="true">Tell me before I guess</button>
+        </div>
+        <p class="note">It can’t be right if it doesn’t fit the answers you’ve had so far.</p>
+      </div>
+    <div class="setting">
+      <h3>Colors</h3>
+      <div class="choices" data-setting="theme">
+        <button type="button" data-value="yellow">Yellow on black</button>
+        <button type="button" data-value="white">White on black</button>
+        <button type="button" data-value="light">Black on white</button>
+      </div>
+    </div>
+    <div class="setting">
+      <h3>Speech</h3>
+      <div class="choices" data-setting="silent">
+        <button type="button" data-value="false">🔊 Speech on</button>
+        <button type="button" data-value="true">🔇 Play silently</button>
+      </div>
+      <div class="choices speech-only" data-setting="speakCards">
+        <button type="button" data-value="true">Say what I tap</button>
+        <button type="button" data-value="false">Stay quiet when I tap</button>
+      </div>
+      <div class="choices speech-only" data-setting="autoSpeak">
+        <button type="button" data-value="true">Read every move aloud</button>
+        <button type="button" data-value="false">Only when asked</button>
+      </div>
+    </div>
+    <div class="setting speech-only">
+      <h3>Speaking speed</h3>
+      <div class="choices" data-setting="rate">
+        <button type="button" data-value="0.7">Slow</button>
+        <button type="button" data-value="0.85">Medium</button>
+        <button type="button" data-value="1">Normal</button>
+      </div>
+    </div>
+    <div class="setting speech-only">
+      <h3>Voice</h3>
+      <select id="voice-select" class="voice-select" aria-label="Voice"></select>
+      <button id="btn-test-voice" class="big-btn" type="button">🔊 Test voice</button>
+    </div>
+      <p id="menu-stats" class="note"></p>
+      <p class="note version">Version 2026-12-30</p>
+    </div>
+  </div>
+
+  <script src="../shared/cards.js"></script>
+  <script src="../shared/hold.js"></script>
+  <script src="../shared/ui.js"></script>
+  <script src="../shared/table-remote.js"></script>
+  <script src="../shared/online-config.js"></script>
+  <script src="../shared/friends.js"></script>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+/* Crack the Code. Every shape has its own outline and its own color, so either is enough.
+   The message, buttons and panels are in ../shared/cards.css and ../shared/duel.css. */
+:root { --s0: #ffffff; --s1: #ff9f1a; --s2: #3ddc84; --s3: #ff5c5c; --s4: #ffe600; --s5: #c79bff; --s6: #5cd6ff; --s7: #ff8ad8; }
+:root[data-theme="light"] { --s0: #000000; --s1: #a64b00; --s2: #0b7a2f; --s3: #c40000; --s4: #7a6200; --s5: #6a2fbf; --s6: #00618a; --s7: #b0127a; }
+.sh { display: block; width: 100%; height: 100%; }
+.sh0 { fill: var(--s0); } .sh1 { fill: var(--s1); } .sh2 { fill: var(--s2); } .sh3 { fill: var(--s3); }
+.sh4 { fill: var(--s4); } .sh5 { fill: var(--s5); } .sh6 { fill: var(--s6); } .sh7 { fill: var(--s7); }
+
+body { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+.message { height: 108px; }
+.space { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; margin: 8px 16px 4px; }
+.tabs { display: flex; gap: 8px; }
+.tabs button { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 2px 8px; font-size: clamp(19px, 2.6vw, 30px); line-height: 1.1; background: var(--key-bg); border: 3px solid var(--soft-line); border-radius: 12px; overflow: hidden; text-overflow: ellipsis; }
+.tabs button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+
+.score-btn { white-space: normal; line-height: 1.1; }
+
+/* The guesses so far, newest at the bottom, each with its answer. */
+.list { flex: 1 1 0; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 6px; }
+.guess { flex: none; display: flex; align-items: center; gap: clamp(5px, 1.2vw, 14px); width: 100%; padding: 4px 8px; background: none; border: 3px solid var(--soft-line); border-radius: 14px; font-size: clamp(24px, 3.4vw, 40px); line-height: 1; }
+.guess .no { flex: none; min-width: 1.2em; text-align: center; color: var(--dim); }
+.guess .code { flex: 1 1 0; }
+.code { display: flex; min-width: 0; gap: 3%; justify-content: flex-start; }
+.code i { flex: 0 1 clamp(54px, 8vw, 84px); min-width: 0; aspect-ratio: 1; }
+.guess.new { border-color: var(--fg); }
+.guess.secret { border-style: dashed; }
+.guess.secret .no { min-width: 0; font-size: 0.72em; color: var(--fg); text-align: left; line-height: 1.1; }
+.ans { flex: none; display: flex; align-items: center; justify-content: center; gap: 0.12em; min-width: 1.85em; height: 1.55em; padding: 0 0.15em; border: 3px solid var(--good); border-radius: 0.3em; }
+.ans.right { background: var(--good); color: var(--on-good); }
+.ans.near { border-style: dashed; border-color: var(--fg); color: var(--fg); }
+.ans.zero { background: none; border-color: var(--soft-line); color: var(--dim); font-weight: 400; }
+.empty { margin: auto; padding: 8px; text-align: center; font-weight: 400; font-size: clamp(22px, 3vw, 34px); line-height: 1.3; }
+
+/* The code being made, and the shapes to make it from. */
+.maker { padding: 0 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.slots, .palette { display: flex; justify-content: center; gap: clamp(5px, 1vw, 12px); }
+.slots button { flex: 0 1 clamp(60px, 11vh, 116px); aspect-ratio: 1; min-width: 0; overflow: hidden; padding: 5px; background: var(--key-bg); border: 4px solid var(--soft-line); border-radius: 16px; display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: clamp(24px, 4vw, 40px); }
+.slots button.on { border: 6px solid var(--fg); padding: 3px; }
+.palette { flex-wrap: wrap; }
+.palette button { min-width: 0; flex: 0 0 calc((100% - 3 * clamp(5px, 1vw, 12px)) / 4); height: clamp(58px, 9vh, 96px); padding: 5px; background: var(--key-bg); border: 3px solid var(--soft-line); border-radius: 14px; display: flex; align-items: center; justify-content: center; }
+.palette button .sh { height: 100%; width: auto; }
+.palette[data-n="5"] button, .palette[data-n="6"] button { flex-basis: calc((100% - 2 * clamp(5px, 1vw, 12px)) / 3); }
+.palette button.used { opacity: 0.4; }
+.palette button:active, .slots button:active { outline: 5px solid var(--line); outline-offset: -5px; }
+.actions { padding-top: 8px; }
+#btn-erase { flex: 0 0 38%; }
+#btn-go { font-size: clamp(22px, 3.2vw, 38px); }
+#new-choices, #friends-choices { display: flex; flex-direction: column; gap: 18px; }
+.shown-code { margin: 0 0 14px; font-size: clamp(24px, 3.4vw, 36px); }
+.shown-code .code { justify-content: center; margin-top: 8px; gap: 10px; }
+.shown-code .code i { flex: 0 1 84px; }
+#result-codes { width: 100%; max-width: 640px; }
+
+@media (max-width: 600px) {
+  .message { height: 92px; }
+  .space { margin: 6px 8px 4px; }
+  .maker { padding: 0 8px; }
+  .guess { padding: 3px 5px; }
+  /* Five or six shapes: bigger, with the answer on a line of its own. */
+  .guess.long { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; padding: 5px; }
+  .guess.long .code { flex: 1 1 calc(100% - 2em); }
+}
+@media (max-width: 600px) and (max-height: 700px) {
+  :root { --act-h: 58px; }
+  .message { height: 76px; font-size: 21px; }
+  .slots button { flex-basis: 54px; }
+  .palette button { height: 50px; }
+  .tabs button { min-height: 44px; }
+  .code i { flex-basis: 42px; }
+  .guess.long { font-size: 21px; }
+  .maker { gap: 6px; }
+}
+/* On its side: the guesses on the left, everything else on the right. */
+@media (orientation: landscape) and (min-width: 600px) {
+  body { grid-template-columns: minmax(0, 1fr) minmax(300px, 46%); grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  .space { grid-column: 1; grid-row: 1 / -1; margin: 10px 4px 10px 12px; }
+  .topbar, .message, .maker, .actions { grid-column: 2; }
+  .topbar { grid-row: 1; padding: 10px 10px 0; gap: 6px; }
+  .topbar .bar-btn { font-size: clamp(18px, 1.9vw, 26px); padding: 0 4px; }
+  .topbar .bar-btn .bar-icon { display: none; }
+  .message { grid-row: 2; height: auto; margin: 8px 10px; }
+  .maker { grid-row: 3; padding: 0 10px; }
+  .actions { grid-row: 4; padding: 8px 10px 10px; }
+  .code i { flex-basis: clamp(40px, 6vw, 80px); }
+}
+@media (orientation: landscape) and (min-width: 600px) and (max-height: 500px) {
+  :root { --act-h: 46px; }
+  .topbar { padding: 5px 6px 0; }
+  .topbar .bar-btn { font-size: 17px; padding: 0 4px; min-height: 42px; }
+  .topbar .home-btn { width: 44px; }
+  .message { margin: 5px 6px; font-size: 20px; }
+  .space { margin: 5px 3px 5px 6px; }
+  .maker { padding: 0 6px; gap: 5px; }
+  .slots button { flex-basis: 50px; border-radius: 10px; }
+  .palette { flex-wrap: nowrap; }
+  .palette button, .palette[data-n] button { flex: 1 1 0; min-width: 0; height: 44px; padding: 3px; }
+  .actions { padding: 5px 6px; }
+}

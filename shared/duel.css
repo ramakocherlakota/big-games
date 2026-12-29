@@ -1,4 +1,4 @@
-/* Two-player board games (Reversi, Mancala): the layout around the board, the message, the
+/* Two-player board games (Reversi, Mancala, Goats and Tigers): the layout around the board, the message, the
    buttons and the panels that duel.js adds. The board itself is in each game's style.css. */
 :root { --act-h: 72px; --p1: #ffffff; --warn: #ff9f1a; }
 :root[data-theme="white"] { --p1: #ff9f1a; }

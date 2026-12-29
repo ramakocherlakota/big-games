@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en" data-theme="yellow">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Goats and Tigers</title>
+  <meta name="description" content="Goats and Tigers, the board game from Nepal, against the computer or with a friend, with big pieces and spoken play, for low vision.">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Goats and Tigers">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="../shared/cards.css">
+  <link rel="stylesheet" href="../shared/friends.css">
+  <link rel="stylesheet" href="../shared/duel.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="bar-btn home-btn" href="../" aria-label="All the games" data-hold="Back to all the games"><img src="../icons/icon.svg" alt=""></a>
+    <button id="btn-score" class="bar-btn score-btn" type="button"></button>
+    <button id="btn-hint" class="bar-btn" type="button"><span class="bar-icon" aria-hidden="true">💡</span> <span>Hint</span></button>
+    <button id="btn-menu" class="bar-btn" type="button"><span class="bar-icon" aria-hidden="true">⚙</span> <span>Menu</span></button>
+  </header>
+
+  <button id="message" class="message" type="button" aria-live="polite"></button>
+
+  <main id="space" class="space" aria-label="The board"></main>
+
+  <!-- ◀ and ▶ go through the moves you can make; the middle button plays the one shown. -->
+  <nav class="actions">
+    <button id="btn-prev" class="act step" type="button" aria-label="Previous move">◀ Move</button>
+    <button id="btn-go" class="act" type="button"></button>
+    <button id="btn-next" class="act step" type="button" aria-label="Next move">Move ▶</button>
+  </nav>
+
+  <!-- Added to the Menu, which is in ../shared/duel.js with the other panels. -->
+  <template id="menu-extra">
+    <div class="setting">
+      <h3>The pieces</h3>
+      <div class="choices" data-setting="pictures">
+        <button type="button" data-value="false">Letters: G and T</button>
+        <button type="button" data-value="true">Pictures: 🐐 and 🐯</button>
+      </div>
+    </div>
+    <div class="setting">
+      <h3>Goats that a tiger could take next</h3>
+      <div class="choices" data-setting="warn">
+        <button type="button" data-value="true">Mark them and tell me</button>
+        <button type="button" data-value="false">Let me find them</button>
+      </div>
+    </div>
+    <p class="note version">Version 2026-12-30</p>
+  </template>
+
+  <!-- Added to New game. -->
+  <template id="new-extra">
+    <div class="setting">
+      <h3>Which side do you want?</h3>
+      <div class="choices" data-setting="side">
+        <button type="button" data-value="turns">Take turns</button>
+        <button type="button" data-value="goats">Goats</button>
+        <button type="button" data-value="tigers">Tigers</button>
+      </div>
+      <p class="note">The goats always move first.</p>
+    </div>
+  </template>
+
+  <script src="../shared/cards.js"></script>
+  <script src="../shared/hold.js"></script>
+  <script src="../shared/ui.js"></script>
+  <script src="../shared/table-remote.js"></script>
+  <script src="../shared/online-config.js"></script>
+  <script src="../shared/friends.js"></script>
+  <script src="../shared/duel.js"></script>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
