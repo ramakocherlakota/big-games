@@ -1,6 +1,6 @@
 {
-  "name": "Big Games",
-  "short_name": "Big Games",
+  "name": "EZ Eyes Games",
+  "short_name": "EZ Eyes",
   "description": "Card and board games with big cards, big pieces and spoken play, for low vision.",
   "start_url": "./",
   "scope": "./",

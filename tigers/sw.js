@@ -1,5 +1,5 @@
 // Offline support: the app's files are saved so it works without internet.
-const CACHE = "tigers-v3";
+const CACHE = "tigers-v4";
 const FILES = [
   "./", "../icons/icon.svg", "index.html", "style.css", "engine.js", "app.js", "manifest.webmanifest",
   "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png",
@@ -30,7 +30,18 @@ self.addEventListener("fetch", (e) => {
   e.respondWith(
     caches.open(CACHE).then((cache) =>
       fetch(e.request.url, { cache: "no-cache" })
-        .then((res) => { if (res.ok) cache.put(e.request, res.clone()); return res; })
+        .then((res) => {
+          // The games have moved to another address: send the page there (a browser refuses a page
+          // that was redirected behind its back), and keep nothing from there under this address.
+          if (res.redirected) {
+            if (e.request.mode !== "navigate") return res;
+            const to = new URL(res.url);
+            to.search = new URL(e.request.url).search;
+            return Response.redirect(to.href);
+          }
+          if (res.ok) cache.put(e.request, res.clone());
+          return res;
+        })
         .catch(() => cache.match(e.request, { ignoreSearch: true }))
     )
   );

@@ -1,4 +1,4 @@
-# Big Games
+# EZ Eyes Games
 
 Free card and board games for people with low vision, especially **macular degeneration**
 (loss of central vision). Big cards, big print, strong contrast, and a voice that reads the
@@ -62,7 +62,7 @@ The games were made for people with some sight, and some may be hard to play wit
 ## Feedback
 
 Is something hard to see, hear or use, or is there a game you would like? Write to
-[BigGames2027@gmail.com](mailto:BigGames2027@gmail.com).
+[info@ez-eyes-games.org](mailto:info@ez-eyes-games.org).
 
 ## License
 
@@ -85,7 +85,7 @@ https://ramakocherlakota.github.io/big-games/reversi/      ← Reversi
 https://ramakocherlakota.github.io/big-games/<next-app>/   ← future apps
 ```
 
-The Big Games icon at the left of each game's top bar goes back to the home page. (Each manifest's `scope`
+The EZ Eyes Games icon at the left of each game's top bar goes back to the home page. (Each manifest's `scope`
 is `../` so that the link stays inside a game opened from the home screen.)
 
 The home page works offline too (`sw.js`), and opening it saves every game listed on it for

@@ -10,6 +10,9 @@
 
 set -euo pipefail
 
+# The web pages that may connect. Given on every deploy, because a stack that exists keeps the
+# value it has when only the template's default changes.
+ALLOWED_ORIGINS="${ALLOWED_ORIGINS:-https://ramakocherlakota.github.io,https://ez-eyes-games.org,http://localhost:8765}"
 STACK_NAME="${STACK_NAME:-amd-apps-poker-server}"
 REGION="${REGION:-us-east-1}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -47,7 +50,7 @@ aws cloudformation deploy \
   --template-file "$TEMPLATE" \
   --capabilities CAPABILITY_NAMED_IAM \
   --tags app=amd-apps-poker \
-  --parameter-overrides "AlertEmail=${ALERT_EMAIL:-}" "MonthlyLimitUSD=${MONTHLY_LIMIT_USD:-20}" \
+  --parameter-overrides "AllowedOrigins=$ALLOWED_ORIGINS" "AlertEmail=${ALERT_EMAIL:-}" "MonthlyLimitUSD=${MONTHLY_LIMIT_USD:-20}" \
   --no-fail-on-empty-changeset
 trap - ERR
 

@@ -6,7 +6,7 @@ const { DynamoDBDocumentClient, GetCommand, PutCommand, DeleteCommand } = requir
 const { ApiGatewayManagementApiClient, PostToConnectionCommand } = require("@aws-sdk/client-apigatewaymanagementapi");
 
 process.env.TABLE_NAME = "poker-test";
-process.env.ALLOWED_ORIGINS = "https://ramakocherlakota.github.io,http://localhost:8765";
+process.env.ALLOWED_ORIGINS = require("fs").readFileSync(__dirname + "/../infra/deploy.sh", "utf8").match(/ALLOWED_ORIGINS:-([^}]+)}/)[1];
 process.env.AWS_REGION = "us-east-1";
 
 // A fake table that honors the two conditions the store uses.
@@ -43,6 +43,7 @@ const last = (id) => inbox[id][inbox[id].length - 1];
 (async () => {
   // Only the game's own pages may connect.
   assert.equal((await handler(ev("$connect", "a", null, { Origin: "https://evil.example" }))).statusCode, 403);
+  assert.equal((await handler(ev("$connect", "z", null, { Origin: "https://ez-eyes-games.org" }))).statusCode, 200);
   assert.equal((await handler(ev("$connect", "a", null, { Origin: "https://ramakocherlakota.github.io" }))).statusCode, 200);
 
   await handler(ev("$default", "a", { op: "create", name: "Rama", computers: 1 }));
