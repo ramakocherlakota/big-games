@@ -281,6 +281,9 @@
 
   // =================== Spades ===================
 
+  // How often a king without the ace wins, by the length of its suit (measured over 25,000
+  // hands): the longer the suit, the sooner someone is out of it and can trump.
+  const KING = [0, 0.2, 0.75, 0.7, 0.6, 0.5, 0.4, 0.25];
   // About how many tricks a hand should take.
   function estimate(hand) {
     const by = [[], [], [], []];
@@ -299,7 +302,7 @@
     for (const s of [1, 2, 3]) {
       const x = by[s], len = x.length;
       if (x.includes(13)) e += len <= 5 ? 0.95 : 0.6;
-      if (x.includes(12)) e += len >= 2 && len <= 5 ? 0.7 : len === 1 ? 0.15 : 0.35;
+      if (x.includes(12)) e += x.includes(13) && len <= 5 ? 0.7 : KING[Math.min(len, 7)];
       if (x.includes(11) && len >= 3 && len <= 4) e += 0.3;
       if (len === 0) ruffs += 1;
       else if (len === 1) ruffs += 0.6;
@@ -319,6 +322,7 @@
     return Math.max(-MAX_LEAN, Math.min(MAX_LEAN, extra));
   }
 
+  const CAUTION = 0.15;           // round a bit down: being set costs more than a bag
   function spadesBid(t, i) {
     const hand = t.players[i].hand;
     const e = estimate(hand);
@@ -332,9 +336,9 @@
       return { type: "bid", bid: 0, why: "Bid nil: no high spades and almost no high cards, so you can probably avoid taking any tricks. Nil scores 100 if you take none, and loses 100 if you take even one." };
     }
     // What the others have bid says something about where the tricks are: it can tip a close bid.
-    const alone = Math.max(1, Math.round(e));
+    const alone = Math.max(1, Math.round(e - CAUTION));
     const lean = bidLean(t);
-    let b = Math.max(1, Math.round(e + lean));
+    let b = Math.max(1, Math.round(e - CAUTION + lean));
     const tipped = b - alone;
     if (p.bid === 0) b += 1;                       // partner went nil: take extra tricks to cover them
     b = Math.max(1, Math.min(b, 13 - bidSoFar));
