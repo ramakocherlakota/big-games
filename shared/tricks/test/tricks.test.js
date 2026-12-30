@@ -309,9 +309,9 @@ t("Spades AI: the others' bids tip a close bid, but not a clear one", () => {
     tb.toAct = 0;
     return AI.decide(tb, 0);
   };
-  // Hands worth just under two and a half tricks, just over, and clearly three.
+  // Hands worth just too little to bid 3, just enough, and clearly three.
   const find = (lo, hi) => { for (;;) { const h = Cards.shuffled(rnd).slice(0, 13); const e = AI.estimate(h); if (e >= lo && e <= hi) return h; } };
-  const under = find(2.3, 2.45), over = find(2.55, 2.7), clear = find(2.95, 3.05);
+  const under = find(2.45, 2.6), over = find(2.7, 2.8), clear = find(2.95, 3.05);
   assert.equal(bidWith(under, [3, 3, 3]).bid, 2);
   const up = bidWith(under, [2, 2, 1]);
   assert.equal(up.bid, 3); assert.match(up.why, /bid low/);
@@ -319,6 +319,17 @@ t("Spades AI: the others' bids tip a close bid, but not a clear one", () => {
   assert.equal(down.bid, 2); assert.match(down.why, /bid high/);
   assert.equal(bidWith(over, [0, 3, 3]).bid, 3, "a nil bid isn't counted as a low bid");
   for (const bids of [[1, 1, 1], [3, 3, 3], [4, 3, 3]]) { const d = bidWith(clear, bids); assert.equal(d.bid, 3); assert.doesNotMatch(d.why, /That's close/); }
+});
+
+t("Spades AI: a king in a long suit counts for less, and a hand worth under 2 and a half bids 2", () => {
+  const c = (s, h) => s * 13 + (h === 13 ? 0 : h);
+  const hand = [[0, 3], [0, 4], [0, 5], [0, 6], [1, 1], [1, 4], [1, 8], [1, 10], [1, 12], [3, 6], [3, 8], [2, 2], [2, 12]].map(([s, h]) => c(s, h));
+  const tb = T.newTable(four(), { game: "spades" });
+  T.startHand(tb, rnd);
+  tb.players[0].hand = hand; tb.toAct = 0;
+  assert.equal(AI.decide(tb, 0).bid, 2);
+  const king = (len) => AI.estimate([c(1, 12), ...[1, 2, 3, 4, 5].slice(0, len - 1).map((h) => c(1, h))]);
+  assert.ok(king(2) > king(4) && king(4) > king(5) && king(5) > king(6));
 });
 
 t("Spades AI: once its own bid is made, it goes for setting the others when that's in reach", () => {
