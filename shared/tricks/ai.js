@@ -309,6 +309,16 @@
     e += Math.min(ruffs, spareSpades) * 0.85;
     return e;
   }
+  /* How much the bids so far move a close bid: up when the others have bid less than
+     usual (they're weak, so more tricks are left for you), down when they've bid more.
+     Nil bids are left out: they aren't a count of tricks. */
+  const USUAL_BID = 3, LEAN = 0.1, MAX_LEAN = 0.4;
+  function bidLean(t) {
+    const bids = t.players.map((q) => q.bid).filter((b) => b > 0);
+    const extra = bids.reduce((s, b) => s + (USUAL_BID - b), 0) * LEAN;
+    return Math.max(-MAX_LEAN, Math.min(MAX_LEAN, extra));
+  }
+
   function spadesBid(t, i) {
     const hand = t.players[i].hand;
     const e = estimate(hand);
@@ -321,11 +331,17 @@
     if (e < 1.2 && !highSpade && spadeCount <= 3 && aces === 0 && kings <= 1 && p.bid !== 0) {
       return { type: "bid", bid: 0, why: "Bid nil: no high spades and almost no high cards, so you can probably avoid taking any tricks. Nil scores 100 if you take none, and loses 100 if you take even one." };
     }
-    let b = Math.max(1, Math.round(e));
+    // What the others have bid says something about where the tricks are: it can tip a close bid.
+    const alone = Math.max(1, Math.round(e));
+    const lean = bidLean(t);
+    let b = Math.max(1, Math.round(e + lean));
+    const tipped = b - alone;
     if (p.bid === 0) b += 1;                       // partner went nil: take extra tricks to cover them
     b = Math.max(1, Math.min(b, 13 - bidSoFar));
     const why = `Bid ${b}. Your aces, kings and spades are worth about ${Math.round(e * 10) / 10} tricks` +
       (p.bid === 0 ? `, plus one more because ${p.name} bid nil and needs you to win tricks for them` : "") +
+      (tipped > 0 ? ". That's close, and the others have bid low, so there should be more tricks left for you"
+        : tipped < 0 ? ". That's close, and the others have bid high, so there should be fewer tricks left for you" : "") +
       ". It's better to bid a little low than to be set.";
     return { type: "bid", bid: b, why };
   }
@@ -362,6 +378,7 @@
     return { type: "pass", cards: give, why: `${pn} bid blind nil: give them your two lowest cards, the ${Cards.list(give.map(name))}, which are easy to lose tricks with.` };
   }
 
+  const SET_REACH = 3;            // go for setting the others when it takes at most this many more tricks
   function spadesPlay(t, i) {
     const me = t.players[i];
     const L = T.legal(t, i);
@@ -398,7 +415,16 @@
       return play(lowest(L), "Only spades left, so play your lowest.");
     }
 
-    const wantTricks = need > 0 || partnerNil;
+    // ---- Can the others still be set? They need oppNeed of the tricks left (this one
+    // included), so taking setNeed of them leaves the others short. Once our own bid
+    // is made that's worth a few bags, if it's within reach.
+    const opps = [1, 3].map((k) => t.players[(i + k) % 4]).filter((o) => o.bid > 0);
+    const oppNeed = opps.reduce((s, o) => s + o.bid - o.taken, 0);
+    const left = me.hand.length;
+    const setNeed = left - oppNeed + 1;
+    const setting = need <= 0 && !partnerNil && oppNeed > 0 && setNeed > 0 && setNeed <= SET_REACH;
+    const wantTricks = need > 0 || partnerNil || setting;
+    const setWhy = `Your team has made its bid, but the others still need ${oppNeed === left ? (left === 1 ? "the last trick" : `all ${left} tricks left`) : `${oppNeed} of the ${left} tricks left`}: take ${setNeed === 1 ? "one more" : `${setNeed} more`} to set them.`;
 
     // ---- An opponent bid nil and hasn't taken a trick: try to make them take one.
     // Breaking a nil costs their team 100 points, worth more than a trick of our own.
@@ -468,11 +494,12 @@
         const safeMasters = masters.filter((c) => ![1, 3].some((k) => v[(i + k) % 4].has(suit(c)) && !v[(i + k) % 4].has(SPADES)));
         if (safeMasters.length) {
           const c = highest(safeMasters);
+          if (setting) return play(c, `${setWhy} Lead the ${name(c)}: nobody left has a higher ${suitName(suit(c)).replace(/s$/, "")}.`);
           return play(c, `Your team still needs ${need > 0 ? Cards.plural(need, "trick") : "to protect " + pt.name + "'s nil"}. Lead the ${name(c)}: nobody left has a higher ${suitName(suit(c)).replace(/s$/, "")}.`);
         }
         const sp = L.filter((c) => suit(c) === SPADES);
         if (sp.length && isMaster(highest(sp), out)) {
-          return play(highest(sp), `Lead the ${name(highest(sp))}, the highest spade left: a sure trick, and it pulls out the others' spades.`);
+          return play(highest(sp), `${setting ? setWhy + " " : ""}Lead the ${name(highest(sp))}, the highest spade left: a sure trick, and it pulls out the others' spades.`);
         }
       }
       // A low card from your longest side suit.
@@ -480,7 +507,7 @@
       const pool = side.length ? side : L;
       const len = (s) => me.hand.filter((x) => suit(x) === s).length;
       const c = pool.slice().sort((a, b) => len(suit(b)) - len(suit(a)) || hi(a) - hi(b))[0];
-      return play(c, wantTricks ? `Lead the ${name(c)}, a low card from your longest suit, and let ${pt.name} try to win it.`
+      return play(c, wantTricks ? `${setting ? setWhy + " " : ""}Lead the ${name(c)}, a low card from your longest suit, and let ${pt.name} try to win it.`
         : `Your team has made its bid, so extra tricks only add bags. Lead a low card: the ${name(c)}.`);
     }
 
@@ -511,11 +538,13 @@
     if (wantTricks && winners.length) {
       if (suit(L[0]) === led && !trumped) {
         const top = highest(winners);
-        if (!last && isMaster(top, out)) return play(top, `Win the trick with the ${name(top)}: nobody left can beat it, unless they're out of ${suitName(led)}.`);
+        if (!last && isMaster(top, out)) return play(top, `${setting ? setWhy + " " : ""}Win the trick with the ${name(top)}: nobody left can beat it, unless they're out of ${suitName(led)}.`);
         const c = lowest(winners);
+        if (setting) return play(c, `${setWhy} The ${name(c)} is the lowest card that beats the ${name(win.card)}.`);
         return play(c, `Your team needs ${Cards.plural(Math.max(need, 1), "more trick")}. The ${name(c)} is the lowest card that beats the ${name(win.card)}.`);
       }
       const c = lowest(winners);
+      if (setting) return play(c, `${setWhy} ${suit(c) === SPADES ? "Trump" : "Win"} with the ${name(c)}, the lowest ${suit(c) === SPADES ? "spade" : "card"} that wins.`);
       return play(c, suit(c) === SPADES ? `You have no ${suitName(led)}, and your team needs tricks: trump with the ${name(c)}, the lowest spade that wins.`
         : `Beat the ${name(win.card)} with the ${name(c)}.`);
     }

@@ -310,6 +310,10 @@ trick. You play against three computer players (Rose, Hank and Mae), or with fri
   suits the nil bidder still has, play low and don't trump when the nil bidder plays after
   them, and stay under the nil bidder's card when it's winning (this took them from breaking
   about 1 nil in 10 to about 1 in 2, and they beat the earlier version 58% of the time).
+  The others' bids can tip a close bid: up a trick when they've bid low, down when they've
+  bid high (3 is usual). Once their own team has made its bid, the computer players go for
+  setting the other team if that takes at most 3 more of the tricks left, rather than
+  avoiding bags; otherwise they avoid bags. The Hint says so when either is the reason.
 
 The screen: everyone keeps a fixed place around the table, like north, east, south and
 west: the player across from you at the top (your Spades partner, with a double border),
