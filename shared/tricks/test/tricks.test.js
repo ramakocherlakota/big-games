@@ -300,6 +300,48 @@ t("Spades blind nil: offered only when 100 behind, cards hidden until decided, Â
   assert.equal(off.phase, "bid");
 });
 
+t("Spades AI: the others' bids tip a close bid, but not a clear one", () => {
+  const bidWith = (hand, bids) => {
+    const tb = T.newTable(four(), { game: "spades" });
+    T.startHand(tb, rnd);
+    tb.players[0].hand = hand;
+    bids.forEach((b, k) => { tb.players[k + 1].bid = b; });
+    tb.toAct = 0;
+    return AI.decide(tb, 0);
+  };
+  // Hands worth just under two and a half tricks, just over, and clearly three.
+  const find = (lo, hi) => { for (;;) { const h = Cards.shuffled(rnd).slice(0, 13); const e = AI.estimate(h); if (e >= lo && e <= hi) return h; } };
+  const under = find(2.3, 2.45), over = find(2.55, 2.7), clear = find(2.95, 3.05);
+  assert.equal(bidWith(under, [3, 3, 3]).bid, 2);
+  const up = bidWith(under, [2, 2, 1]);
+  assert.equal(up.bid, 3); assert.match(up.why, /bid low/);
+  const down = bidWith(over, [4, 4, 3]);
+  assert.equal(down.bid, 2); assert.match(down.why, /bid high/);
+  assert.equal(bidWith(over, [0, 3, 3]).bid, 3, "a nil bid isn't counted as a low bid");
+  for (const bids of [[1, 1, 1], [3, 3, 3], [4, 3, 3]]) { const d = bidWith(clear, bids); assert.equal(d.bid, 3); assert.doesNotMatch(d.why, /That's close/); }
+});
+
+t("Spades AI: once its own bid is made, it goes for setting the others when that's in reach", () => {
+  const c = (s, h) => s * 13 + (h === 13 ? 0 : h);  // h: 2 is 1 ... king 12, ace 13
+  // Three tricks left; seat 0's team has made its bid of 3. Seat 3 led the 9 of hearts; seat 0 can win with the king or duck.
+  const at = (oppTaken) => {
+    const tb = T.newTable(four(), { game: "spades" });
+    T.startHand(tb, rnd);
+    [[c(1, 12), c(1, 2), c(2, 3)], [c(1, 4), c(2, 5), c(3, 6)], [c(1, 5), c(2, 6), c(3, 7)], [c(2, 7), c(3, 8)]].forEach((h, i) => { tb.players[i].hand = h; });
+    [2, 4, 1, 3].forEach((b, i) => { tb.players[i].bid = b; });
+    tb.players[0].taken = 10 - oppTaken; tb.players[1].taken = oppTaken;
+    tb.phase = "play"; tb.leader = 3; tb.toAct = 0; tb.trick = [{ player: 3, card: c(1, 8) }];
+    return tb;
+  };
+  const set = AI.decide(at(4), 0);                 // they need all 3
+  assert.equal(set.card, c(1, 12)); assert.match(set.why, /all 3 tricks left: take one more to set them/);
+  const made = AI.decide(at(7), 0);                // they've made 7 already
+  assert.equal(made.card, c(1, 2)); assert.match(made.why, /bags/);
+  const already = AI.decide(at(3), 0);             // they need 4 of 3: set already
+  assert.equal(already.card, c(1, 2)); assert.match(already.why, /bags/);
+  assert.deepEqual(AI.decide(V.view(at(4), 0), 0), set, "the Hint sees the same");
+});
+
 t("the computer players beat players who play at random", () => {
   // Hearts: seats 0 and 2 smart, 1 and 3 random. Lower is better.
   let smart = 0, dumb = 0;
