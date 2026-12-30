@@ -64,11 +64,6 @@ The games were made for people with some sight, and some may be hard to play wit
 Is something hard to see, hear or use, or is there a game you would like? Write to
 [info@ez-eyes-games.org](mailto:info@ez-eyes-games.org).
 
-## Donations
-
-The games are free. `donate/` says how to help with the costs. Its button sends an email until there is a
-payment page to link to.
-
 ## License
 
 The code is under the [MIT License](LICENSE): anyone may use, change and share it, as long as they
