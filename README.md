@@ -398,8 +398,8 @@ the panels and speech. Each game's `engine.js` has the rules and the computer pl
   moves it leaves the other side; in Mancala, what they could take next; in Goats and Tigers, the goats in
   danger and the room the tigers have), how it compares with the move you were looking at (or a tempting
   one), and a question to ask yourself next time. Near the end, Reversi and Mancala try to play the game out.
-  In Reversi, while you're looking at a square of your own, the Hint button is *Good?*: it says whether
-  that move is good, and why or why not (`judge` in `reversi/coach.js`).
+  While you're looking at a move of your own, the Hint button is *Good?*: it says whether that move is good,
+  and why or why not (`judge` in each `coach.js`, and `shared/judge.js`).
 - **Finding a square** (Reversi, and Goats and Tigers: `Duel.numbered`). The rows and columns are numbered along the edges (Menu to hide them), and
   the two numbers for the move you're looking at light up. Holding any square shows and says its row and
   column, whose piece is there, and what playing there would do. In Mancala, holding a cup says how many stones it has,

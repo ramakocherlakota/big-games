@@ -16,8 +16,8 @@
      learn(s, m, who, looked) why it's a good move, for Hint: { short, parts: [{ title, text }] }.
                               Hint says short, with a Why? button beside it that shows the parts.
                               looked: the move you were looking at before the hint, or null
-     judge(s, m, who, best)   only where a game has it: whether a move you're looking at is good, like
-                              learn, and best, the best move. best: the hint already given this turn,
+     judge(s, m, who, best)   whether a move you're looking at is good: like learn, and best, the
+                              best move. best: the hint already given this turn,
                               or null. The Hint button is Good? while there's such a move
      place(m)                 its name, for speech
      steps(s, m)              the states to show on the way, at most: [{ s, step, ms }]
@@ -379,7 +379,7 @@
       }, G.past.length ? pause() : 1600);
     }
     // Are you looking at a move of your own that hasn't been judged?
-    const toJudge = () => !!o.judge && pick !== null && myTurn() && !lessonNow();
+    const toJudge = () => pick !== null && myTurn() && !lessonNow();
     // The lesson is for the hint's move (or the one judged), while you're looking at it.
     const lessonNow = () => !!lesson && lesson.s === G.s && lesson.m === pick && myTurn();
     function hint() {
