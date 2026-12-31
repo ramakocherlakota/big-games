@@ -51,6 +51,7 @@ jobs:
           node cribbage/test/engine.test.js 100
           node gin/test/engine.test.js 100
           node reversi/test/engine.test.js rules
+          node reversi/test/coach.test.js
           node mancala/test/engine.test.js rules
           node tigers/test/engine.test.js rules
           node code/test/engine.test.js rules
