@@ -40,6 +40,34 @@ for (let g = 0; g < 150; g++) {
 }
 for (const id of ["only", "end", "again", "take", "count", "save", "safe", "spoil", "ready", "store", "ahead"]) assert.ok(seen[id], id);
 
+// Judging a move: the verdict fits how the moves compare, and what's said is true.
+const verdicts = {};
+for (let g = 0; g < 40; g++) {
+  let s = M.start(g % 2);
+  while (!s.over) {
+    const list = M.moves(s), m = list[Math.floor(rnd() * list.length)], x = C.judge(s, m, { them: "Rose", best: null, ms: 10 });
+    const all = `${x.short} ${text(x)}`, t = M.trace(s, m), b = M.trace(s, x.best);
+    const could = (n) => (n.over || n.again ? 0 : C.chances(n.b, 1 - s.turn).most);
+    assert.ok(!/undefined|NaN|null|Infinity/.test(all), all);
+    assert.ok(list.includes(x.best));
+    assert.equal(x.verdict === "only", list.length === 1);
+    assert.equal(["best", "only"].includes(x.verdict), x.best === m);
+    assert.equal(/Good move\.|Great choice/.test(x.short), ["best", "good"].includes(x.verdict));
+    if (["fair", "weak"].includes(x.verdict)) {
+      if (x.id === "again") assert.ok(b.next.again && !t.next.again);
+      if (x.id === "take") assert.ok(b.captured > t.captured);
+      if (x.id === "lets") assert.ok(x.short.includes(`take ${could(t.next)} stone`) && could(t.next) > could(b.next));
+      if (x.id === "store") assert.ok(t.next.b[M.store(s.turn)] === s.b[M.store(s.turn)] && b.next.b[M.store(s.turn)] > s.b[M.store(s.turn)]);
+      if (x.id === "order") assert.ok(t.next.again && b.next.again && M.trace(t.next, x.best).end !== M.store(s.turn));
+      const y = C.judge(s, m, { them: "Rose", best: x.best, ms: 10 });
+      assert.ok(y.best === x.best && y.verdict !== "best");
+    }
+    verdicts[x.verdict] = (verdicts[x.verdict] || 0) + 1;
+    s = M.play(s, rnd() < 0.5 ? m : x.best);
+  }
+}
+for (const v of ["best", "good", "fair", "weak"]) assert.ok(verdicts[v] > 10, v);
+
 // Near the end, what it says about perfect play matches trying everything.
 const full = (s, me) => { if (s.over) return s.b[M.store(me)] - s.b[M.store(1 - me)]; const v = M.moves(s).map((k) => full(M.play(s, k), me)); return s.turn === me ? Math.max(...v) : Math.min(...v); };
 for (let g = 0, done = 0; done < 25; g++) {
@@ -49,6 +77,12 @@ for (let g = 0, done = 0; done < 25; g++) {
   while (!s.over && inCups() > 8) { const l = M.moves(s); s = M.play(s, l[Math.floor(rnd() * l.length)]); }
   if (s.over) continue;
   const list = M.moves(s), v = list.map((k) => full(M.play(s, k), s.turn)), best = Math.max(...v);
+  // And a move judged the best is one.
+  for (const k of list.length > 1 ? list : []) {
+    const x = C.judge(s, k, { them: "Rose", best: null, ms: 5000 });
+    assert.equal(x.verdict === "best", v[list.indexOf(k)] === best);
+    assert.equal(v[list.indexOf(x.best)], best);
+  }
   const said = text(C.explain(s, list[v.indexOf(best)], { them: "Rose", looked: null, ms: 5000 }));
   const want = best ? `you ${best > 0 ? "win" : "lose"} by ${Math.abs(best)} stone` : "it's a tie";
   assert.ok(said.includes(want), `${want}: ${said}`);

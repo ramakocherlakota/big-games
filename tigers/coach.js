@@ -5,6 +5,7 @@
 (function (root) {
   "use strict";
   const T = typeof module !== "undefined" ? require("./engine.js") : root.Tigers;
+  const J = typeof module !== "undefined" ? require("../shared/judge.js") : root.Judge;
 
   const edge = (at) => at < 5 || at > 19 || at % 5 === 0 || at % 5 === 4;
   // The tigers' moves, if it were their turn.
@@ -20,13 +21,13 @@
   const count = (n, one) => `${n || "no"} ${one}${n === 1 ? "" : "s"}`;
   const range = (list) => { const a = Math.min(...list), b = Math.max(...list); return a === b ? `${a || "none"}` : `${a} to ${b}`; };
 
-  const AHEAD = {
-    id: "ahead", short: "Looking several moves ahead, it comes out best.",
+  const ahead = (best) => ({
+    id: "ahead", short: `Looking several moves ahead, it comes out ${best ? "best" : "well"}.`,
     idea: "No single rule picks this move. The computer tried each move, then the answers to it, and liked where this one led. When your moves look alike, do the same on a small scale: picture the best answer to each one.",
     ask: "What is their best answer to this move?",
-  };
+  });
   // The main reason for the move: { id, short (one sentence), idea, ask }
-  function reason(s, m, others, before) {
+  function reason(s, m, others, before, best) {
     const goats = s.turn === s.goats;
     const mean = (k) => others.reduce((n, x) => n + x[k], 0) / others.length;
     const share = (test) => others.filter(test).length * 2 > others.length;
@@ -37,7 +38,7 @@
     };
     if (m.next.over) return {
       id: "tie", short: "It makes a tie.",
-      idea: "The computer didn't find anything better. When you're in trouble, going back and forth to repeat the position can save the game. When you're doing well, avoid it.",
+      idea: (best ? "The computer didn't find anything better. " : "") + "When you're in trouble, going back and forth to repeat the position can save the game. When you're doing well, avoid it.",
       ask: "Am I doing well enough to play on?",
     };
     if (!others.length) return {
@@ -63,7 +64,7 @@
         };
       }
       if (m.danger) return {
-        id: "risk", short: risky === others.length ? "Every move leaves a goat in danger. This looks like the best of them." : "It leaves a goat in danger, but looking ahead it still seems best.",
+        id: "risk", short: risky === others.length ? `Every move leaves a goat in danger. This ${best ? "looks like the best of them" : "is one of the better ones"}.` : `It leaves a goat in danger, but looking ahead ${best ? "it still seems best" : "it seems worth it"}.`,
         idea: s.taken === T.TO_WIN - 1 ? "Be careful: the tigers have four goats already, and one more wins the game for them. From here, a goat in danger is a last resort."
           : risky === others.length ? "You can't keep every goat safe this time. The tigers need five, so losing one isn't the end. Give up the one that costs you least." : "Losing a goat is usually bad, so this is an exception. The computer looked several moves ahead and still liked it. Sometimes one goat is worth it to draw a tiger out of place.",
         ask: "If they take this goat, what do I get for it?",
@@ -84,7 +85,7 @@
           : "A goat at the edge can only be jumped along that edge, but one in the middle can be jumped from many sides. Fill the edges first, then work inward with your goats close together.",
         ask: "Is there a safe point at the edge I can fill first?",
       };
-      return AHEAD;
+      return ahead(best);
     }
     if (m.takes) return {
       id: "take", short: "It takes a goat.",
@@ -116,7 +117,7 @@
       idea: "Points differ: some have 8 lines, some only 3 or 4. A tiger where many lines meet can go more ways, and is harder to shut in. The 9 points in the middle of the board hold all the ones with 8.",
       ask: "How many lines leave the point I'm moving to?",
     };
-    return AHEAD;
+    return ahead(best);
   }
 
   // The move to compare with: the one you were looking at, else a tempting or a bad one.
@@ -129,7 +130,8 @@
     const bad = (x) => (goats ? x.danger * 100 + x.free : -x.free);
     return { x: others.reduce((p, x) => (bad(x) > bad(p) ? x : p)), title: "Another move" };
   }
-  function compare(s, m, x) {
+  // close: x is the better one, but only just.
+  function compare(s, m, x, close) {
     const goats = s.turn === s.goats, says = [], but = [];
     const wins = (k) => k.next.over && k.next.winner === s.turn;
     if (wins(x)) says.push("It wins too.".replace(wins(m) ? "" : " too", ""));
@@ -148,7 +150,8 @@
       if (x.shut !== m.shut) (goats === (x.shut < m.shut) ? but : says).push(`It leaves ${x.shut || "none"} of the 4 tigers trapped, not ${m.shut || "none"}.`);
       if (Math.abs(x.free - m.free) >= 2) (goats === (x.free > m.free) ? but : says).push(`It leaves the tigers ${count(x.free, "move")}, not ${m.free}.`);
     }
-    if (!but.length) but.push(wins(x) ? "Either one will do." : says.length
+    if (close && !wins(x)) but.push("The computer likes it a little better, but there's not much between them.");
+    if (!but.length) but.push(wins(x) ? (wins(m) ? "Either one will do." : "That's better, because the game is won at once.") : says.length
       ? "So it has something going for it, but the computer liked the other one better when it looked further ahead."
       : "On these simple measures there isn't much between them. The computer chose by looking further ahead.");
     return [`${place(x.m).replace("row", "Row")}.`, ...says, ...but].join(" ");
@@ -160,21 +163,79 @@
     const goats = s.turn === s.goats, all = T.moves(s).map((k) => measure(s, k));
     const m = all.find((x) => x.m === at), others = all.filter((x) => x !== m);
     const before = { danger: T.inDanger(s.b).length, shut: T.trapped(s.b).length };
-    const why = reason(s, m, others, before), other = rival(s, m, others, o.looked);
+    const why = reason(s, m, others, before, o.best !== false), other = rival(s, m, others, o.looked);
     const parts = [{ title: "The idea", text: `${why.short} ${why.idea}` }];
-    if (!m.next.over) {
-      const than = (k) => (others.length ? ` With your other ${others.length === 1 ? "move" : "moves"} it's ${range(others.map((x) => x[k]))}.` : "");
-      parts.push({ title: "What this move does", text: [
-        goats ? `After it, ${count(m.danger, "goat")} can be taken next.${than("danger")}` : `After it, your tigers threaten ${count(m.danger, "goat")}.${than("danger")}`,
-        `The tigers have ${count(m.free, "move")}.${than("free")} ${goats ? "Fewer" : "More"} is better for you.`,
-        `${m.shut || "None"} of the 4 tigers ${m.shut === 1 ? "is" : "are"} trapped, and ${m.next.taken || "none"} of the 5 goats the tigers need ${m.next.taken === 1 ? "has" : "have"} been taken.`,
-      ].join(" ") });
-    }
-    if (other) parts.push({ title: other.title, text: compare(s, m, other.x) });
+    if (!m.next.over) parts.push({ title: "What this move does", text: facts(s, m, others) });
+    if (other) parts.push({ title: other.title, text: compare(s, m, other.x, o.best === false) });
     parts.push({ title: "Next time, ask yourself", text: why.ask });
     return { id: why.id, short: why.short, parts, against: other ? other.x.m : null };
   }
+  // What a move does, in numbers.
+  function facts(s, m, others) {
+    const goats = s.turn === s.goats;
+    if (m.next.over) return m.next.winner === null ? "It ends the game in a tie." : "It ends the game.";
+    const than = (k) => (others.length ? ` With your other ${others.length === 1 ? "move" : "moves"} it's ${range(others.map((x) => x[k]))}.` : "");
+    return [
+      goats ? `After it, ${count(m.danger, "goat")} can be taken next.${than("danger")}` : `After it, your tigers threaten ${count(m.danger, "goat")}.${than("danger")}`,
+      `The tigers have ${count(m.free, "move")}.${than("free")} ${goats ? "Fewer" : "More"} is better for you.`,
+      `${m.shut || "None"} of the 4 tigers ${m.shut === 1 ? "is" : "are"} trapped, and ${m.next.taken || "none"} of the 5 goats the tigers need ${m.next.taken === 1 ? "has" : "have"} been taken.`,
+    ].join(" ");
+  }
 
-  const api = { explain };
+  /* ---------- Is it a good move? ---------- */
+  // What's wrong with x, when m is better. The first is the main thing.
+  function fault(s, m, x, before) {
+    const goats = s.turn === s.goats, wins = (k) => k.next.over && k.next.winner === s.turn;
+    if (wins(m) && !wins(x)) return { id: "win", short: "You could win right now with another move.",
+      idea: goats ? "Three tigers are shut in already. Look for the last way out of the fourth, and fill it." : m.next.why === "taken" ? "You have four goats, and one more wins. Look at each goat beside a tiger, and at the point straight behind it." : "The goats are nearly out of moves. Look for the point that leaves them none.",
+      ask: "Can I win right now?" };
+    if (x.next.over) return { id: "tie", short: "It makes a tie, and you could do better.",
+      idea: "The same position three times is a tie. That's useful when you're in trouble, but here another move gives you more.", ask: "Am I doing well enough to play on?" };
+    if (goats) {
+      if (x.danger && !m.danger && s.taken === T.TO_WIN - 1) return { id: "fifth", short: "It lets the tigers take their fifth goat, and win.",
+        idea: "The tigers have four goats already, so one more ends the game. From here on, keeping every goat safe comes before everything else.", ask: "After my move, can a tiger jump any goat?" };
+      if (x.danger > m.danger) return before.danger && x.danger >= before.danger
+        ? { id: "danger", short: `${before.danger === 1 ? "A goat is" : `${before.danger} goats are`} in danger, and this doesn't help.`,
+          idea: "When a tiger is ready to take a goat, deal with that first. Fill the empty point behind the goat, or, once all the goats are down, move the goat away.", ask: "Is any goat in danger right now?" }
+        : { id: "danger", short: `It leaves ${x.danger === 1 ? "a goat" : `${x.danger} goats`} in danger.`,
+          idea: "A tiger needs three points in a straight line: itself, your goat, and an empty point behind it. Before you play, check each goat beside a tiger for an empty point behind it.", ask: "After my move, can a tiger jump any goat?" };
+      if (m.shut > x.shut) return { id: "trap", short: "Another move would trap a tiger.",
+        idea: "A tiger is trapped when every point beside it is full, and every point it could jump to is full too. Look for a tiger with only one way out.", ask: "Which tiger has the fewest ways out, and can I fill one?" };
+      if (x.free >= m.free + 2) return { id: "room", short: `It leaves the tigers ${count(x.free, "move")}, when you could leave only ${m.free || "none"}.`,
+        idea: "The goats win by taking away the tigers' space a little at a time. When no goat is in danger, choose the safe move that leaves the tigers the least room.", ask: "Which safe move leaves the tigers the least room?" };
+      return J.later("the tigers'");
+    }
+    if (m.takes && !x.takes) return { id: "take", short: "You could take a goat instead.",
+      idea: "You need five goats, and each one you take opens up the board too. Look at each goat beside a tiger: if the point straight behind it is empty, you can jump it.", ask: "Can I take a goat, and can my tiger get away afterward?" };
+    if (m.danger > x.danger) return { id: "threat", short: `Another move would threaten ${m.danger === 1 ? "a goat" : `${m.danger} goats`}.`,
+      idea: "A threat makes the goats spend their move on saving a goat, instead of shutting you in. Two threats at once are better still, because the goats often can't stop both.", ask: "Where can a tiger go to get beside a goat with an empty point behind it?" };
+    if (x.shut > m.shut) return { id: "shut", short: `It leaves ${x.shut} of your tigers trapped, when it could be ${m.shut || "none"}.`,
+      idea: "The goats win when no tiger can move, so keep a way out for every tiger. It's easier to stay free than to get free later.", ask: "Is any tiger nearly shut in, and can I make room for it?" };
+    if (x.free <= m.free - 2) return { id: "room", short: `It leaves your tigers ${count(x.free, "move")}, when you could have ${m.free}.`,
+      idea: "Tigers that can move are hard to trap and can threaten in more places. When there's nothing to take, choose the move that keeps the most ways open.", ask: "Which move leaves my tigers the most places to go?" };
+    return J.later("the goats'");
+  }
+  const GOOD = 20, FAIR = 150;       // a goat taken is worth 1000, a tiger trapped 130, a tiger's move 7 (see rate in engine.js)
+
+  /* Is the move at a good one? o: { best: the move already suggested this turn (or null), ms }
+     Gives what explain does, and best: the best move it found; verdict: "only", "best", "good", "fair" or "weak". */
+  function judge(s, at, o) {
+    const moves = T.moves(s), about = (x) => explain(s, at, x || {});
+    if (moves.length === 1) return Object.assign(about(), { verdict: "only", best: at });
+    const w = J.weigh({ moves, at, best: o.best, ms: o.ms || 700, from: 2, to: 24, value: (k, d, low, stop) => T.value(s, k, d, low, stop) });
+    const all = moves.map((k) => measure(s, k)), x = all.find((k) => k.m === at), m = all.find((k) => k.m === w.best);
+    const before = { danger: T.inDanger(s.b).length };
+    // Looking ahead, winning now or later (or losing) is nearly the same. To a player it isn't.
+    const wins = (k) => k.next.over && k.next.winner === s.turn, fifth = (k) => s.turn === s.goats && s.taken === T.TO_WIN - 1 && k.danger > 0;
+    if (wins(m) && !wins(x)) w.gap = Math.max(w.gap, GOOD + 1);
+    if (fifth(x) && !fifth(m)) w.gap = Math.max(w.gap, FAIR + 1);
+    return J.verdict({
+      at, w, good: GOOD, fair: FAIR, about, fault: () => fault(s, m, x, before),
+      facts: () => facts(s, x, all.filter((k) => k !== x)),
+      better: () => `${place(m.m).replace("row", "Row")}. ${explain(s, m.m, { looked: at }).short}`,
+    });
+  }
+
+  const api = { explain, judge };
   if (typeof module !== "undefined") module.exports = api; else root.TigersCoach = api;
 })(this);

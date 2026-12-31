@@ -149,19 +149,21 @@
       if (mid !== null) { b[mid] = 1; g.taken--; }
     }
   }
+  const looking = (s, stop) => ({ b: s.b.slice(), hand: s.hand, taken: s.taken, stop, count: 0 });
+  // How good a move is for the player making it; exact if it's above low.
+  function worth(g, s, m, depth, low) {
+    const n = s.seen.length > 3 ? play(s, m) : null;
+    if (n && n.over && n.winner === null) return 0;       // a tie
+    const v = s.turn === s.goats ? -tryMove(g, true, m, depth, -Infinity, -low) : tryMove(g, false, m, depth, low, Infinity);
+    // Going round in circles is dull, so anything else as good is better.
+    return n && s.seen.includes(n.seen[n.seen.length - 1]) ? v - 25 : v;
+  }
+  const value = (s, m, depth, low, stop) => worth(looking(s, stop), s, m, depth, low);
   function best(s, depth, stop, list) {
-    const g = { b: s.b.slice(), hand: s.hand, taken: s.taken, stop, count: 0 };
-    const goatsTurn = s.turn === s.goats;
+    const g = looking(s, stop);
     let pick = list[0], top = -Infinity;
     for (const m of list) {
-      const n = s.seen.length > 3 ? play(s, m) : null;
-      let v;
-      if (n && n.over && n.winner === null) v = 0;       // a tie
-      else {
-        v = goatsTurn ? -tryMove(g, true, m, depth, -Infinity, -top) : tryMove(g, false, m, depth, top, Infinity);
-        // Going round in circles is dull, so anything else as good is better.
-        if (n && s.seen.includes(n.seen[n.seen.length - 1])) v -= 25;
-      }
+      const v = worth(g, s, m, depth, top);
       if (v > top) { top = v; pick = m; }
     }
     return pick;
@@ -180,6 +182,6 @@
     return pick;
   }
 
-  const api = { start, moves, play, score, choose, trapped, inDanger, from, to, over, flip, flipMove, NEXT, JUMPS, PUT, GOATS, TO_WIN, LONG, winner: (s) => s.winner };
+  const api = { start, moves, play, score, choose, value, trapped, inDanger, from, to, over, flip, flipMove, NEXT, JUMPS, PUT, GOATS, TO_WIN, LONG, winner: (s) => s.winner };
   if (typeof module !== "undefined") module.exports = api; else root.Tigers = api;
 })(this);

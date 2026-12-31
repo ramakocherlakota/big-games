@@ -5,6 +5,7 @@
 (function (root) {
   "use strict";
   const M = typeof module !== "undefined" ? require("./engine.js") : root.Mancala;
+  const J = typeof module !== "undefined" ? require("../shared/judge.js") : root.Judge;
   const SOLVE = 18;          // with this many stones or fewer in the cups, try playing it out to the end
 
   const inCups = (s) => [0, 1].reduce((n, p) => n + M.cups(p).reduce((k, c) => k + s.b[c], 0), 0);
@@ -45,7 +46,7 @@
   const SEVEN = "Here's a quick way to spot it: number your cups 1 to 6, with 6 beside your store. If a cup's number and its stones add up to 7, its last stone lands in your store.";
 
   // The main reason for the move: { id, short (one sentence), idea, ask }
-  function reason(s, m, all, others, before, them) {
+  function reason(s, m, all, others, before, them, best) {
     if (!others.length) return {
       id: "only", short: "It's your only move.",
       idea: "All your other cups are empty, so you have no choice this time. It helps to keep stones in several cups: you have more to choose from, and the stones left on your side at the end are yours.",
@@ -103,7 +104,7 @@
       ask: "Does this move pass my store?",
     };
     return {
-      id: "ahead", short: "Looking several moves ahead, it comes out best.",
+      id: "ahead", short: `Looking several moves ahead, it comes out ${best ? "best" : "well"}.`,
       idea: "No single rule picks this move. The computer tried each cup, then the answers to it, and liked where this one led. When your moves look alike, do the same on a small scale: picture the best answer to each one.",
       ask: "What is their best answer to this move?",
     };
@@ -119,7 +120,8 @@
     const bad = (x) => (x.again ? -10 : x.them.most);
     return { x: others.reduce((p, x) => (bad(x) > bad(p) ? x : p)), title: "Another move" };
   }
-  function compare(m, x, them) {
+  // close: x is the better one, but only just.
+  function compare(m, x, them, close) {
     const says = [], but = [];
     if (x.again) says.push("It gives you another turn too.".replace(m.again ? "" : " too", ""));
     else if (m.again) but.push("It doesn't give you another turn.");
@@ -134,6 +136,7 @@
     const same = x.end !== null && x.end === m.end;
     if (same) says.push("Played perfectly to the end, it comes out just the same, so it's just as good.");
     else if (x.end !== null && m.end !== null) but.push(`Played perfectly to the end, ${ending(x.end)}.`);
+    if (close && !same) but.push("The computer likes it a little better, but there's not much between them.");
     if (!but.length && !same) but.push(says.length
       ? "So it has something going for it, but the computer liked the other one better when it looked further ahead."
       : "On these simple measures there isn't much between them. The computer chose by looking further ahead.");
@@ -155,9 +158,16 @@
       // The hint ran out of time and missed something: don't claim it's perfect. (An ended game is certain.)
       if (other && other.x.end !== null && other.x.end > m.end) { other.x.end = null; if (!m.next.over) m.end = null; }
     }
-    const why = reason(s, m, all, others, before, them);
-
-    const facts = [`You play ${stones(s.b[at])}, and ${m.got ? `${m.got} ${m.got === 1 ? "goes" : "go"}` : "none go"} in your store.`];
+    const why = reason(s, m, all, others, before, them, o.best !== false);
+    const parts = [{ title: "The idea", text: `${why.short} ${why.idea}` }, { title: "What this move does", text: facts(s, m, others, them, why.id) }];
+    if (other) parts.push({ title: other.title, text: compare(m, other.x, them, o.best === false) });
+    parts.push({ title: "Next time, ask yourself", text: why.ask });
+    return { id: why.id, short: why.short, parts, against: other ? other.x.at : null };
+  }
+  // What a move does, in numbers.
+  function facts(s, m, others, them, id) {
+    const me = s.turn;
+    const facts = [`You play ${stones(s.b[m.at])}, and ${m.got ? `${m.got} ${m.got === 1 ? "goes" : "go"}` : "none go"} in your store.`];
     if (!m.next.over) {
       const total = s.b.reduce((n, x) => n + x, 0), have = m.next.b[M.store(me)], need = Math.floor(total / 2) + 1;
       facts.push(have >= need ? `That makes ${have}, more than half of all the stones, so you can't lose.` : `That makes ${have}. You need ${need} to be sure of winning.`);
@@ -171,14 +181,55 @@
         else facts.push(`After it, the most ${them} can take with one move is ${m.them.most || "none"}.${rest.length ? ` With your other ${rest.length === 1 ? "move" : "moves"} it's ${range(rest.map((x) => x.them.most))}.` : ""} Fewer is better for you.`);
         if (m.them.free.length) facts.push(`${them} has ${m.them.free.length === 1 ? "a free turn" : `${m.them.free.length} free turns`} ready.`);
       }
-      if (m.end !== null && why.id !== "count") facts.push(`Played perfectly to the end, ${ending(m.end)}.`);
-    } else if (why.id !== "end") facts.push(`That ends the game, and ${ending(m.end)}.`);
-    const parts = [{ title: "The idea", text: `${why.short} ${why.idea}` }, { title: "What this move does", text: facts.join(" ") }];
-    if (other) parts.push({ title: other.title, text: compare(m, other.x, them) });
-    parts.push({ title: "Next time, ask yourself", text: why.ask });
-    return { id: why.id, short: why.short, parts, against: other ? other.x.at : null };
+      if (m.end !== null && id !== "count") facts.push(`Played perfectly to the end, ${ending(m.end)}.`);
+    } else if (id !== "end") facts.push(`That ends the game, and ${ending(m.end)}.`);
+    return facts.join(" ");
   }
 
-  const api = { explain, chances };
+  /* ---------- Is it a good move? ---------- */
+  // What's wrong with x, when m is better. The first is the main thing.
+  function fault(m, x, them) {
+    const lets = x.again || x.next.over ? 0 : x.them.most, less = m.again || m.next.over ? 0 : m.them.most;
+    const loses = { id: "lets", short: `It lets ${them} take ${stones(lets)}.`,
+      idea: `${them} takes stones by landing in an empty cup on their own side, with yours across from it. Before you play, look at each empty cup of theirs, and at what you have across from it.`, ask: "After my move, what could they take?" };
+    if (lets > less && lets >= 3 && lets >= m.takes) return loses;
+    if (m.again && !x.again) return { id: "again", short: "Another cup would give you another turn.",
+      idea: `Another turn is worth a lot: you gain a stone, and ${them} gets no chance to answer. ${SEVEN}`, ask: "Do any of my cups add up to 7?" };
+    if (m.takes > x.takes) return { id: "take", short: x.takes ? `It takes ${stones(x.takes)}, but another cup could take ${m.takes}.` : `Another cup could take ${stones(m.takes)}.`,
+      idea: "When your last stone lands in an empty cup of yours, you take it and everything in the cup across from it. Look at each of your empty cups, and count whether another cup can just reach it.", ask: "Can I land in an empty cup of mine, and what is across from it?" };
+    if (m.again && x.again && m.at > x.at) return { id: "order", short: "It gives you another turn, but it's better to play another cup first.",
+      idea: "You have more than one cup that gives another turn. Play the one nearest your store first. Playing this one first adds a stone to the other, and spoils its free turn.", ask: "Which of my free turns is nearest my store?" };
+    if (lets > less) return loses;
+    if (x.end !== null && m.end !== null && x.end < m.end) return { id: "count", short: `Played perfectly to the end, ${ending(x.end)}. With the best move, ${ending(m.end)}.`,
+      idea: "With so few stones left, the computer can work out how the game finishes. Here it's worth counting: which side will be empty first, and who keeps the stones that are left?", ask: "Which side will be empty first?" };
+    if (!x.again && !x.next.over && !m.again && !m.next.over && x.them.free.length > m.them.free.length) return { id: "free", short: `It leaves ${them} ${x.them.free.length === 1 ? "a free turn" : `${x.them.free.length} free turns to pick from`}.`,
+      idea: `A free turn comes when a cup's number and its stones add up to 7. You can spoil one of ${them}'s by dropping a stone into that cup.`, ask: "Do any of their cups add up to 7, and can I drop a stone in one?" };
+    if (!x.got && m.got) return { id: "store", short: "It doesn't put anything in your store.",
+      idea: "Stones in your cups can still be lost, but a stone in your store is yours for good. When there's nothing bigger to do, a move that passes your store gains one for sure.", ask: "Does this move pass my store?" };
+    return J.later(`${them}'s`);
+  }
+  const GOOD = 12, FAIR = 40;       // a stone in the store is worth 10 (see rate in engine.js)
+
+  /* Is the move at a good one? o: { them, best: the move already suggested this turn (or null), ms }
+     Gives what explain does, and best: the best move it found; verdict: "only", "best", "good", "fair" or "weak". */
+  function judge(s, at, o) {
+    const them = o.them, moves = M.moves(s), about = (x) => explain(s, at, Object.assign({ them, ms: 150 }, x));
+    if (moves.length === 1) return Object.assign(about(), { verdict: "only", best: at });
+    const nexts = new Map(moves.map((k) => [k, M.quick(s, k)]));
+    const w = J.weigh({ moves, at, best: o.best, ms: o.ms || 600, from: 4, to: 40, value(k, d, low, stop) {
+      const n = nexts.get(k);
+      return n.turn === s.turn && !n.over ? M.search(n, d - 1, low, Infinity, stop) : -M.search(n, d - 1, -Infinity, -low, stop);
+    } });
+    const all = moves.map((k) => measure(s, k)), x = all.find((k) => k.at === at), m = all.find((k) => k.at === w.best);
+    const few = inCups(s) <= SOLVE;
+    for (const k of [x, m]) if (few || k.next.over) k.end = finish(s, k.next, Date.now() + 150);
+    return J.verdict({
+      at, w, good: GOOD, fair: FAIR, about, fault: () => fault(m, x, them),
+      facts: (id) => facts(s, x, all.filter((k) => k !== x), them, id),
+      better: () => `${place(m.at).replace("cup", "Cup")}. ${explain(s, m.at, { them, looked: at, ms: 150 }).short}`,
+    });
+  }
+
+  const api = { explain, judge, chances };
   if (typeof module !== "undefined") module.exports = api; else root.MancalaCoach = api;
 })(this);

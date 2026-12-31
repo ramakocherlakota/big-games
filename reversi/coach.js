@@ -5,6 +5,7 @@
 (function (root) {
   "use strict";
   const R = typeof module !== "undefined" ? require("./engine.js") : root.Reversi;
+  const J = typeof module !== "undefined" ? require("../shared/judge.js") : root.Judge;
   const CORNERS = [0, 7, 56, 63];
   const AXES = [[1, 0], [0, 1], [1, 1], [1, -1]];
   const SOLVE = 10;          // with this many empty squares or fewer, try playing it out to the end
@@ -227,31 +228,15 @@
   }
 
   /* ---------- Is it a good move? ---------- */
-  // How much worse a move is than the best, looking ahead for ms: { gap (0: nothing better), best,
-  // ends: { [move]: how many discs ahead you finish } if it looked to the very end, else null }
-  // best: the move already suggested this turn, if there is one, to compare with only that.
   function weigh(s, at, best, ms) {
-    const left = s.b.filter((d) => !d).length, stop = Date.now() + ms;
-    const nexts = new Map(R.moves(s).map((k) => [k, R.play(s, k)]));
-    let list = best === null || best === undefined ? [...nexts.keys()].filter((k) => k !== at) : best === at ? [] : [best];
-    const value = (k, d, low, until) => {
+    const left = s.b.filter((d) => !d).length, nexts = new Map(R.moves(s).map((k) => [k, R.play(s, k)]));
+    const w = J.weigh({ moves: [...nexts.keys()], at, best, ms, from: 2, to: left, value(k, d, low, stop) {
       const n = nexts.get(k);
-      return n.turn === s.turn ? R.search(n, d - 1, low, Infinity, until) : -R.search(n, d - 1, -Infinity, -low, until);
-    };
-    let out = null;
-    try {
-      for (let d = 2; d <= Math.max(2, left); d++) {
-        const own = value(at, d, -Infinity, d > 2 && stop);
-        let top = own, pick = at;
-        for (const k of list) { const v = value(k, d, top, d > 2 && stop); if (v > top) { top = v; pick = k; } }
-        const discs = (v) => (v - 10000 * Math.sign(v)) / 10;
-        out = { gap: top - own, best: pick, ends: d >= left ? { [at]: discs(own), [pick]: discs(top) } : null };
-        list = [...list.filter((k) => k === pick), ...list.filter((k) => k !== pick)];
-      }
-    } catch (e) { if (e instanceof Error) throw e; }        // out of time: keep the last full look
-    // As good as the move already suggested: that one stays the computer's choice.
-    if (list.length && best !== null && best !== undefined) out.best = best;
-    return out;
+      return n.turn === s.turn ? R.search(n, d - 1, low, Infinity, stop) : -R.search(n, d - 1, -Infinity, -low, stop);
+    } });
+    // Looked to the very end: how many discs ahead you finish.
+    const discs = (v) => (v - 10000 * Math.sign(v)) / 10;
+    return Object.assign(w, { ends: w.depth >= left ? { own: discs(w.own), top: discs(w.top) } : null });
   }
   // What's wrong with x, when m is better. The first is the main thing.
   function fault(m, x, them) {
@@ -267,8 +252,7 @@
       idea: `The more moves ${them} has, the easier it is to find a good one. Try to leave few, so that sooner or later only bad ones are left.`, ask: "Which of my moves leaves them the fewest places to play?" };
     if (x.open >= m.open + 2) return { id: "open", short: `It leaves ${x.open} of your discs touching empty squares, when it could be ${m.open || "none"}.`,
       idea: `${them} can only trap your discs from an empty square next to them, so discs on the outside help ${them}. Try to turn over discs on the inside.`, ask: "Are the discs I turn over surrounded, or do they touch empty squares?" };
-    return { id: "ahead", short: "The trouble comes a few moves later.",
-      idea: `Nothing looks wrong with it at first sight. But the computer tried ${them}'s answers, and your answers to those, and another move came out better.`, ask: "What is their best answer to this move?" };
+    return J.later(`${them}'s`);
   }
   const GOOD = 16, FAIR = 50;       // a move is worth 8, a corner 100 (see rate in engine.js), a disc at the end 10
 
@@ -277,24 +261,14 @@
   function judge(s, at, o) {
     const them = o.them, moves = R.moves(s), about = (x) => explain(s, at, Object.assign({ them, ms: 300 }, x));
     if (moves.length === 1) return Object.assign(about(), { verdict: "only", best: at });
-    const w = weigh(s, at, o.best, o.ms || 600), isBest = w.best === at;
-    if (w.gap <= GOOD) {
-      const x = about({ looked: isBest ? null : w.best, best: isBest });
-      for (const p of x.parts) if (!isBest && p.title === "The move you were looking at") p.title = "The computer's choice";
-      return Object.assign(x, { verdict: isBest ? "best" : "good", best: w.best, short: `${isBest ? "Great choice! The computer would play it too." : "Good move."} ${x.short}` });
-    }
+    const w = weigh(s, at, o.best, o.ms || 600);
     const all = moves.map((k) => measure(s, k)), x = all.find((k) => k.at === at), m = all.find((k) => k.at === w.best);
-    if (w.ends) { x.end = w.ends[at]; m.end = w.ends[w.best]; }
-    const wrong = fault(m, x, them), fair = w.gap <= FAIR;
-    const short = `${fair ? "Not bad, but there's a better move." : "Not a good move."} ${wrong.short}`;
-    const better = explain(s, w.best, { them, looked: at, ms: 300 });
-    return {
-      id: wrong.id, verdict: fair ? "fair" : "weak", best: w.best, against: w.best, short,
-      parts: [{ title: fair ? "What could be better" : "What's wrong with it", text: `${wrong.short} ${wrong.idea}` },
-        { title: "What this move does", text: facts(x, all.filter((k) => k !== x), them, wrong.id) },
-        { title: "A better move", text: `${place(m.at).replace("row", "Row")}. ${better.short}` },
-        { title: "Next time, ask yourself", text: wrong.ask }],
-    };
+    if (w.ends) { x.end = w.ends.own; m.end = w.ends.top; }
+    return J.verdict({
+      at, w, good: GOOD, fair: FAIR, about, fault: () => fault(m, x, them),
+      facts: (id) => facts(x, all.filter((k) => k !== x), them, id),
+      better: () => `${place(m.at).replace("row", "Row")}. ${explain(s, m.at, { them, looked: at, ms: 300 }).short}`,
+    });
   }
 
   const api = { explain, judge, weigh, measure, safe, open };

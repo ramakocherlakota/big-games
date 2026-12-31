@@ -25,7 +25,7 @@
     "A goat with an exclamation mark could be taken by a tiger next. " +
     "If the same position comes up three times, or 100 moves go by with no goat put down or taken, it's a tie. " +
     "Tap Hint for a good move and the reason for it. Then tap Why?, beside the hint, to learn more: the idea behind it, and how it compares with another move. " +
-    "If you look at a move of your own before you tap Hint, it's compared with that one. Tap the words above the board to hear them again. To take a move back, or to see pictures of the animals, tap Menu. " +
+    "When you're looking at a move of your own choice, the Hint button changes to Good? Tap it to hear whether it's a good move, and why. Tap the words above the board to hear them again. To take a move back, or to see pictures of the animals, tap Menu. " +
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend. " +
     "Tips for the goats: fill the edges first, and keep your goats close together, so there's never an empty point behind one. " +
     "A tip for the tigers: stay near the middle, and don't let the goats shut you in.";
@@ -187,6 +187,8 @@
     },
     // Hint: the reason in a sentence, and the lesson behind it (coach.js) for the Why? button beside it.
     learn: (s, m, who, looked) => window.TigersCoach.explain(s, m, { looked }),
+    // While you're looking at a move of your own, Hint says whether it's a good one.
+    judge: (s, m, who, best) => window.TigersCoach.judge(s, m, { best }),
     result(s) {
       return { taken: "The tigers took five goats.", trapped: "All four tigers are trapped.", stuck: "The goats can't move.",
         again: "The same position came up three times.", long: "100 moves went by with no goat taken." }[s.why];
