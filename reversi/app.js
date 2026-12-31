@@ -21,7 +21,7 @@
     "Hold your finger on any square to hear its row and column, whose disc is there, or how many discs you would turn over by playing there. " +
     "Or tap the Move buttons to go through every place you can play. " +
     "Tap Hint for a good move and the reason for it. Then tap Why?, beside the hint, to learn more: the idea behind it, and how it compares with another move. " +
-    "If you look at a move of your own before you tap Hint, it's compared with that one. Tap the words above the board to hear them again. " +
+    "When you've tapped a square of your own, the Hint button changes to Good? Tap it to hear whether that square is a good move, and why. Tap the words above the board to hear them again. " +
     "To take a move back, tap Menu. " +
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend. " +
     "A tip: corners are the best squares, because a disc there can never be turned over. Be careful with the squares next to an empty corner.";
@@ -98,6 +98,8 @@
     },
     // Hint: the reason in a sentence, and the lesson behind it (coach.js) for the Why? button beside it.
     learn: (s, at, who, looked) => window.ReversiCoach.explain(s, at, { them: who(1 - s.turn), looked }),
+    // While you're looking at a square of your own, Hint says whether it's a good move.
+    judge: (s, at, who, best) => window.ReversiCoach.judge(s, at, { them: who(1 - s.turn), best }),
     // First the new disc, then the ones it turns.
     steps(s, at) {
       const turned = R.flips(s.b, s.turn, at), b = s.b.slice();

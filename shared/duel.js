@@ -16,6 +16,9 @@
      learn(s, m, who, looked) why it's a good move, for Hint: { short, parts: [{ title, text }] }.
                               Hint says short, with a Why? button beside it that shows the parts.
                               looked: the move you were looking at before the hint, or null
+     judge(s, m, who, best)   only where a game has it: whether a move you're looking at is good, like
+                              learn, and best, the best move. best: the hint already given this turn,
+                              or null. The Hint button is Good? while there's such a move
      place(m)                 its name, for speech
      steps(s, m)              the states to show on the way, at most: [{ s, step, ms }]
      options(settings), about(options)   what a table for friends starts with (see friends.js)
@@ -69,7 +72,7 @@
   </div>
   <div id="panel-why" class="panel" hidden>
     <div class="panel-body">
-      <div class="panel-head"><h2>Why this move?</h2><button class="big-btn close" data-close type="button">Close</button></div>
+      <div class="panel-head"><h2 id="why-title"></h2><button class="big-btn close" data-close type="button">Close</button></div>
       <button id="btn-why-again" class="big-btn wide speech-only" type="button">🔊 Read it to me</button>
       <p id="why-move" class="summary"></p>
       <div id="why-parts" class="why-parts"></div>
@@ -159,7 +162,8 @@
     // With a friend (kind "friend"), also gameNo and n, the number of moves made.
     let G = null;
     let pick = null;           // the move being looked at
-    let lesson = null;         // the last hint: { s, m, short, parts }
+    let lesson = null;         // the last hint, or the last move judged: { s, m, judged, text, short, parts }
+    let advice = null;         // the best move this turn, once it has been worked out: { s, m }
     let shown = null;          // while a move is being shown: { s, step }
     let message = "", say = "";
     let timer = null, finish = null;
@@ -221,6 +225,10 @@
       $("btn-score").replaceChildren(scores);
       $("btn-score").setAttribute("aria-label", scoreText(s));
       renderMessage();
+      const ask = toJudge(), hintButton = $("btn-hint");
+      hintButton.lastElementChild.textContent = ask ? "Good?" : "Hint";
+      if (ask) { hintButton.dataset.hold = "Is this a good move?"; hintButton.setAttribute("aria-label", "Is this a good move?"); }
+      else { delete hintButton.dataset.hold; hintButton.removeAttribute("aria-label"); }
       $("btn-prev").disabled = $("btn-next").disabled = !list.length;
       const go = $("btn-go"), waiting = asked || friends.asked();
       go.className = "act" + (mine && pick === null ? "" : mine || (G.s.over && !waiting) ? " go" : " info");
@@ -370,15 +378,27 @@
         play(R.choose(G.s, G.level));
       }, G.past.length ? pause() : 1600);
     }
-    // The lesson is for the hint's move, while you're looking at it.
+    // Are you looking at a move of your own that hasn't been judged?
+    const toJudge = () => !!o.judge && pick !== null && myTurn() && !lessonNow();
+    // The lesson is for the hint's move (or the one judged), while you're looking at it.
     const lessonNow = () => !!lesson && lesson.s === G.s && lesson.m === pick && myTurn();
     function hint() {
       if (!G || shown) return;
       if (catchUp()) return;
       if (!myTurn()) { tell(friends.offline() ? "Reconnecting. One moment." : G.s.over ? "The game is over." : `It's ${who(G.s.turn)}'s turn.`); return; }
       // The same turn gets the same hint.
-      const again = lesson && lesson.s === G.s, looked = pick;
-      const m = again ? lesson.m : R.choose(G.s, "hard");
+      const known = advice && advice.s === G.s ? advice.m : null;
+      if (toJudge()) {
+        const x = o.judge(G.s, pick, who, known);
+        lesson = Object.assign({ s: G.s, m: pick, judged: true }, x, { text: x.short });
+        if (known === null) advice = { s: G.s, m: x.best };
+        tell(x.short, { say: `${o.place(pick)}. | ${x.short} | Tap Why? to learn more.` });
+        render();
+        return;
+      }
+      const m = known === null ? R.choose(G.s, "hard") : known, looked = pick;
+      const again = lesson && lesson.s === G.s && lesson.m === m && !lesson.judged;
+      advice = { s: G.s, m };
       pick = m;
       if (!again || (looked !== null && looked !== m)) lesson = Object.assign({ s: G.s, m }, o.learn(G.s, m, who, looked === m ? null : looked));
       const text = lesson.text = `${looked === m && !again ? "Yes, play" : "Try"} ${o.place(m)}. ${lesson.short}`;
@@ -388,6 +408,7 @@
     function showWhy() {
       const place = o.place(lesson.m);
       $("why-move").textContent = place[0].toUpperCase() + place.slice(1);
+      $("why-title").textContent = lesson.judged ? "Is it a good move?" : "Why this move?";
       $("why-parts").replaceChildren(...lesson.parts.flatMap((p) => {
         const h = document.createElement("h3"), t = document.createElement("p");
         h.textContent = p.title;
