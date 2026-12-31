@@ -17,6 +17,8 @@
     "When neither player can move, whoever has more discs wins. " +
     "Tap a square marked with a dot to see what it would turn over. Tap it again, or tap the green button, to play there. " +
     "You don't have to hit the square exactly: a tap beside it works too, when only one is close. " +
+    "The rows are numbered down the side, from the top, and the columns along the top, from the left. " +
+    "Hold your finger on any square to hear its row and column, whose disc is there, or how many discs you would turn over by playing there. " +
     "Or tap the Move buttons to go through every place you can play. " +
     "Tap Hint for a good move and the reason for it. Then tap Why? to learn more: the idea behind it, and how it compares with another move. " +
     "If you look at a move of your own before you tap Hint, it's compared with that one. Tap the words above the board to hear them again. " +
@@ -24,8 +26,23 @@
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend. " +
     "A tip: corners are the best squares, because a disc there can never be turned over. Be careful with the squares next to an empty corner.";
 
-  let board;
+  let frame, board, fit, duel = null;
+  const numbers = [[], []];        // down the side (rows), and along the top (columns)
   function build(space, tap) {
+    frame = document.createElement("div");
+    frame.className = "frame";
+    ["rows", "cols"].forEach((name, i) => {
+      const strip = document.createElement("div");
+      strip.className = `nums ${name}`;
+      strip.setAttribute("aria-hidden", "true");       // each square says its own place
+      for (let k = 1; k < 9; k++) {
+        const n = document.createElement("span");
+        n.textContent = k;
+        numbers[i].push(n);
+        strip.append(n);
+      }
+      frame.append(strip);
+    });
     board = document.createElement("div");
     board.className = "board";
     for (let at = 0; at < 64; at++) {
@@ -36,12 +53,33 @@
       squares.push(b);
       board.append(b);
     }
-    space.append(board);
-    const fit = () => board.style.setProperty("--b", Math.floor(Math.min(space.clientWidth, space.clientHeight) - 6) + "px");
+    frame.append(board);
+    space.append(frame);
+    fit = () => {
+      const side = Math.min(space.clientWidth, space.clientHeight) - 6;
+      const strip = frame.classList.contains("nonums") ? 0 : Math.round(Math.max(24, side * 0.055));
+      frame.style.setProperty("--g", strip + "px");
+      frame.style.setProperty("--b", Math.floor(side - strip) + "px");
+    };
     new ResizeObserver(fit).observe(space);
     fit();
   }
+  // What holding a square shows and says.
+  function describe(v, at, can) {
+    const d = v.s.b[at], p = duel && duel.game && duel.game.players;
+    const lines = [`Row ${(at >> 3) + 1}`, `Column ${(at % 8) + 1}`];
+    if (d) lines.push(!p ? NAMES[d] : p[1].kind !== "human" && d === 1 ? "Your disc" : `${p[d - 1].name}'s disc`);
+    else if (can) lines.push("You can play here", `Turns over ${discs(R.flips(v.s.b, v.s.turn, at).length)}`);
+    else lines.push(v.moves.length ? "Empty. You can't play here" : "Empty");
+    if (corner(at)) lines.push("A corner");
+    if (d && at === v.last) lines.push("The last move");
+    return lines.join("\n");
+  }
   function draw(v) {
+    if (frame.classList.contains("nonums") === v.settings.numbers) { frame.classList.toggle("nonums"); fit(); }
+    // The numbers of the square you're looking at, or of the move being shown, stand out.
+    const here = v.step ? v.step.at : v.pick;
+    numbers.forEach((list, i) => list.forEach((n, k) => n.classList.toggle("here", here !== null && k === (i ? here % 8 : here >> 3))));
     const can = new Set(v.moves), turns = new Set(v.pick === null ? [] : R.flips(v.s.b, v.s.turn, v.pick));
     const mark = v.step ? new Set(v.step.turned) : new Set();
     board.classList.toggle("nodots", !v.settings.dots);
@@ -49,13 +87,14 @@
       const d = v.s.b[at], b = squares[at];
       b.className = "sq" + (d ? ` p${d - 1}` : at === v.pick ? ` p${v.s.turn} pick` : can.has(at) ? " can" : "") +
         (turns.has(at) ? " turns" : "") + (mark.has(at) ? " turned" : "") + (at === v.last || (v.step && at === v.step.at) ? " last" : "");
+      b.dataset.hold = describe(v, at, can.has(at));
       b.setAttribute("aria-label", `${place(at)}, ${NAMES[d]}${can.has(at) ? ", you can play here" : ""}`);
     }
   }
 
-  window.__reversi = window.Duel.create({
+  duel = window.__reversi = window.Duel.create({
     prefix: "reversi.v1.", title: "Reversi", help: HELP, rules: R, build, draw, place,
-    defaults: { dots: true },
+    defaults: { dots: true, numbers: true },
     levels: { easy: "Rose grabs whatever she can.", medium: "Rose thinks about her next move.", hard: "Rose plans well ahead." },
     choose: "Tap a dot",
     over: "The game is over.",
@@ -95,4 +134,5 @@
       ];
     },
   });
+  duel.render();       // again, now that the players' names are known
 })();

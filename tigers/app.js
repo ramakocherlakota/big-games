@@ -22,7 +22,8 @@
     "Or tap the Move buttons to go through every move you can make. " +
     "A goat with an exclamation mark could be taken by a tiger next. " +
     "If the same position comes up three times, or 100 moves go by with no goat put down or taken, it's a tie. " +
-    "Tap Hint for a good move. Tap the words above the board to hear them again. To take a move back, or to see pictures of the animals, tap Menu. " +
+    "Tap Hint for a good move and the reason for it. Then tap Why? to learn more: the idea behind it, and how it compares with another move. " +
+    "If you look at a move of your own before you tap Hint, it's compared with that one. Tap the words above the board to hear them again. To take a move back, or to see pictures of the animals, tap Menu. " +
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend. " +
     "Tips for the goats: fill the edges first, and keep your goats close together, so there's never an empty point behind one. " +
     "A tip for the tigers: stay near the middle, and don't let the goats shut you in.";
@@ -157,18 +158,8 @@
       if (n2) text += ` | ${n2 === 1 ? "One goat is" : `${n2} goats are`} in danger.`;
       return text;
     },
-    why(s, m) {
-      const n = T.play(s, m), before = T.inDanger(s.b).length;
-      if (n.over) return n.winner === null ? "It makes a tie." : "It wins!";
-      if (T.over(m) !== null) return "It takes a goat.";
-      if (goatsTurn(s)) {
-        const after = T.inDanger(n.b).length;
-        if (T.trapped(n.b).length > T.trapped(s.b).length) return "It traps a tiger.";
-        if (after < before) return "It keeps a goat from being taken.";
-        return after ? "It's the best there is, though a goat is still in danger." : "It leaves no goat in danger.";
-      }
-      return T.inDanger(n.b).length > before ? "It threatens to take a goat." : "It keeps the tigers free to move.";
-    },
+    // Hint: the reason in a sentence, and the lesson behind it (coach.js) for the Why? button.
+    learn: (s, m, who, looked) => window.TigersCoach.explain(s, m, { looked }),
     result(s) {
       return { taken: "The tigers took five goats.", trapped: "All four tigers are trapped.", stuck: "The goats can't move.",
         again: "The same position came up three times.", long: "100 moves went by with no goat taken." }[s.why];

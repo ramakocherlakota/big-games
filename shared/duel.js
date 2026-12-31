@@ -13,10 +13,9 @@
      choose, over, first(who, i)   words for the button, the end and the start
      look(s, m, who)          about a move, before it's made: { text, button }
      done(s, m, next, who)    about a move, once it's made: text
-     why(s, m)                why it's a good move, for Hint
-     learn(s, m, who, looked) instead of why, for a game that teaches: { short, parts: [{ title,
-                              text }] }. After a hint, the Hint button becomes Why? and shows the
-                              parts. looked: the move you were looking at before the hint, or null
+     learn(s, m, who, looked) why it's a good move, for Hint: { short, parts: [{ title, text }] }.
+                              Hint says short; then its button becomes Why? and shows the parts.
+                              looked: the move you were looking at before the hint, or null
      place(m)                 its name, for speech
      steps(s, m)              the states to show on the way, at most: [{ s, step, ms }]
      options(settings), about(options)   what a table for friends starts with (see friends.js)
@@ -160,7 +159,7 @@
     // With a friend (kind "friend"), also gameNo and n, the number of moves made.
     let G = null;
     let pick = null;           // the move being looked at
-    let lesson = null;         // the last hint, for a game that teaches: { s, m, short, parts }
+    let lesson = null;         // the last hint: { s, m, short, parts }
     let shown = null;          // while a move is being shown: { s, step }
     let message = "", say = "";
     let timer = null, finish = null;
@@ -209,7 +208,7 @@
       $("btn-score").replaceChildren(scores);
       $("btn-score").setAttribute("aria-label", scoreText(s));
       renderMessage();
-      if (o.learn) $("btn-hint").lastElementChild.textContent = lessonNow() ? "Why?" : "Hint";
+      $("btn-hint").lastElementChild.textContent = lessonNow() ? "Why?" : "Hint";
       $("btn-prev").disabled = $("btn-next").disabled = !list.length;
       const go = $("btn-go"), waiting = asked || friends.asked();
       go.className = "act" + (mine && pick === null ? "" : mine || (G.s.over && !waiting) ? " go" : " info");
@@ -370,11 +369,9 @@
       const again = lesson && lesson.s === G.s, looked = pick;
       const m = again ? lesson.m : R.choose(G.s, "hard");
       pick = m;
-      if (o.learn) {
-        if (!again || (looked !== null && looked !== m)) lesson = Object.assign({ s: G.s, m }, o.learn(G.s, m, who, looked === m ? null : looked));
-        const text = `${looked === m ? "Yes, play" : "Try"} ${o.place(m)}. ${lesson.short}`;
-        tell(text, { say: `${text} | Tap Why? to learn more.` });
-      } else tell(`Try ${o.place(m)}. ${o.why(G.s, m)}`);
+      if (!again || (looked !== null && looked !== m)) lesson = Object.assign({ s: G.s, m }, o.learn(G.s, m, who, looked === m ? null : looked));
+      const text = `${looked === m ? "Yes, play" : "Try"} ${o.place(m)}. ${lesson.short}`;
+      tell(text, { say: `${text} | Tap Why? to learn more.` });
       render();
     }
     function showWhy() {
