@@ -1,7 +1,6 @@
 /* Goats and Tigers: the board. Goats are rings with a G, tigers solid squares with a T, so they
    differ in shape and letter as well as color. The layout around it is in ../shared/duel.css. */
 .board {
-  --b: 300px;
   position: relative; width: var(--b); height: var(--b); flex: none;
   display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(5, 1fr);
 }

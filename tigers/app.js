@@ -19,6 +19,8 @@
     "The tigers win when they have taken 5 goats. The goats win when no tiger can move. " +
     "Goats are rings with a G. Tigers are solid squares with a T. " +
     "To put a goat down, tap a point. To move, tap a goat or tiger of yours, then tap one of the dots. You see what the move does. Tap it again, or tap the green button, to play it. " +
+    "The rows are numbered down the side, from the top, and the columns along the top, from the left. " +
+    "Hold your finger on any point to hear its row and column, what is there, and what you can do there. " +
     "Or tap the Move buttons to go through every move you can make. " +
     "A goat with an exclamation mark could be taken by a tiger next. " +
     "If the same position comes up three times, or 100 moves go by with no goat put down or taken, it's a tie. " +
@@ -29,7 +31,7 @@
     "A tip for the tigers: stay near the middle, and don't let the goats shut you in.";
 
   /* ---------- The board ---------- */
-  let board, held = null, heldIn = null, looking = null, warn = true;
+  let board, edges, duel = null, held = null, heldIn = null, looking = null, warn = true;
   // The piece you've tapped belongs to one position only.
   const holding = (s) => (heldIn === s ? held : null);
   function hold(s, at) { held = at; heldIn = s; }
@@ -50,16 +52,41 @@
       points.push(b);
       board.append(b);
     }
-    space.append(board);
-    const fit = () => board.style.setProperty("--b", Math.floor(Math.min(space.clientWidth, space.clientHeight) - 4) + "px");
-    new ResizeObserver(fit).observe(space);
-    fit();
+    edges = window.Duel.numbered(space, board, 5);
+  }
+  // What holding a point shows and says.
+  function describe(v, at, danger, shut) {
+    const s = v.s, d = s.b[at], from = holding(s), mover = NAMES[mine(s)];
+    const lines = [`Row ${Math.floor(at / 5) + 1}`, `Column ${(at % 5) + 1}`];
+    if (d) {
+      const i = d === 1 ? s.goats : 1 - s.goats, p = duel && duel.game && duel.game.players;
+      lines.push(!p ? NAMES[d] : p[1].kind !== "human" && i === 0 ? `Your ${NAMES[d]}` : `${p[i].name}'s ${NAMES[d]}`);
+      if (shut.has(at)) lines.push("Trapped");
+      if (danger.has(at)) lines.push(v.pick === null ? "In danger" : "In danger after this move");
+      const ways = v.moves.filter((m) => T.from(m) === at);
+      if (ways.length) lines.push(`Can go to ${count(ways.length, "place")}`);
+      if (ways.some((m) => T.over(m) !== null)) lines.push("Can take a goat");
+    } else if (!v.moves.length) lines.push("Empty");
+    else if (putting(s)) {
+      lines.push("You can put a goat here");
+      if (warn && T.inDanger(T.play(s, T.PUT + at).b).includes(at)) lines.push("A tiger could take it");
+    } else {
+      const ways = v.moves.filter((m) => T.to(m) === at && (from === null || T.from(m) === from));
+      if (from !== null) lines.push(ways.length ? `The ${mover} you chose can go here` : `Empty. The ${mover} you chose can't go here`);
+      else lines.push(ways.length ? `${ways.length === 1 ? "One" : ways.length} of your ${mover}s can go here` : `Empty. None of your ${mover}s can go here`);
+      if (ways.some((m) => T.over(m) !== null)) lines.push("It would take a goat");
+    }
+    if (v.last !== null && T.to(v.last) === at && d) lines.push("The last move");
+    return lines.join("\n");
   }
   function draw(v) {
     const s = v.s, pick = v.pick, from = holding(s), step = v.step, pictures = v.settings.pictures;
     looking = pick;
     warn = v.settings.warn;
     board.classList.toggle("pictures", !!pictures);
+    // The numbers of the point you're looking at stand out, and those of the piece that goes there.
+    edges.show(v.settings.numbers);
+    if (step) edges.mark(step.at, step.from); else if (pick !== null) edges.mark(T.to(pick), T.from(pick)); else edges.mark(null, from);
     const can = new Set(), takes = pick === null ? null : T.over(pick);
     if (v.moves.length && (putting(s) || from !== null)) for (const m of v.moves) if (putting(s) || T.from(m) === from) can.add(T.to(m));
     // Goats in danger, now or after the move being looked at.
@@ -81,7 +108,7 @@
       b.className = cls.join(" ");
       b.firstChild.textContent = !d ? "" : pictures ? (d === 1 ? "🐐" : "🐯") : d === 1 ? "G" : "T";
       b.setAttribute("aria-label", `${place(at)}, ${NAMES[here]}${here === 2 && shut.has(at) ? ", trapped" : ""}${danger.has(at) && here ? ", in danger" : ""}${can.has(at) ? ", you can go here" : ""}`);
-      b.dataset.hold = "";
+      b.dataset.hold = describe(v, at, danger, shut);
     }
   }
 
@@ -117,9 +144,9 @@
     return n ? ` Careful: a tiger could take ${n === 1 ? "a goat" : `one of ${n} goats`} next.` : " No goat is in danger.";
   }
 
-  const duel = window.Duel.create({
+  duel = window.Duel.create({
     prefix: "tigers.v1.", title: "Goats and Tigers", help: HELP, rules: T, build, draw, nearest,
-    defaults: { side: "turns", pictures: false, warn: true },
+    defaults: { side: "turns", pictures: false, warn: true, numbers: true },
     options: (settings) => ({ side: settings.side }),
     about: (x) => (x.side === "goats" ? "Whoever started the table has the goats." : x.side === "tigers" ? "Whoever started the table has the tigers." : "You take turns having the goats."),
     levels: { easy: "Rose makes mistakes.", medium: "Rose thinks a little ahead.", hard: "Rose plans well ahead." },
@@ -173,5 +200,6 @@
       return [{ s: still, step: { at, from, takes: null }, ms: 700 }].concat(takes === null ? [] : [{ s: still, step: { at, from, takes }, ms: 1100 }]);
     },
   });
+  duel.render();       // again, now that the players' names are known
   window.__tigers = duel;
 })();

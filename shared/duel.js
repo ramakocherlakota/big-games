@@ -550,5 +550,41 @@
     if (!withFriend && !G && $("panel-friends").hidden) askFirst();
     return { ui, render, get game() { return G; } };
   }
-  root.Duel = { create };
+  /* A square board with its rows and columns numbered along the edges, as big as fits in space.
+     Gives { show(on): show or hide the numbers; mark(at, from): light up the numbers of a square,
+     and outline those of the one a piece comes from (null: none) }. size: squares a side. */
+  function numbered(space, board, size) {
+    const frame = document.createElement("div"), numbers = [];
+    frame.className = "frame";
+    for (const name of ["rows", "cols"]) {
+      const strip = document.createElement("div");
+      strip.className = `nums ${name}`;
+      strip.setAttribute("aria-hidden", "true");       // each square says its own place
+      numbers.push(Array.from({ length: size }, (_, k) => { const n = document.createElement("span"); n.textContent = k + 1; return n; }));
+      strip.append(...numbers[numbers.length - 1]);
+      frame.append(strip);
+    }
+    frame.append(board);
+    space.append(frame);
+    const fit = () => {
+      const side = Math.min(space.clientWidth, space.clientHeight) - 6;
+      const strip = frame.classList.contains("nonums") ? 0 : Math.round(Math.max(24, side * 0.055));
+      frame.style.setProperty("--g", strip + "px");
+      frame.style.setProperty("--b", Math.floor(side - strip) + "px");
+    };
+    new ResizeObserver(fit).observe(space);
+    fit();
+    const line = (at, i) => (at === null || at === undefined ? -1 : i ? at % size : Math.floor(at / size));
+    return {
+      show(on) { if (frame.classList.contains("nonums") === on) { frame.classList.toggle("nonums"); fit(); } },
+      mark(at, from) {
+        numbers.forEach((list, i) => list.forEach((n, k) => {
+          n.classList.toggle("here", k === line(at, i));
+          n.classList.toggle("from", k === line(from, i) && k !== line(at, i));
+        }));
+      },
+    };
+  }
+
+  root.Duel = { create, numbered };
 })(this);

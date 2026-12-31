@@ -26,23 +26,8 @@
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend. " +
     "A tip: corners are the best squares, because a disc there can never be turned over. Be careful with the squares next to an empty corner.";
 
-  let frame, board, fit, duel = null;
-  const numbers = [[], []];        // down the side (rows), and along the top (columns)
+  let board, edges, duel = null;
   function build(space, tap) {
-    frame = document.createElement("div");
-    frame.className = "frame";
-    ["rows", "cols"].forEach((name, i) => {
-      const strip = document.createElement("div");
-      strip.className = `nums ${name}`;
-      strip.setAttribute("aria-hidden", "true");       // each square says its own place
-      for (let k = 1; k < 9; k++) {
-        const n = document.createElement("span");
-        n.textContent = k;
-        numbers[i].push(n);
-        strip.append(n);
-      }
-      frame.append(strip);
-    });
     board = document.createElement("div");
     board.className = "board";
     for (let at = 0; at < 64; at++) {
@@ -53,16 +38,7 @@
       squares.push(b);
       board.append(b);
     }
-    frame.append(board);
-    space.append(frame);
-    fit = () => {
-      const side = Math.min(space.clientWidth, space.clientHeight) - 6;
-      const strip = frame.classList.contains("nonums") ? 0 : Math.round(Math.max(24, side * 0.055));
-      frame.style.setProperty("--g", strip + "px");
-      frame.style.setProperty("--b", Math.floor(side - strip) + "px");
-    };
-    new ResizeObserver(fit).observe(space);
-    fit();
+    edges = window.Duel.numbered(space, board, 8);
   }
   // What holding a square shows and says.
   function describe(v, at, can) {
@@ -76,10 +52,9 @@
     return lines.join("\n");
   }
   function draw(v) {
-    if (frame.classList.contains("nonums") === v.settings.numbers) { frame.classList.toggle("nonums"); fit(); }
     // The numbers of the square you're looking at, or of the move being shown, stand out.
-    const here = v.step ? v.step.at : v.pick;
-    numbers.forEach((list, i) => list.forEach((n, k) => n.classList.toggle("here", here !== null && k === (i ? here % 8 : here >> 3))));
+    edges.show(v.settings.numbers);
+    edges.mark(v.step ? v.step.at : v.pick);
     const can = new Set(v.moves), turns = new Set(v.pick === null ? [] : R.flips(v.s.b, v.s.turn, v.pick));
     const mark = v.step ? new Set(v.step.turned) : new Set();
     board.classList.toggle("nodots", !v.settings.dots);
