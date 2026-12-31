@@ -393,19 +393,18 @@ the panels and speech. Each game's `engine.js` has the rules and the computer pl
   button, plays it. The *Move* buttons go through every move, so nothing small has to be hit.
 - **Shape as well as color.** In Reversi one side has solid discs, the other rings. In Mancala each
   cup shows a big number, and the other side's cups are inverted (dark numbers on solid light cups).
-- **Hints that teach** (Reversi, `reversi/coach.js`). Hint gives a move and its main reason; the button
-  then becomes *Why?*, which explains the idea, what the move does (how many moves it leaves the other
-  side, how many discs it leaves open), how it compares with the move you were looking at (or a tempting
-  one), and a question to ask yourself next time. With 10 empty squares or fewer it tries to play the
-  game out. A game teaches by giving `duel.js` a `learn` function in place of `why`.
+- **Hints that teach** (each game's `coach.js`, for Goats and Tigers too). Hint gives a move and its main
+  reason; the button then becomes *Why?*, which explains the idea, what the move does (in Reversi, how many
+  moves it leaves the other side; in Mancala, what they could take next; in Goats and Tigers, the goats in
+  danger and the room the tigers have), how it compares with the move you were looking at (or a tempting
+  one), and a question to ask yourself next time. Near the end, Reversi and Mancala try to play the game out.
 - **Slow enough to follow.** Discs land, then turn; stones drop one at a time (the speed is in the
   Menu, and a tap skips to the end).
 - Mancala's board stands on end when the device is upright, so the cups can be wide.
 
-Tests: `node reversi/test/engine.test.js` (move counts against the published ones),
-`node reversi/test/coach.test.js` (what the hints say, checked against the board) and
+Tests: `node reversi/test/engine.test.js` (move counts against the published ones) and
 `node mancala/test/engine.test.js`. Both play whole games and check that each level beats the one
-below.
+below. `coach.test.js` beside each checks what the hints say against the board (add `print` to read some).
 
 ## Goats and Tigers
 

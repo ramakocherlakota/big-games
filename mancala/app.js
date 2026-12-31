@@ -21,7 +21,8 @@
     "Whoever has more stones in their store wins. " +
     "Tap one of your cups to see where its last stone would land. Tap it again, or tap the green button, to play it. " +
     "Or tap the Move buttons to go through the cups you can play. " +
-    "Tap Hint for a good move. Tap the words above the board to hear them again. " +
+    "Tap Hint for a good move and the reason for it. Then tap Why? to learn more: the idea behind it, and how it compares with another move. " +
+    "If you look at a move of your own before you tap Hint, it's compared with that one. Tap the words above the board to hear them again. " +
     "While the stones are moving, tap the board to skip to the end. " +
     "To take a move back, or change how fast the stones move, tap Menu. " +
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend.";
@@ -101,12 +102,8 @@
       if (t.swept) for (const p of [0, 1]) if (t.swept[p]) text += ` | ${who(p)} ${who.verb(p, "keep", "keeps")} the ${stones(t.swept[p])} left.`;
       return text;
     },
-    why(s, at) {
-      const t = M.trace(s, at);
-      if (t.next.again) return "The last stone lands in the store, for another turn.";
-      if (t.captured) return `It takes ${stones(t.captured)}.`;
-      return "It sets up the next turns well.";
-    },
+    // Hint: the reason in a sentence, and the lesson behind it (coach.js) for the Why? button.
+    learn: (s, at, who, looked) => window.MancalaCoach.explain(s, at, { them: who(1 - s.turn), looked }),
     steps(s, at, settings) {
       const list = M.trace(s, at).steps;
       return list.map((x) => ({
