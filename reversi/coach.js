@@ -79,7 +79,7 @@
   const ending = (n) => (n ? `you ${n > 0 ? "win" : "lose"} by ${count(Math.abs(n), "disc")}` : "it's a tie");
 
   // The main reason for the move: { id, short (one sentence), idea, ask }
-  function reason(s, m, others, blocks, left, them) {
+  function reason(s, m, others, blocks, left, them, best) {
     const worse = others.filter((x) => x.gives.length && !m.gives.length);
     const mean = (k) => others.reduce((n, x) => n + x[k], 0) / others.length;
     const most = (k) => others.filter((x) => x[k] > m[k]).length * 2 > others.length;
@@ -113,7 +113,7 @@
     if (m.gives.length) {
       const all = others.every((x) => x.gives.length);
       return {
-        id: "gives", short: all ? `Every move you have lets ${them} take a corner. This looks like the best of them.` : `It lets ${them} take a corner, but looking ahead it still seems best.`,
+        id: "gives", short: all ? `Every move you have lets ${them} take a corner. This ${best ? "looks like the best of them" : "is one of the better ones"}.` : `It lets ${them} take a corner, but looking ahead ${best ? "it still seems best" : "you get enough back"}.`,
         idea: `Giving up a corner is usually a mistake, so this is an exception. ${all ? "Here you can't avoid it, so choose the move that loses least." : "The computer looked several moves ahead, and expects you to get enough back for it. Don't make a habit of it."}`,
         ask: "Does this move give away a corner? If so, what do I get for it?",
       };
@@ -149,7 +149,7 @@
       ask: "Which move would make them worry about a corner?",
     };
     return {
-      id: "ahead", short: "Looking several moves ahead, it comes out best.",
+      id: "ahead", short: `Looking several moves ahead, it comes out ${best ? "best" : "well"}.`,
       idea: "No single rule picks this move. The computer tried each move, then the answers to it, and liked where this one led. When your moves look alike, do the same on a small scale: picture the best answer to each one.",
       ask: "What is their best answer to this move?",
     };
@@ -165,7 +165,8 @@
     const bad = (x) => (m.corner ? 0 : x.gives.length * 100) + x.replies;
     return { x: others.reduce((p, x) => (bad(x) > bad(p) ? x : p)), title: "Another move" };
   }
-  function compare(m, x, them) {
+  // close: x is the better one, but only just.
+  function compare(m, x, them, close) {
     const but = [], says = [];
     if (x.turns > m.turns) says.push(`It turns over ${count(x.turns, "disc")}, not ${m.turns}. But discs are only counted at the end, and most of them change sides many times before that.`);
     if (m.corner && !x.corner) but.push("It leaves the corner for later, and the chance may be gone by then.");
@@ -180,6 +181,7 @@
     }
     if (x.replies <= m.replies - 2) says.push(`It leaves ${them} fewer moves: ${x.replies}, not ${m.replies}.`);
     if (x.open <= m.open - 2) says.push(`It leaves fewer of your discs touching empty squares: ${x.open}, not ${m.open}.`);
+    if (close) but.push("The computer likes it a little better, but there's not much between them.");
     if (!but.length && !(x.end !== null && x.end === m.end)) but.push(m.next.passed !== null && x.next.passed === null ? `But ${them} can still move after it.` : says.length > (x.turns > m.turns ? 1 : 0)
       ? "So the simple measures speak for it, but the computer liked the other one better when it looked further ahead."
       : "On these simple measures there isn't much between them. The computer chose by looking further ahead.");
@@ -203,24 +205,98 @@
     }
     const could = movesOf(s.b, 1 - s.turn).filter((k) => CORNERS.includes(k));
     const blocks = m.gives.length ? [] : could.filter((k) => k !== at);
-    const why = reason(s, m, others, blocks, left, them);
+    const why = reason(s, m, others, blocks, left, them, o.best !== false);
 
     const alike = why.id === "open";      // nothing to compare
+    const parts = [{ title: "The idea", text: `${why.short} ${why.idea}` }, { title: "What this move does", text: facts(m, others, them, why.id) }];
+    if (other && !alike) parts.push({ title: other.title, text: compare(m, other.x, them, o.best === false) });
+    parts.push({ title: "Next time, ask yourself", text: why.ask });
+    return { id: why.id, short: why.short, parts, against: other && !alike ? other.x.at : null };
+  }
+  // What a move does, in numbers.
+  function facts(m, others, them, id) {
     const facts = [`You turn over ${count(m.turns, "disc")}.`];
     if (!m.next.over) {
       facts.push(`${them} then has ${count(m.replies, "move")}.${others.length ? ` Your other ${others.length === 1 ? "move leaves" : "moves leave"} ${range(others.map((x) => x.replies))}.` : ""} Fewer is better for you.`);
       facts.push(`${m.open || "None"} of your discs ${m.open === 1 ? "touches" : "touch"} an empty square.${others.length ? ` With your other ${others.length === 1 ? "move" : "moves"} it's ${range(others.map((x) => x.open))}.` : ""} Fewer is better here too.`);
-      if (m.gives.length && why.id !== "gives") facts.push(`It does let ${them} take the corner at ${place(m.gives[0])}.`);
+      if (m.gives.length && id !== "gives") facts.push(`It does let ${them} take the corner at ${place(m.gives[0])}.`);
       if (m.beside !== null) facts.push(`Take care: this square is next to the empty corner at ${place(m.beside)}. That's often risky${m.gives.length ? "." : `, but ${them} can't take a corner right after it.`}`);
     }
-    if (m.end !== null && why.id !== "count") facts.push(`Played perfectly to the end, ${ending(m.end)}.`);
-
-    const parts = [{ title: "The idea", text: `${why.short} ${why.idea}` }, { title: "What this move does", text: facts.join(" ") }];
-    if (other && !alike) parts.push({ title: other.title, text: compare(m, other.x, them) });
-    parts.push({ title: "Next time, ask yourself", text: why.ask });
-    return { id: why.id, short: why.short, parts, against: other && !alike ? other.x.at : null };
+    if (m.end !== null && id !== "count") facts.push(`Played perfectly to the end, ${ending(m.end)}.`);
+    return facts.join(" ");
   }
 
-  const api = { explain, measure, safe, open };
+  /* ---------- Is it a good move? ---------- */
+  // How much worse a move is than the best, looking ahead for ms: { gap (0: nothing better), best,
+  // ends: { [move]: how many discs ahead you finish } if it looked to the very end, else null }
+  // best: the move already suggested this turn, if there is one, to compare with only that.
+  function weigh(s, at, best, ms) {
+    const left = s.b.filter((d) => !d).length, stop = Date.now() + ms;
+    const nexts = new Map(R.moves(s).map((k) => [k, R.play(s, k)]));
+    let list = best === null || best === undefined ? [...nexts.keys()].filter((k) => k !== at) : best === at ? [] : [best];
+    const value = (k, d, low, until) => {
+      const n = nexts.get(k);
+      return n.turn === s.turn ? R.search(n, d - 1, low, Infinity, until) : -R.search(n, d - 1, -Infinity, -low, until);
+    };
+    let out = null;
+    try {
+      for (let d = 2; d <= Math.max(2, left); d++) {
+        const own = value(at, d, -Infinity, d > 2 && stop);
+        let top = own, pick = at;
+        for (const k of list) { const v = value(k, d, top, d > 2 && stop); if (v > top) { top = v; pick = k; } }
+        const discs = (v) => (v - 10000 * Math.sign(v)) / 10;
+        out = { gap: top - own, best: pick, ends: d >= left ? { [at]: discs(own), [pick]: discs(top) } : null };
+        list = [...list.filter((k) => k === pick), ...list.filter((k) => k !== pick)];
+      }
+    } catch (e) { if (e instanceof Error) throw e; }        // out of time: keep the last full look
+    // As good as the move already suggested: that one stays the computer's choice.
+    if (list.length && best !== null && best !== undefined) out.best = best;
+    return out;
+  }
+  // What's wrong with x, when m is better. The first is the main thing.
+  function fault(m, x, them) {
+    if (m.corner && !x.corner) return { id: "miss", short: `You could take the corner at ${place(m.at)} instead.`,
+      idea: "A disc in a corner can never be turned back, and it protects your discs beside it. It's nearly always right to take a corner while you can, because the chance may be gone next turn.", ask: "Can I take a corner?" };
+    if (x.gives.length && !m.gives.length) return { id: "gives", short: `It lets ${them} take the corner at ${place(x.gives[0])}.`,
+      idea: `Nobody can take a corner unless the other side lets them. Before you play, picture the board after your move, and look at each corner: could ${them} trap a line of your discs from there?`, ask: "After my move, can they reach a corner?" };
+    if (x.end !== null && m.end !== null && x.end < m.end) return { id: "count", short: `Played perfectly to the end, ${ending(x.end)}. With the best move, ${ending(m.end)}.`,
+      idea: "So close to the end, the computer can work out how the game finishes. Here it's worth counting: picture your move, their best answer, and what is left for you.", ask: "If I play here, what will they play, and then what is left for me?" };
+    if (x.beside !== null && m.beside === null) return { id: "beside", short: `It's right next to the empty corner at ${place(x.beside)}.`,
+      idea: `Your disc there can become the one ${them} traps to reach the corner, if not now, then later. Stay off the squares around an empty corner unless you have a good reason.`, ask: "Is this square next to an empty corner?" };
+    if (x.replies >= m.replies + 2) return { id: "moves", short: `It leaves ${them} ${count(x.replies, "move")}, when you could leave only ${m.replies || "none"}.`,
+      idea: `The more moves ${them} has, the easier it is to find a good one. Try to leave few, so that sooner or later only bad ones are left.`, ask: "Which of my moves leaves them the fewest places to play?" };
+    if (x.open >= m.open + 2) return { id: "open", short: `It leaves ${x.open} of your discs touching empty squares, when it could be ${m.open || "none"}.`,
+      idea: `${them} can only trap your discs from an empty square next to them, so discs on the outside help ${them}. Try to turn over discs on the inside.`, ask: "Are the discs I turn over surrounded, or do they touch empty squares?" };
+    return { id: "ahead", short: "The trouble comes a few moves later.",
+      idea: `Nothing looks wrong with it at first sight. But the computer tried ${them}'s answers, and your answers to those, and another move came out better.`, ask: "What is their best answer to this move?" };
+  }
+  const GOOD = 16, FAIR = 50;       // a move is worth 8, a corner 100 (see rate in engine.js), a disc at the end 10
+
+  /* Is the move at a good one? o: { them, best: the move already suggested this turn (or null), ms }
+     Gives what explain does, and best: the best move it found; verdict: "only", "best", "good", "fair" or "weak". */
+  function judge(s, at, o) {
+    const them = o.them, moves = R.moves(s), about = (x) => explain(s, at, Object.assign({ them, ms: 300 }, x));
+    if (moves.length === 1) return Object.assign(about(), { verdict: "only", best: at });
+    const w = weigh(s, at, o.best, o.ms || 600), isBest = w.best === at;
+    if (w.gap <= GOOD) {
+      const x = about({ looked: isBest ? null : w.best, best: isBest });
+      for (const p of x.parts) if (!isBest && p.title === "The move you were looking at") p.title = "The computer's choice";
+      return Object.assign(x, { verdict: isBest ? "best" : "good", best: w.best, short: `${isBest ? "Great choice! The computer would play it too." : "Good move."} ${x.short}` });
+    }
+    const all = moves.map((k) => measure(s, k)), x = all.find((k) => k.at === at), m = all.find((k) => k.at === w.best);
+    if (w.ends) { x.end = w.ends[at]; m.end = w.ends[w.best]; }
+    const wrong = fault(m, x, them), fair = w.gap <= FAIR;
+    const short = `${fair ? "Not bad, but there's a better move." : "Not a good move."} ${wrong.short}`;
+    const better = explain(s, w.best, { them, looked: at, ms: 300 });
+    return {
+      id: wrong.id, verdict: fair ? "fair" : "weak", best: w.best, against: w.best, short,
+      parts: [{ title: fair ? "What could be better" : "What's wrong with it", text: `${wrong.short} ${wrong.idea}` },
+        { title: "What this move does", text: facts(x, all.filter((k) => k !== x), them, wrong.id) },
+        { title: "A better move", text: `${place(m.at).replace("row", "Row")}. ${better.short}` },
+        { title: "Next time, ask yourself", text: wrong.ask }],
+    };
+  }
+
+  const api = { explain, judge, weigh, measure, safe, open };
   if (typeof module !== "undefined") module.exports = api; else root.ReversiCoach = api;
 })(this);

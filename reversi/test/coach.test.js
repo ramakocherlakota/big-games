@@ -44,6 +44,31 @@ for (let g = 0; g < 40; g++) {
 }
 for (const id of ["open", "only", "corner", "count", "pass", "gives", "block", "avoid", "moves", "quiet", "ahead"]) assert.ok(seen[id], id);
 
+// Judging a move: the verdict fits how the moves compare, and what's said is true.
+const verdicts = {};
+for (let g = 0; g < 30; g++) {
+  let s = R.start(g % 2);
+  while (!s.over) {
+    const list = R.moves(s), at = list[Math.floor(rnd() * list.length)], x = C.judge(s, at, { them: "Rose", best: null, ms: 15 });
+    const all = `${x.short} ${text(x)}`, gives = (k) => R.moves({ b: R.play(s, k).b, turn: 1 - s.turn, over: false }).some((c) => CORNERS.includes(c));
+    assert.ok(!/undefined|NaN|null|Infinity/.test(all), all);
+    assert.ok(list.includes(x.best));
+    assert.equal(x.verdict === "only", list.length === 1);
+    assert.equal(["best", "only"].includes(x.verdict), x.best === at);
+    assert.equal(/Good move\.|Great choice/.test(x.short), ["best", "good"].includes(x.verdict));
+    if (["fair", "weak"].includes(x.verdict)) {
+      if (x.id === "miss") assert.ok(CORNERS.includes(x.best) && !CORNERS.includes(at));
+      if (x.id === "gives") assert.ok(gives(at) && !gives(x.best));
+      // Compared with the hint already given, it's judged against that one.
+      const y = C.judge(s, at, { them: "Rose", best: x.best, ms: 15 });
+      assert.ok(y.best === x.best && y.verdict !== "best");
+    }
+    verdicts[x.verdict] = (verdicts[x.verdict] || 0) + 1;
+    s = R.play(s, rnd() < 0.5 ? at : x.best);
+  }
+}
+for (const v of ["best", "good", "fair", "weak"]) assert.ok(verdicts[v] > 20, v);
+
 // Near the end, what it says about perfect play matches trying everything.
 const full = (s, me) => { if (s.over) { const n = R.score(s); return n[me] - n[1 - me]; } const v = R.moves(s).map((k) => full(R.play(s, k), me)); return s.turn === me ? Math.max(...v) : Math.min(...v); };
 for (let g = 0; g < 20; g++) {
@@ -52,6 +77,12 @@ for (let g = 0; g < 20; g++) {
   if (s.over) continue;
   const list = R.moves(s), best = Math.max(...list.map((k) => full(R.play(s, k), s.turn)));
   const m = list.find((k) => full(R.play(s, k), s.turn) === best);
+  // And a move is judged the best exactly when it is one.
+  for (const k of list.length > 1 ? list : []) {
+    const x = C.judge(s, k, { them: "Rose", best: null, ms: 5000 });
+    assert.equal(x.verdict === "best", full(R.play(s, k), s.turn) === best);
+    assert.equal(full(R.play(s, x.best), s.turn), best);
+  }
   const said = text(C.explain(s, m, { them: "Rose", looked: null, ms: 5000 }));
   const want = best ? `you ${best > 0 ? "win" : "lose"} by ${Math.abs(best)} disc` : "it's a tie";
   assert.ok(list.length === 1 || said.includes(want), `${want}: ${said}`);
