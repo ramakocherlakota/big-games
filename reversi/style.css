@@ -1,13 +1,5 @@
 /* Reversi: the board. Player 0 has solid discs, player 1 rings, so they differ in shape as
    well as color. The layout around it is in ../shared/duel.css. */
-.frame { --b: 300px; --g: 0px; flex: none; display: grid; grid-template: var(--g) var(--b) / var(--g) var(--b); }
-.frame .board { grid-area: 2 / 2; }
-.nums { display: flex; font-size: calc(var(--g) * 0.9); line-height: 1; }
-.nums.rows { grid-area: 2 / 1; flex-direction: column; padding: 2px 3px 2px 0; }
-.nums.cols { grid-area: 1 / 2; padding: 0 2px 3px; }
-.nonums .nums { display: none; }
-.nums span { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; border-radius: 6px; }
-.nums .here { background: var(--good); color: var(--on-good); }
 .board {
   width: var(--b); height: var(--b); flex: none;
   display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
