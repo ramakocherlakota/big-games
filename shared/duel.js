@@ -14,7 +14,7 @@
      look(s, m, who)          about a move, before it's made: { text, button }
      done(s, m, next, who)    about a move, once it's made: text
      learn(s, m, who, looked) why it's a good move, for Hint: { short, parts: [{ title, text }] }.
-                              Hint says short; then its button becomes Why? and shows the parts.
+                              Hint says short, with a Why? button beside it that shows the parts.
                               looked: the move you were looking at before the hint, or null
      place(m)                 its name, for speech
      steps(s, m)              the states to show on the way, at most: [{ s, step, ms }]
@@ -187,13 +187,26 @@
     function renderMessage() {
       const box = $("message");
       box.textContent = message.replace(/\s*\|\s*/g, " ");
-      fit(box);
+      const why = lessonNow() && message === lesson.text;
+      $("btn-why").hidden = !why;
+      // A hint gets only a little smaller, and then scrolls.
+      const words = box.parentElement;
+      fit(box, words, why ? 0.85 : 0);
+      words.scrollTop = 0;
+      moreWords();
     }
-    // Smaller words, if there are too many for the box.
-    function fit(box) {
-      box.style.fontSize = "";
-      let size = parseFloat(getComputedStyle(box).fontSize);
-      while (box.scrollHeight > box.clientHeight && size > 16) box.style.fontSize = --size + "px";
+    // Is there more to scroll to?
+    function moreWords() {
+      const words = $("message").parentElement;
+      words.parentElement.classList.toggle("more", words.scrollHeight - words.clientHeight - words.scrollTop > 4);
+    }
+    // Smaller words, if there are too many for the box; not below 16, or this part of their own size.
+    function fit(el, box, least) {
+      box = box || el;
+      el.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(el).fontSize);
+      const min = Math.max(16, size * (least || 0));
+      while (box.scrollHeight > box.clientHeight && size - 1 >= min) el.style.fontSize = --size + "px";
     }
 
     /* ---------- Drawing ---------- */
@@ -208,7 +221,6 @@
       $("btn-score").replaceChildren(scores);
       $("btn-score").setAttribute("aria-label", scoreText(s));
       renderMessage();
-      $("btn-hint").lastElementChild.textContent = lessonNow() ? "Why?" : "Hint";
       $("btn-prev").disabled = $("btn-next").disabled = !list.length;
       const go = $("btn-go"), waiting = asked || friends.asked();
       go.className = "act" + (mine && pick === null ? "" : mine || (G.s.over && !waiting) ? " go" : " info");
@@ -364,13 +376,12 @@
       if (!G || shown) return;
       if (catchUp()) return;
       if (!myTurn()) { tell(friends.offline() ? "Reconnecting. One moment." : G.s.over ? "The game is over." : `It's ${who(G.s.turn)}'s turn.`); return; }
-      if (lessonNow()) { showWhy(); return; }
       // The same turn gets the same hint.
       const again = lesson && lesson.s === G.s, looked = pick;
       const m = again ? lesson.m : R.choose(G.s, "hard");
       pick = m;
       if (!again || (looked !== null && looked !== m)) lesson = Object.assign({ s: G.s, m }, o.learn(G.s, m, who, looked === m ? null : looked));
-      const text = `${looked === m ? "Yes, play" : "Try"} ${o.place(m)}. ${lesson.short}`;
+      const text = lesson.text = `${looked === m && !again ? "Yes, play" : "Try"} ${o.place(m)}. ${lesson.short}`;
       tell(text, { say: `${text} | Tap Why? to learn more.` });
       render();
     }
@@ -525,6 +536,8 @@
     });
     $("btn-new").addEventListener("click", () => { if (friends.online) friends.askLeave(); else showNew(); });
     $("btn-friends").addEventListener("click", () => friends.open());
+    $("btn-why").addEventListener("click", () => { if (lessonNow()) showWhy(); });
+    $("message").parentElement.addEventListener("scroll", moreWords);
     $("btn-why-again").addEventListener("click", sayWhy);
     $("btn-again").addEventListener("click", again);
     $("btn-start").addEventListener("click", startGame);

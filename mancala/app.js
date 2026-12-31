@@ -20,8 +20,9 @@
     "When all six cups on one side are empty, the game is over. The other player keeps the stones still on their side. " +
     "Whoever has more stones in their store wins. " +
     "Tap one of your cups to see where its last stone would land. Tap it again, or tap the green button, to play it. " +
+    "Hold your finger on any cup to hear how many stones it has, where its last stone would land, and how many stones are across from it. " +
     "Or tap the Move buttons to go through the cups you can play. " +
-    "Tap Hint for a good move and the reason for it. Then tap Why? to learn more: the idea behind it, and how it compares with another move. " +
+    "Tap Hint for a good move and the reason for it. Then tap Why?, beside the hint, to learn more: the idea behind it, and how it compares with another move. " +
     "If you look at a move of your own before you tap Hint, it's compared with that one. Tap the words above the board to hear them again. " +
     "While the stones are moving, tap the board to skip to the end. " +
     "To take a move back, or change how fast the stones move, tap Menu. " +
@@ -46,6 +47,25 @@
     }
     space.append(board);
   }
+  // What holding a cup or a store shows and says.
+  function describe(v, at) {
+    const s = v.s, n = s.b[at], side = at > 6 ? 1 : 0, name = (p) => whose(p) || (p === side ? "This" : "The other");
+    if (isStore(at)) {
+      const half = Math.floor(s.b.reduce((k, x) => k + x, 0) / 2);
+      return [`${name(side)} store`, stones(n), n > half ? "More than half of them all" : `${half + 1} wins`].join("\n");
+    }
+    const lines = [`${name(side)} ${place(at)}`, n ? stones(n) : "Empty"];
+    if (v.moves.includes(at)) {
+      const t = M.trace(s, at), last = n === 1 ? "It" : "The last one";
+      const own = whose(s.turn).replace("Your", "your");
+      lines.push(t.end === M.store(s.turn) ? `${last} lands in ${own} store${t.next.over ? "" : ": go again"}`
+        : t.captured ? `${last} lands in ${own} ${place(t.end)} and takes ${t.captured}`
+        : `${last} lands in ${(t.end > 6 ? 1 : 0) === s.turn ? own : whose(1 - s.turn)} ${place(t.end)}`);
+    }
+    lines.push(`Across from it: ${s.b[M.across(at)] || "none"}`);
+    if (at === v.last) lines.push("The last cup played");
+    return lines.join("\n");
+  }
   function draw(v) {
     const can = new Set(v.moves);
     const plan = v.pick === null ? null : M.trace(v.s, v.pick);
@@ -61,6 +81,7 @@
       if (!isStore(at) && dots.childElementCount !== show) dots.replaceChildren(...Array.from({ length: show }, () => document.createElement("i")));
       const name = duel ? whose(side) : "";
       if (isStore(at)) b.querySelector(".whose").textContent = name && `${name} store`;
+      b.dataset.hold = describe(v, at);
       b.setAttribute("aria-label", `${isStore(at) ? `${name} store` : `${name} ${place(at)}`}, ${stones(n)}`);
     }
   }
@@ -102,7 +123,7 @@
       if (t.swept) for (const p of [0, 1]) if (t.swept[p]) text += ` | ${who(p)} ${who.verb(p, "keep", "keeps")} the ${stones(t.swept[p])} left.`;
       return text;
     },
-    // Hint: the reason in a sentence, and the lesson behind it (coach.js) for the Why? button.
+    // Hint: the reason in a sentence, and the lesson behind it (coach.js) for the Why? button beside it.
     learn: (s, at, who, looked) => window.MancalaCoach.explain(s, at, { them: who(1 - s.turn), looked }),
     steps(s, at, settings) {
       const list = M.trace(s, at).steps;
