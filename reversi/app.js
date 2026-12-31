@@ -20,7 +20,7 @@
     "The rows are numbered down the side, from the top, and the columns along the top, from the left. " +
     "Hold your finger on any square to hear its row and column, whose disc is there, or how many discs you would turn over by playing there. " +
     "Or tap the Move buttons to go through every place you can play. " +
-    "Tap Hint for a good move and the reason for it. Then tap Why? to learn more: the idea behind it, and how it compares with another move. " +
+    "Tap Hint for a good move and the reason for it. Then tap Why?, beside the hint, to learn more: the idea behind it, and how it compares with another move. " +
     "If you look at a move of your own before you tap Hint, it's compared with that one. Tap the words above the board to hear them again. " +
     "To take a move back, tap Menu. " +
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend. " +
@@ -96,7 +96,7 @@
       return `${who(i)} turned over ${discs(n)}${corner(at) ? " and took a corner" : ""}.` +
         (next.passed !== null ? ` | ${who(next.passed)} can't move, so ${who(i) === "You" ? "you go" : `${who(i)} goes`} again.` : "");
     },
-    // Hint: the reason in a sentence, and the lesson behind it (coach.js) for the Why? button.
+    // Hint: the reason in a sentence, and the lesson behind it (coach.js) for the Why? button beside it.
     learn: (s, at, who, looked) => window.ReversiCoach.explain(s, at, { them: who(1 - s.turn), looked }),
     // First the new disc, then the ones it turns.
     steps(s, at) {

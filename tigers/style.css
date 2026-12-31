@@ -54,3 +54,10 @@
   .space { margin: 2px; }
   .actions { padding: 5px; gap: 5px; }
 }
+/* The message is a tall column: Why? goes below its words. */
+@media (orientation: landscape) and (min-width: 600px) and (min-height: 501px) {
+  div.message { flex-direction: column; }
+  .words { min-height: 0; }
+  #btn-why, .message.more #btn-why { width: 100%; align-self: auto; }
+  .message.more::after { right: 10px; bottom: 90px; }
+}

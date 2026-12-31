@@ -26,7 +26,11 @@
     <button id="btn-menu" class="bar-btn" type="button"><span class="bar-icon" aria-hidden="true">⚙</span> <span>Menu</span></button>
   </header>
 
-  <button id="message" class="message" type="button" aria-live="polite"></button>
+  <!-- What happened, or a hint, with its Why? button. -->
+  <div class="message">
+    <div class="words"><button id="message" type="button" aria-live="polite"></button></div>
+    <button id="btn-why" type="button" hidden>Why?</button>
+  </div>
 
   <main id="space" class="space" aria-label="The board"></main>
 
@@ -60,7 +64,7 @@
         <button type="button" data-value="false">Hide them</button>
       </div>
     </div>
-    <p class="note version">Version 2026-12-31c</p>
+    <p class="note version">Version 2026-12-31e</p>
   </template>
 
   <!-- Added to New game. -->

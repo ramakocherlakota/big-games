@@ -22,7 +22,7 @@
     "Tap one of your cups to see where its last stone would land. Tap it again, or tap the green button, to play it. " +
     "Hold your finger on any cup to hear how many stones it has, where its last stone would land, and how many stones are across from it. " +
     "Or tap the Move buttons to go through the cups you can play. " +
-    "Tap Hint for a good move and the reason for it. Then tap Why? to learn more: the idea behind it, and how it compares with another move. " +
+    "Tap Hint for a good move and the reason for it. Then tap Why?, beside the hint, to learn more: the idea behind it, and how it compares with another move. " +
     "If you look at a move of your own before you tap Hint, it's compared with that one. Tap the words above the board to hear them again. " +
     "While the stones are moving, tap the board to skip to the end. " +
     "To take a move back, or change how fast the stones move, tap Menu. " +
@@ -123,7 +123,7 @@
       if (t.swept) for (const p of [0, 1]) if (t.swept[p]) text += ` | ${who(p)} ${who.verb(p, "keep", "keeps")} the ${stones(t.swept[p])} left.`;
       return text;
     },
-    // Hint: the reason in a sentence, and the lesson behind it (coach.js) for the Why? button.
+    // Hint: the reason in a sentence, and the lesson behind it (coach.js) for the Why? button beside it.
     learn: (s, at, who, looked) => window.MancalaCoach.explain(s, at, { them: who(1 - s.turn), looked }),
     steps(s, at, settings) {
       const list = M.trace(s, at).steps;

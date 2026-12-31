@@ -394,7 +394,7 @@ the panels and speech. Each game's `engine.js` has the rules and the computer pl
 - **Shape as well as color.** In Reversi one side has solid discs, the other rings. In Mancala each
   cup shows a big number, and the other side's cups are inverted (dark numbers on solid light cups).
 - **Hints that teach** (each game's `coach.js`, for Goats and Tigers too). Hint gives a move and its main
-  reason; the button then becomes *Why?*, which explains the idea, what the move does (in Reversi, how many
+  reason; a *Why?* button beside it explains the idea, what the move does (in Reversi, how many
   moves it leaves the other side; in Mancala, what they could take next; in Goats and Tigers, the goats in
   danger and the room the tigers have), how it compares with the move you were looking at (or a tempting
   one), and a question to ask yourself next time. Near the end, Reversi and Mancala try to play the game out.
