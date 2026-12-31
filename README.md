@@ -400,7 +400,8 @@ the panels and speech. Each game's `engine.js` has the rules and the computer pl
   one), and a question to ask yourself next time. Near the end, Reversi and Mancala try to play the game out.
 - **Finding a square** (Reversi, and Goats and Tigers: `Duel.numbered`). The rows and columns are numbered along the edges (Menu to hide them), and
   the two numbers for the move you're looking at light up. Holding any square shows and says its row and
-  column, whose piece is there, and what playing there would do.
+  column, whose piece is there, and what playing there would do. In Mancala, holding a cup says how many stones it has,
+  where the last one would land and what is across from it.
 - **Slow enough to follow.** Discs land, then turn; stones drop one at a time (the speed is in the
   Menu, and a tap skips to the end).
 - Mancala's board stands on end when the device is upright, so the cups can be wide.
