@@ -18,7 +18,8 @@
     "Tap a square marked with a dot to see what it would turn over. Tap it again, or tap the green button, to play there. " +
     "You don't have to hit the square exactly: a tap beside it works too, when only one is close. " +
     "Or tap the Move buttons to go through every place you can play. " +
-    "Tap Hint for a good move. Tap the words above the board to hear them again. " +
+    "Tap Hint for a good move and the reason for it. Then tap Why? to learn more: the idea behind it, and how it compares with another move. " +
+    "If you look at a move of your own before you tap Hint, it's compared with that one. Tap the words above the board to hear them again. " +
     "To take a move back, tap Menu. " +
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend. " +
     "A tip: corners are the best squares, because a disc there can never be turned over. Be careful with the squares next to an empty corner.";
@@ -81,13 +82,8 @@
       return `${who(i)} turned over ${discs(n)}${corner(at) ? " and took a corner" : ""}.` +
         (next.passed !== null ? ` | ${who(next.passed)} can't move, so ${who(i) === "You" ? "you go" : `${who(i)} goes`} again.` : "");
     },
-    why(s, at) {
-      const n = R.flips(s.b, s.turn, at).length;
-      if (corner(at)) return "It's a corner, so it can never be turned back.";
-      const left = R.play(s, at);
-      if (!left.over && left.passed !== null) return `It turns over ${discs(n)}, and the other side can't move.`;
-      return `It turns over ${discs(n)}.`;
-    },
+    // Hint: the reason in a sentence, and the lesson behind it (coach.js) for the Why? button.
+    learn: (s, at, who, looked) => window.ReversiCoach.explain(s, at, { them: who(1 - s.turn), looked }),
     // First the new disc, then the ones it turns.
     steps(s, at) {
       const turned = R.flips(s.b, s.turn, at), b = s.b.slice();

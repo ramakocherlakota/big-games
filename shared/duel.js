@@ -14,6 +14,9 @@
      look(s, m, who)          about a move, before it's made: { text, button }
      done(s, m, next, who)    about a move, once it's made: text
      why(s, m)                why it's a good move, for Hint
+     learn(s, m, who, looked) instead of why, for a game that teaches: { short, parts: [{ title,
+                              text }] }. After a hint, the Hint button becomes Why? and shows the
+                              parts. looked: the move you were looking at before the hint, or null
      place(m)                 its name, for speech
      steps(s, m)              the states to show on the way, at most: [{ s, step, ms }]
      options(settings), about(options)   what a table for friends starts with (see friends.js)
@@ -63,6 +66,14 @@
       <p id="result-summary" class="summary"></p>
       <button id="btn-again" class="big-btn primary" type="button">New game</button>
       <button class="big-btn" data-close type="button">See the board</button>
+    </div>
+  </div>
+  <div id="panel-why" class="panel" hidden>
+    <div class="panel-body">
+      <div class="panel-head"><h2>Why this move?</h2><button class="big-btn close" data-close type="button">Close</button></div>
+      <button id="btn-why-again" class="big-btn wide speech-only" type="button">🔊 Read it to me</button>
+      <p id="why-move" class="summary"></p>
+      <div id="why-parts" class="why-parts"></div>
     </div>
   </div>
   <div id="panel-menu" class="panel" hidden>
@@ -149,6 +160,7 @@
     // With a friend (kind "friend"), also gameNo and n, the number of moves made.
     let G = null;
     let pick = null;           // the move being looked at
+    let lesson = null;         // the last hint, for a game that teaches: { s, m, short, parts }
     let shown = null;          // while a move is being shown: { s, step }
     let message = "", say = "";
     let timer = null, finish = null;
@@ -197,6 +209,7 @@
       $("btn-score").replaceChildren(scores);
       $("btn-score").setAttribute("aria-label", scoreText(s));
       renderMessage();
+      if (o.learn) $("btn-hint").lastElementChild.textContent = lessonNow() ? "Why?" : "Hint";
       $("btn-prev").disabled = $("btn-next").disabled = !list.length;
       const go = $("btn-go"), waiting = asked || friends.asked();
       go.className = "act" + (mine && pick === null ? "" : mine || (G.s.over && !waiting) ? " go" : " info");
@@ -346,15 +359,37 @@
         play(R.choose(G.s, G.level));
       }, G.past.length ? pause() : 1600);
     }
+    // The lesson is for the hint's move, while you're looking at it.
+    const lessonNow = () => !!lesson && lesson.s === G.s && lesson.m === pick && myTurn();
     function hint() {
       if (!G || shown) return;
       if (catchUp()) return;
       if (!myTurn()) { tell(friends.offline() ? "Reconnecting. One moment." : G.s.over ? "The game is over." : `It's ${who(G.s.turn)}'s turn.`); return; }
-      const m = R.choose(G.s, "hard");
+      if (lessonNow()) { showWhy(); return; }
+      // The same turn gets the same hint.
+      const again = lesson && lesson.s === G.s, looked = pick;
+      const m = again ? lesson.m : R.choose(G.s, "hard");
       pick = m;
-      tell(`Try ${o.place(m)}. ${o.why(G.s, m)}`);
+      if (o.learn) {
+        if (!again || (looked !== null && looked !== m)) lesson = Object.assign({ s: G.s, m }, o.learn(G.s, m, who, looked === m ? null : looked));
+        const text = `${looked === m ? "Yes, play" : "Try"} ${o.place(m)}. ${lesson.short}`;
+        tell(text, { say: `${text} | Tap Why? to learn more.` });
+      } else tell(`Try ${o.place(m)}. ${o.why(G.s, m)}`);
       render();
     }
+    function showWhy() {
+      const place = o.place(lesson.m);
+      $("why-move").textContent = place[0].toUpperCase() + place.slice(1);
+      $("why-parts").replaceChildren(...lesson.parts.flatMap((p) => {
+        const h = document.createElement("h3"), t = document.createElement("p");
+        h.textContent = p.title;
+        t.textContent = p.text;
+        return [h, t];
+      }));
+      openPanel("panel-why");
+      sayWhy();
+    }
+    const sayWhy = () => speak(`${o.place(lesson.m)}. | ${lesson.parts.map((p) => `${p.title}. | ${p.text}`).join(" | ")}`);
     // Back to before your last move (and the computer's answer to it).
     function takeBack() {
       closePanels();
@@ -493,6 +528,7 @@
     });
     $("btn-new").addEventListener("click", () => { if (friends.online) friends.askLeave(); else showNew(); });
     $("btn-friends").addEventListener("click", () => friends.open());
+    $("btn-why-again").addEventListener("click", sayWhy);
     $("btn-again").addEventListener("click", again);
     $("btn-start").addEventListener("click", startGame);
     $("btn-back").addEventListener("click", takeBack);
