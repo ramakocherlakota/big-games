@@ -398,6 +398,9 @@ the panels and speech. Each game's `engine.js` has the rules and the computer pl
   moves it leaves the other side; in Mancala, what they could take next; in Goats and Tigers, the goats in
   danger and the room the tigers have), how it compares with the move you were looking at (or a tempting
   one), and a question to ask yourself next time. Near the end, Reversi and Mancala try to play the game out.
+- **Finding a square** (Reversi). The rows and columns are numbered along the edges (Menu to hide them), and
+  the two numbers for the move you're looking at light up. Holding any square shows and says its row and
+  column, whose disc is there, or how many discs playing there would turn over.
 - **Slow enough to follow.** Discs land, then turn; stones drop one at a time (the speed is in the
   Menu, and a tap skips to the end).
 - Mancala's board stands on end when the device is upright, so the cups can be wide.
@@ -514,7 +517,7 @@ Low-vision design:
   hold (0.4 seconds) only shows the card and says its name.
 - **Hold anything else to read it big**: in every game, holding a button or a message for half
   a second shows its words very big and says them; letting go does nothing else
-  (`shared/hold.js`). Single letters, the squares of a board and
+  (`shared/hold.js`). Single letters, the points of the Goats and Tigers board and
   ordinary links are left out (the button back to all the games is not). `data-hold` on an element gives other words to show.
 - **On phones** the cards are laid out about four to a row instead of six, so each is much
   bigger; finished melds are drawn smaller so the loose cards stay large. If the
