@@ -69,6 +69,15 @@ for (let g = 0; g < 30; g++) {
 }
 for (const v of ["best", "good", "fair", "weak"]) assert.ok(verdicts[v] > 20, v);
 
+// After a game: the moves shown are real mistakes, the costliest first, or none.
+{
+  const J = require("../../shared/judge.js"), x = (verdict, gap, id) => ({ verdict, gap, id: id || "gives" });
+  assert.deepEqual(J.worst([x("best", 0), x("good", 10)]), { big: false, list: [] });
+  assert.deepEqual(J.worst([x("fair", 20), x("fair", 40), x("fair", 30)]).list.map((k) => k.gap), [40, 30]);
+  const w = J.worst([x("fair", 40), x("weak", 60), x("weak", 20100, "count"), x("weak", 70, "ahead"), x("weak", 90)]);
+  assert.deepEqual([w.big, w.list.map((k) => k.gap)], [true, [20100, 90, 60]]);
+}
+
 // Near the end, what it says about perfect play matches trying everything.
 const full = (s, me) => { if (s.over) { const n = R.score(s); return n[me] - n[1 - me]; } const v = R.moves(s).map((k) => full(R.play(s, k), me)); return s.turn === me ? Math.max(...v) : Math.min(...v); };
 for (let g = 0; g < 20; g++) {

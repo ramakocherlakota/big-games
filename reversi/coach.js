@@ -257,18 +257,21 @@
   const GOOD = 16, FAIR = 50;       // a move is worth 8, a corner 100 (see rate in engine.js), a disc at the end 10
 
   /* Is the move at a good one? o: { them, best: the move already suggested this turn (or null), ms }
-     Gives what explain does, and best: the best move it found; verdict: "only", "best", "good", "fair" or "weak". */
+     Gives what explain does, and best: the best move it found; verdict: "only", "best", "good", "fair" or "weak";
+     same: near the end, whether it makes no difference to who wins. */
   function judge(s, at, o) {
     const them = o.them, moves = R.moves(s), about = (x) => explain(s, at, Object.assign({ them, ms: 300 }, x));
     if (moves.length === 1) return Object.assign(about(), { verdict: "only", best: at });
     const w = weigh(s, at, o.best, o.ms || 600);
     const all = moves.map((k) => measure(s, k)), x = all.find((k) => k.at === at), m = all.find((k) => k.at === w.best);
     if (w.ends) { x.end = w.ends.own; m.end = w.ends.top; }
-    return J.verdict({
+    // same: the game is worked out to the end, and this move wins (or loses) it just as the best one does.
+    const same = !!w.ends && Math.sign(w.ends.own) === Math.sign(w.ends.top);
+    return Object.assign(J.verdict({
       at, w, good: GOOD, fair: FAIR, about, fault: () => fault(m, x, them),
       facts: (id) => facts(x, all.filter((k) => k !== x), them, id),
       better: () => `${place(m.at).replace("row", "Row")}. ${explain(s, m.at, { them, looked: at, ms: 300 }).short}`,
-    });
+    }), { same });
   }
 
   const api = { explain, judge, weigh, measure, safe, open };

@@ -23,6 +23,11 @@
      steps(s, m)              the states to show on the way, at most: [{ s, step, ms }]
      options(settings), about(options)   what a table for friends starts with (see friends.js)
      result(s, who)           more about the end: text
+     review: { gap(s, m), judge(s, m, who, later), board(space, s, m, best, settings) }
+                              for "Where did I go wrong?" after a game against the computer: a quick
+                              look at how much worse a move was than the best; a longer one, like
+                              judge above (later: the moves made after it, [{ turn, m }]); and a
+                              board in space with both moves marked
      Only where a game needs them: rules.winner(s) (0, 1 or null) if the higher score doesn't
      always win; points(s, i) and scoreText(s, who), the score in the top bar and in words;
      sides(s, who), who has what, said at the start; list(s), what the Move buttons go
@@ -68,7 +73,30 @@
       <p id="result-title" class="big-title"></p>
       <p id="result-summary" class="summary"></p>
       <button id="btn-again" class="big-btn primary" type="button">New game</button>
+      <button id="btn-review" class="big-btn" type="button">Where did I go wrong?</button>
       <button class="big-btn" data-close type="button">See the board</button>
+    </div>
+  </div>
+  <div id="panel-review" class="panel" hidden>
+    <div class="panel-body">
+      <div class="panel-head"><h2>Where did I go wrong?</h2><button id="btn-review-close" class="big-btn close" type="button">Close</button></div>
+      <p id="review-intro" class="summary"></p>
+      <div id="review-move" class="review">
+        <div class="review-left">
+          <p id="review-count" class="key"></p>
+          <div id="review-board" class="review-board"></div>
+        </div>
+        <div class="review-right">
+          <p id="review-yours" class="key"></p>
+          <p id="review-better" class="key"></p>
+          <button id="btn-review-say" class="big-btn wide speech-only" type="button">🔊 Read it to me</button>
+          <div id="review-parts" class="why-parts"></div>
+        </div>
+      </div>
+      <div id="review-steps" class="review-steps">
+        <button id="btn-review-prev" class="big-btn" type="button">◀ Back</button>
+        <button id="btn-review-next" class="big-btn" type="button">Next ▶</button>
+      </div>
     </div>
   </div>
   <div id="panel-why" class="panel" hidden>
@@ -324,6 +352,7 @@
         tell(`${text} | ${o.over}`, { quiet: true });
         render();
         timer = setTimeout(() => showResult(true), 1600);
+        lookBack();
         return;
       }
       tell(`${text} | ${turnText()}`, { quiet: !settings.autoSpeak });
@@ -414,16 +443,18 @@
       const place = o.place(lesson.m);
       $("why-move").textContent = place[0].toUpperCase() + place.slice(1);
       $("why-title").textContent = lesson.judged ? "Is it a good move?" : "Why this move?";
-      $("why-parts").replaceChildren(...lesson.parts.flatMap((p) => {
-        const h = document.createElement("h3"), t = document.createElement("p");
-        h.textContent = p.title;
-        t.textContent = p.text;
-        return [h, t];
-      }));
+      $("why-parts").replaceChildren(...written(lesson.parts));
       openPanel("panel-why");
       sayWhy();
     }
-    const sayWhy = () => speak(`${o.place(lesson.m)}. | ${lesson.parts.map((p) => `${p.title}. | ${p.text}`).join(" | ")}`);
+    const written = (parts) => parts.flatMap((p) => {
+      const h = document.createElement("h3"), t = document.createElement("p");
+      h.textContent = p.title;
+      t.textContent = p.text;
+      return [h, t];
+    });
+    const spoken = (parts) => parts.map((p) => `${p.title}. | ${p.text}`).join(" | ");
+    const sayWhy = () => speak(`${o.place(lesson.m)}. | ${spoken(lesson.parts)}`);
     // Back to before your last move (and the computer's answer to it).
     function takeBack() {
       closePanels();
@@ -461,9 +492,84 @@
       $("result-title").textContent = resultTitle();
       $("result-summary").textContent = text;
       $("btn-again").hidden = asked || friends.asked();
+      $("btn-review").hidden = !canReview();
+      lookBack();
       openPanel("panel-result");
       if (aloud) speak(`${resultTitle()} | ${text}`);
     }
+
+    /* ---------- Where did I go wrong? ---------- */
+    let review = null;         // of the game that ended at state s: { s, mine: your moves, done, big, list, at }
+    const canReview = () => !!o.review && G.s.over && kind(1) === "computer";
+    // Look back over the game, a move at a time, so that taps still work meanwhile.
+    function lookBack() {
+      if (!canReview() || (review && review.s === G.s)) return;
+      const past = G.past.concat({ last: G.last }), x = review = { s: G.s, done: false, at: 0 };
+      x.mine = G.past.map((p, i) => ({ s: p.s, m: past[i + 1].last, i })).filter((p) => kind(p.s.turn) === "human");
+      x.mine.forEach((p, i) => { p.n = i + 1; });
+      const later = (p) => G.past.slice(p.i + 1, p.i + 5).map((k, j) => ({ turn: k.s.turn, m: past[p.i + j + 2].last }));
+      // First a quick look at each, then a longer one at those that seem to have cost the most.
+      const jobs = x.mine.map((p) => () => { p.gap = o.review.gap(p.s, p.m); });
+      let second = false;
+      const next = () => {
+        if (!G || review !== x || G.s !== x.s) { if (review === x) review = null; return; }
+        if (!jobs.length && !second) {
+          second = true;
+          x.judged = [];
+          for (const p of x.mine.filter((k) => k.gap > 0).sort((a, b) => b.gap - a.gap).slice(0, 6)) jobs.push(() => x.judged.push(Object.assign({ p }, o.review.judge(p.s, p.m, who, later(p)))));
+        }
+        if (!jobs.length) {
+          Object.assign(x, root.Judge.worst(x.judged), { done: true });
+          if (!$("panel-review").hidden) drawReview(true);
+          return;
+        }
+        jobs.shift()();
+        setTimeout(next, 30);
+      };
+      setTimeout(next, 30);
+    }
+    function showReview() {
+      if (!canReview()) return;
+      lookBack();
+      openPanel("panel-review");
+      drawReview(true);
+    }
+    function reviewIntro() {
+      const n = review.list.length;
+      if (!n) return "You played well. The computer looked at every move you made, and found nothing it would clearly have done better.";
+      if (!review.big) return `You played well: no big mistakes. ${n === 1 ? "This move" : "These two moves"} could have been a bit better.`;
+      return n === 1 ? "One move cost you the most." : `These ${n === 2 ? "two" : "three"} moves cost you the most. The worst one is first.`;
+    }
+    function drawReview(aloud) {
+      const x = review.done ? review.list[review.at] : null, n = x ? review.list.length : 0;
+      $("review-intro").textContent = review.done ? reviewIntro() : "Looking back over your game. This takes a few seconds.";
+      // The words "Mistake 1 of 3" say enough, and leave more room for the board.
+      $("review-intro").hidden = !!x && (review.big || review.at > 0);
+      $("review-move").hidden = !x;
+      $("review-steps").hidden = n < 2;
+      if (x) {
+        $("review-count").textContent = `${review.big ? "Mistake" : "Move"} ${review.at + 1} of ${n}: your move ${x.p.n}`;
+        $("review-board").replaceChildren();
+        o.review.board($("review-board"), x.p.s, x.p.m, x.best, settings);
+        $("review-yours").textContent = `✗ You played ${o.place(x.p.m)}`;
+        $("review-better").textContent = `✓ Better: ${o.place(x.best)}`;
+        $("review-parts").replaceChildren(...written(x.parts));
+        $("btn-review-prev").disabled = !review.at;
+        $("btn-review-next").disabled = review.at === n - 1;
+      }
+      $("panel-review").scrollTop = 0;
+      if (aloud) sayReview();
+    }
+    function sayReview() {
+      const x = review.done ? review.list[review.at] : null, intro = review.done ? reviewIntro() : $("review-intro").textContent;
+      speak([review.at ? "" : intro, x ? `${$("review-count").textContent}. | You played ${o.place(x.p.m)}. | ${spoken(x.parts)}` : ""].filter(Boolean).join(" | "));
+    }
+    function stepReview(d) {
+      if (!review || !review.done || !review.list[review.at + d]) return;
+      review.at += d;
+      drawReview(true);
+    }
+
     function showNew() {
       openPanel("panel-new");
       fillNames();
@@ -565,6 +671,11 @@
     $("btn-why").addEventListener("click", () => { if (lessonNow()) showWhy(); });
     $("message").parentElement.addEventListener("scroll", moreWords);
     $("btn-why-again").addEventListener("click", sayWhy);
+    $("btn-review").addEventListener("click", showReview);
+    $("btn-review-say").addEventListener("click", sayReview);
+    $("btn-review-prev").addEventListener("click", () => stepReview(-1));
+    $("btn-review-next").addEventListener("click", () => stepReview(1));
+    $("btn-review-close").addEventListener("click", () => { stopSpeech(); closePanels(); showResult(false); });
     $("btn-again").addEventListener("click", again);
     $("btn-start").addEventListener("click", startGame);
     $("btn-back").addEventListener("click", takeBack);
