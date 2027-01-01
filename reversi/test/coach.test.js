@@ -75,6 +75,11 @@ for (const v of ["best", "good", "fair", "weak"]) assert.ok(verdicts[v] > 20, v)
   assert.deepEqual(J.worst([x("best", 0), x("good", 10)]), { big: false, list: [] });
   assert.deepEqual(J.worst([x("fair", 20), x("fair", 40), x("fair", 30)]).list.map((k) => k.gap), [40, 30]);
   const w = J.worst([x("fair", 40), x("weak", 60), x("weak", 20100, "count"), x("weak", 70, "ahead"), x("weak", 90)]);
+  const h = (same, gap) => J.inHindsight({ verdict: "weak", same, gap, id: "moves", parts: [{ title: "A", text: "a." }, { title: "What this move does", text: "b." }] }, { small: ["moves"], over: 100, next: "c." });
+  assert.equal(h(true, 60).verdict, "fair");
+  assert.equal(h(false, 60).verdict, "weak");
+  assert.deepEqual(h(false, 60).parts.map((p) => p.text), ["a.", "c."]);
+  assert.match(h(false, 200).parts[0].text, /isn't all/);
   assert.deepEqual([w.big, w.list.map((k) => k.gap)], [true, [20100, 90, 60]]);
 }
 

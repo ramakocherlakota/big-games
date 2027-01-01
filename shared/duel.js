@@ -23,10 +23,10 @@
      steps(s, m)              the states to show on the way, at most: [{ s, step, ms }]
      options(settings), about(options)   what a table for friends starts with (see friends.js)
      result(s, who)           more about the end: text
-     review: { gap(s, m), judge(s, m, who, later), board(space, s, m, best, settings) }
+     review: { gap(s, m, ms), judge(s, m, who, later), board(space, s, m, best, settings) }
                               for "Where did I go wrong?" after a game against the computer: a quick
                               look at how much worse a move was than the best; a longer one, like
-                              judge above (later: the moves made after it, [{ turn, m }]); and a
+                              judge above (later: the moves made after it, [{ s, m }]); and a
                               board in space with both moves marked
      Only where a game needs them: rules.winner(s) (0, 1 or null) if the higher score doesn't
      always win; points(s, i) and scoreText(s, who), the score in the top bar and in words;
@@ -507,9 +507,9 @@
       const past = G.past.concat({ last: G.last }), x = review = { s: G.s, done: false, at: 0 };
       x.mine = G.past.map((p, i) => ({ s: p.s, m: past[i + 1].last, i })).filter((p) => kind(p.s.turn) === "human");
       x.mine.forEach((p, i) => { p.n = i + 1; });
-      const later = (p) => G.past.slice(p.i + 1, p.i + 5).map((k, j) => ({ turn: k.s.turn, m: past[p.i + j + 2].last }));
+      const later = (p) => G.past.slice(p.i + 1, p.i + 5).map((k, j) => ({ s: k.s, m: past[p.i + j + 2].last }));
       // First a quick look at each, then a longer one at those that seem to have cost the most.
-      const jobs = x.mine.map((p) => () => { p.gap = o.review.gap(p.s, p.m); });
+      const ms = Math.min(250, 9000 / x.mine.length), jobs = x.mine.map((p) => () => { p.gap = o.review.gap(p.s, p.m, ms); });
       let second = false;
       const next = () => {
         if (!G || review !== x || G.s !== x.s) { if (review === x) review = null; return; }
@@ -536,8 +536,9 @@
     }
     function reviewIntro() {
       const n = review.list.length;
-      if (!n) return "You played well. The computer looked at every move you made, and found nothing it would clearly have done better.";
-      if (!review.big) return `You played well: no big mistakes. ${n === 1 ? "This move" : "These two moves"} could have been a bit better.`;
+      const well = winner(G.s) === 0 ? "You played well: no big mistakes." : "No big mistakes stood out.";
+      if (!n) return `${well} The computer looked at every move you made, and found nothing it would clearly have done better.`;
+      if (!review.big) return `${well} ${n === 1 ? "This move" : "These two moves"} could have been a bit better.`;
       return n === 1 ? "One move cost you the most." : `These ${n === 2 ? "two" : "three"} moves cost you the most. The worst one is first.`;
     }
     function drawReview(aloud) {

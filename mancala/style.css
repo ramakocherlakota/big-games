@@ -1,7 +1,7 @@
 /* Mancala: the board. A big number in every cup, with the stones as dots beside it. The
    layout around it is in ../shared/duel.css. */
 .board { width: 100%; height: 100%; max-width: 760px; display: grid; gap: 6px; grid-template-columns: 1fr 1fr; grid-template-rows: 1.05fr repeat(6, 1fr) 1.05fr; }
-.board button {
+.board button, .board :where(.cell) {
   position: relative; min-width: 0; min-height: 0; padding: 0 6px; overflow: hidden;
   display: flex; align-items: center; justify-content: center; gap: 6%;
   background: var(--key-bg); border: 4px solid var(--soft-line); border-radius: 999px; line-height: 1;
@@ -41,7 +41,7 @@
 
 @media (orientation: landscape) and (min-width: 600px) {
   .board { max-width: none; max-height: 560px; grid-template-columns: 1.1fr repeat(6, 1fr) 1.1fr; grid-template-rows: 1fr 1fr; }
-  .board button { flex-direction: column; border-radius: 28px; gap: 5%; padding: 4px; }
+  .board button, .board :where(.cell) { flex-direction: column; border-radius: 28px; gap: 5%; padding: 4px; }
   .board .store { flex-direction: column-reverse; }
   .board .n { font-size: min(8.4vw, 17vh, 120px); }
   .board .store .n { font-size: min(8.4vw, 24vh, 120px); }
@@ -59,4 +59,18 @@
   .message { grid-row: 3; grid-column: 1; margin: 0 0 6px 8px; height: 60px; }
   .actions { grid-row: 3; grid-column: 2; padding: 0 8px 6px; }
   .dots { display: none; }
+}
+/* Looking back: the cup you played, and the better one. The board is as wide as it can be, above the words. */
+.board .wrong { background: var(--warn); border-color: var(--warn); color: var(--bg); }
+.board .right { background: var(--good); border-color: var(--good); color: var(--on-good); }
+.wrong::before, .right::before { content: "✗"; font-size: clamp(30px, 6vw, 60px); font-weight: 700; }
+.right::before { content: "✓"; }
+.review-board .board .n { font-size: min(4.6vh, 13vw, 64px); }
+.review-board .whose { text-align: center; }
+@media (orientation: landscape) and (min-width: 600px) {
+  .review { flex-direction: column; align-items: stretch; gap: 14px; }
+  .review-left { position: static; flex: none; }
+  .review-board { aspect-ratio: auto; height: clamp(220px, 42vh, 360px); max-height: none; }
+  .review-board .board .n, .review-board .board .store .n { font-size: min(7vw, 15vh, 84px); }
+  .wrong::before, .right::before { font-size: clamp(26px, 6vh, 48px); }
 }

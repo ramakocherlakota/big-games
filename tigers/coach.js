@@ -217,25 +217,34 @@
   }
   const GOOD = 20, FAIR = 150;       // a goat taken is worth 1000, a tiger trapped 130, a tiger's move 7 (see rate in engine.js)
 
+  function weigh(s, at, best, ms) {
+    const w = J.weigh({ moves: T.moves(s), at, best, ms, from: 2, to: 24, value: (k, d, low, stop) => T.value(s, k, d, low, stop) });
+    // Looking ahead, winning now or later (or losing) is nearly the same. To a player it isn't.
+    const x = T.play(s, at), m = T.play(s, w.best), wins = (n) => n.over && n.winner === s.turn;
+    const fifth = (n) => s.turn === s.goats && s.taken === T.TO_WIN - 1 && T.inDanger(n.b).length > 0;
+    if (wins(m) && !wins(x)) w.gap = Math.max(w.gap, GOOD + 1);
+    if (fifth(x) && !fifth(m)) w.gap = Math.max(w.gap, FAIR + 1);
+    return w;
+  }
+
   /* Is the move at a good one? o: { best: the move already suggested this turn (or null), ms }
-     Gives what explain does, and best: the best move it found; verdict: "only", "best", "good", "fair" or "weak". */
+     Gives what explain does, and best: the best move it found; verdict: "only", "best", "good", "fair" or "weak";
+     same: whether it makes no difference to who wins, as far as it can see. */
   function judge(s, at, o) {
     const moves = T.moves(s), about = (x) => explain(s, at, x || {});
     if (moves.length === 1) return Object.assign(about(), { verdict: "only", best: at });
-    const w = J.weigh({ moves, at, best: o.best, ms: o.ms || 700, from: 2, to: 24, value: (k, d, low, stop) => T.value(s, k, d, low, stop) });
+    const w = weigh(s, at, o.best, o.ms || 700);
     const all = moves.map((k) => measure(s, k)), x = all.find((k) => k.m === at), m = all.find((k) => k.m === w.best);
     const before = { danger: T.inDanger(s.b).length };
-    // Looking ahead, winning now or later (or losing) is nearly the same. To a player it isn't.
-    const wins = (k) => k.next.over && k.next.winner === s.turn, fifth = (k) => s.turn === s.goats && s.taken === T.TO_WIN - 1 && k.danger > 0;
-    if (wins(m) && !wins(x)) w.gap = Math.max(w.gap, GOOD + 1);
-    if (fifth(x) && !fifth(m)) w.gap = Math.max(w.gap, FAIR + 1);
-    return J.verdict({
+    // same: looking ahead, this move wins (or loses) the game just as the best one does.
+    const same = Math.min(Math.abs(w.own), Math.abs(w.top)) > 50000 && Math.sign(w.own) === Math.sign(w.top);
+    return Object.assign(J.verdict({
       at, w, good: GOOD, fair: FAIR, about, fault: () => fault(s, m, x, before),
       facts: () => facts(s, x, all.filter((k) => k !== x)),
       better: () => `${place(m.m).replace("row", "Row")}. ${explain(s, m.m, { looked: at }).short}`,
-    });
+    }), { same });
   }
 
-  const api = { explain, judge };
+  const api = { explain, judge, weigh };
   if (typeof module !== "undefined") module.exports = api; else root.TigersCoach = api;
 })(this);
