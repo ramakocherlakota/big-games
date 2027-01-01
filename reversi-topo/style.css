@@ -1,0 +1,31 @@
+/* Reversi on joined boards: what differs from ../reversi/style.css. */
+.extras { display: flex; flex-direction: column; gap: 22px; }
+/* Only the words about the shape that's chosen. */
+.note[class*="for-"] { display: none; }
+.choices:has([data-value="cylinder"][aria-pressed="true"]) ~ .for-cylinder,
+.choices:has([data-value="torus"][aria-pressed="true"]) ~ .for-torus,
+.choices:has([data-value="klein"][aria-pressed="true"]) ~ .for-klein { display: block; }
+
+/* No playing with a friend on another device: the server only knows the ordinary board. */
+#btn-friends, [data-setting="opponent"] [data-value="friend"] { display: none; }
+
+/* Arrow, row numbers, board, arrow; and the same from top to bottom. */
+.wrapped { --b: 300px; --g: 0px; --aw: 0px; --ah: 0px; --n: 8; flex: none; display: grid; grid-template: var(--ah) var(--g) var(--b) auto var(--ah) / var(--aw) var(--g) var(--b) var(--aw); }
+.wrapped .board { grid-area: 3 / 3; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr); }
+/* The discs are drawn for an 8 x 8 board of width --b. */
+.wrapped .sq { --b: var(--b8); }
+.wrapped .nums.rows { grid-area: 3 / 2; }
+.wrapped .nums.cols { grid-area: 2 / 3; }
+.wrapped .nums.below { grid-area: 4 / 3; height: var(--g); padding: 3px 2px 0; }
+.nums.below[hidden] { display: none; }
+.push { min-width: 0; min-height: 0; margin: 0; padding: 0; border: 3px solid var(--line); border-radius: 10px; background: var(--key-bg); color: var(--fg); font-size: 26px; line-height: 1; display: flex; align-items: center; justify-content: center; }
+.push[hidden] { display: none; }
+.push:active { background: var(--fg); color: var(--bg); }
+.push.left { grid-area: 3 / 1; margin-right: 5px; }
+.push.right { grid-area: 3 / 4; margin-left: 5px; }
+.push.up { grid-area: 1 / 3; margin-bottom: 5px; }
+.push.down { grid-area: 5 / 3; margin-top: 5px; }
+/* Where the joined sides of the board meet, once it has been pushed. */
+.sq.seam-x::before, .sq.seam-y::after { content: ""; position: absolute; z-index: 1; background: var(--warn); pointer-events: none; }
+.sq.seam-x::before { left: -4px; top: -2px; bottom: -2px; width: 6px; }
+.sq.seam-y::after { top: -4px; left: -2px; right: -2px; height: 6px; }
