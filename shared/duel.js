@@ -26,7 +26,8 @@
      Only where a game needs them: rules.winner(s) (0, 1 or null) if the higher score doesn't
      always win; points(s, i) and scoreText(s, who), the score in the top bar and in words;
      sides(s, who), who has what, said at the start; list(s), what the Move buttons go
-     through; choose can also be a function of s
+     through; choose can also be a function of s, and then cleared(s) says what to do
+     when a move you were looking at has been tapped again, which clears it
      who(i): "You", "Rose" or a name; who.verb(i, "play", "plays") */
 (function (root) {
   "use strict";
@@ -244,7 +245,6 @@
 
     /* ---------- Choosing and playing ---------- */
     function look(m) {
-      if (pick === m) { play(m); return; }
       pick = m;
       const about = o.look(G.s, m, who);
       tell(about.text, { quiet: !settings.speakCards, say: `${o.place(m)}. | ${about.text}` });
@@ -259,6 +259,11 @@
       if (m === null || m === undefined) {
         pick = null;
         tell(o.no(G.s, place, who), { quiet: !settings.speakCards });
+        render();
+      } else if (m === pick) {
+        // Tapped again: stop looking at it. Only the green button plays.
+        pick = null;
+        tell(`Cleared. ${o.cleared ? o.cleared(G.s) : `${o.choose}.`}`, { quiet: !settings.speakCards });
         render();
       } else look(m);
     }

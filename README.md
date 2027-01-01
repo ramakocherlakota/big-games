@@ -389,8 +389,8 @@ the computer (Easy, Medium, Very hard), two people sharing the screen or on thei
 the panels and speech. Each game's `engine.js` has the rules and the computer player, and its
 `app.js` the board and the words.
 
-- **Look, then play.** Tapping a move only shows what it would do; tapping again, or the green
-  button, plays it. The *Move* buttons go through every move, so nothing small has to be hit.
+- **Look, then play.** Tapping a move only shows what it would do. The green button plays it;
+  tapping it again clears it. The *Move* buttons go through every move, so nothing small has to be hit.
 - **Shape as well as color.** In Reversi one side has solid discs, the other rings. In Mancala each
   cup shows a big number, and the other side's cups are inverted (dark numbers on solid light cups).
 - **Hints that teach** (each game's `coach.js`, for Goats and Tigers too). Hint gives a move and its main

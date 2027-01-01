@@ -18,7 +18,7 @@
     "Or it jumps over a goat beside it, in a straight line, to an empty point just behind the goat. That takes the goat off the board. A tiger takes one goat at a time, and never has to. " +
     "The tigers win when they have taken 5 goats. The goats win when no tiger can move. " +
     "Goats are rings with a G. Tigers are solid squares with a T. " +
-    "To put a goat down, tap a point. To move, tap a goat or tiger of yours, then tap one of the dots. You see what the move does. Tap it again, or tap the green button, to play it. " +
+    "To put a goat down, tap a point. To move, tap a goat or tiger of yours, then tap one of the dots. You see what the move does. Tap the green button to play it, or tap the same point again to clear it. " +
     "The rows are numbered down the side, from the top, and the columns along the top, from the left. " +
     "Hold your finger on any point to hear its row and column, what is there, and what you can do there. " +
     "Or tap the Move buttons to go through every move you can make. " +
@@ -151,6 +151,7 @@
     about: (x) => (x.side === "goats" ? "Whoever started the table has the goats." : x.side === "tigers" ? "Whoever started the table has the tigers." : "You take turns having the goats."),
     levels: { easy: "Rose makes mistakes.", medium: "Rose thinks a little ahead.", hard: "Rose plans well ahead." },
     choose: (s) => (putting(s) ? `Tap a dot · ${s.hand} left` : holding(s) !== null ? "Tap a dot" : `Tap a ${NAMES[mine(s)]}`),
+    cleared: (s) => (putting(s) ? "Tap a dot." : holding(s) !== null ? `Tap a dot, or another ${NAMES[mine(s)]}.` : `Tap a ${NAMES[mine(s)]}.`),
     over: "The game is over.",
     sides: (s, who) => `${has(who, s.goats)} the goats, and ${has(who, 1 - s.goats).replace("You", "you")} the tigers.`,
     first: () => "Tap a point to put a goat there.",
