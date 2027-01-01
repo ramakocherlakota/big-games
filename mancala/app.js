@@ -26,6 +26,7 @@
     "When you're looking at a cup of your own choice, the Hint button changes to Good? Tap it to hear whether it's a good move, and why. Tap the words above the board to hear them again. " +
     "While the stones are moving, tap the board to skip to the end. " +
     "After a game against the computer, tap Where did I go wrong? to see the moves that cost you the most, and what would have been better. " +
+    "To play with no help, as on a real board, tap Menu, then No help, like a real board. " +
     "To take a move back, or change how fast the stones move, tap Menu. " +
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend.";
 
@@ -55,21 +56,21 @@
       const half = Math.floor(s.b.reduce((k, x) => k + x, 0) / 2);
       return [`${name(side)} store`, stones(n), n > half ? "More than half of them all" : `${half + 1} wins`].join("\n");
     }
-    const lines = [`${name(side)} ${place(at)}`, n ? stones(n) : "Empty"];
-    if (v.moves.includes(at)) {
+    const lines = [`${name(side)} ${place(at)}`, n ? stones(n) : "Empty"], bare = v.settings.real;
+    if (!bare && v.moves.includes(at)) {
       const t = M.trace(s, at), last = n === 1 ? "It" : "The last one";
       const own = whose(s.turn).replace("Your", "your");
       lines.push(t.end === M.store(s.turn) ? `${last} lands in ${own} store${t.next.over ? "" : ": go again"}`
         : t.captured ? `${last} lands in ${own} ${place(t.end)} and takes ${t.captured}`
         : `${last} lands in ${(t.end > 6 ? 1 : 0) === s.turn ? own : whose(1 - s.turn)} ${place(t.end)}`);
     }
-    lines.push(`Across from it: ${s.b[M.across(at)] || "none"}`);
+    if (!bare) lines.push(`Across from it: ${s.b[M.across(at)] || "none"}`);
     if (at === v.last) lines.push("The last cup played");
     return lines.join("\n");
   }
   function draw(v) {
     const can = new Set(v.moves);
-    const plan = v.pick === null ? null : M.trace(v.s, v.pick);
+    const plan = v.pick === null || v.settings.real ? null : M.trace(v.s, v.pick);
     board.classList.toggle("p1-turn", v.s.turn === 1);
     for (let at = 0; at < 14; at++) {
       const b = cells[at], n = v.s.b[at], side = at > 6 ? 1 : 0;
@@ -118,6 +119,11 @@
     prefix: "mancala.v1.", title: "Mancala", help: HELP, rules: M, build,
     draw(v) { if (duel) draw(v); }, place,       // (drawn below, once duel is set)
     defaults: { pace: 500, stones: 4 },
+    bare: {
+      note: "No help means no hints, and nothing about where the last stone would land or what it would take. You still see how many stones are in each cup.",
+      moves: true,
+      look: (s, at) => ({ text: `${stones(s.b[at])}.`, button: "Play this cup" }),
+    },
     options: (settings) => ({ stones: settings.stones }),
     about: (x) => `${x.stones} stones in each cup.`,
     levels: { easy: "Rose often just picks a cup.", medium: "Rose thinks a little way ahead.", hard: "Rose plans well ahead." },

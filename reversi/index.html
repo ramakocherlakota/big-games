@@ -43,11 +43,18 @@
 
   <!-- Added to the Menu, which is in ../shared/duel.js with the other panels. -->
   <template id="menu-extra">
-    <div class="setting">
+    <div class="setting" data-help>
       <h3>Dots where I can play</h3>
       <div class="choices" data-setting="dots">
         <button type="button" data-value="true">Show them</button>
         <button type="button" data-value="false">Hide them</button>
+      </div>
+    </div>
+    <div class="setting" data-help>
+      <h3>When I tap a dot, where could they play next?</h3>
+      <div class="choices" data-setting="replies">
+        <button type="button" data-value="true">Show hollow dots</button>
+        <button type="button" data-value="false">Don't show them</button>
       </div>
     </div>
     <div class="setting">
@@ -57,7 +64,7 @@
         <button type="button" data-value="false">Hide them</button>
       </div>
     </div>
-    <p class="note version">Version 2027-01-01d</p>
+    <p class="note version">Version 2027-01-01e</p>
   </template>
 
   <script src="../shared/cards.js"></script>

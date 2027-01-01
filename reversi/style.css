@@ -14,6 +14,9 @@
 /* The square you're looking at, and the discs it would turn. */
 .pick { background: var(--good); }
 .pick span { box-shadow: 0 0 0 calc(var(--b) * 0.006) #000; }
+/* Where the other side could play after that. */
+.reply::before { content: ""; position: absolute; left: 26%; top: 26%; width: 48%; height: 48%; box-sizing: border-box; border-radius: 50%; border: calc(var(--b) * 0.008) solid var(--p1); }
+.reply.r0::before { border-color: var(--fg); }
 /* The last move. */
 .last { box-shadow: inset 0 0 0 calc(var(--b) * 0.009) var(--fg); }
 .last.p0 span { width: 72%; height: 72%; }
