@@ -19,7 +19,7 @@
     "If the last stone lands in an empty cup of yours, and there are stones in the cup across from it, you take them all, and your last stone too. " +
     "When all six cups on one side are empty, the game is over. The other player keeps the stones still on their side. " +
     "Whoever has more stones in their store wins. " +
-    "Tap one of your cups to see where its last stone would land. Tap it again, or tap the green button, to play it. " +
+    "Tap one of your cups to see where its last stone would land. Tap the green button to play it, or tap the cup again to clear it. " +
     "Hold your finger on any cup to hear how many stones it has, where its last stone would land, and how many stones are across from it. " +
     "Or tap the Move buttons to go through the cups you can play. " +
     "Tap Hint for a good move and the reason for it. Then tap Why?, beside the hint, to learn more: the idea behind it, and how it compares with another move. " +
