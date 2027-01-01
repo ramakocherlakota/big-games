@@ -236,6 +236,7 @@
       go.setAttribute("aria-disabled", String(mine && pick === null));
       go.textContent = shown ? "Skip" : G.s.over ? (waiting ? friends.waiting() : "New game") : !mine ? (friends.offline() ? "Reconnecting…" : sending ? "Sending…" : friends.online ? friends.waiting() : `${who(G.s.turn)} is thinking…`) : pick === null ? (typeof o.choose === "function" ? o.choose(G.s) : o.choose) : o.look(G.s, pick, who).button;
       fit(go);
+      if ($("btn-clear")) $("btn-clear").hidden = !mine || pick === null;
       $("btn-prev").hidden = $("btn-next").hidden = G.s.over && !shown;
     }
     const scoreText = (s) => { const n = R.score(s); return o.scoreText ? o.scoreText(s, who) : `${who(0)} ${n[0]}, ${who(1)} ${n[1]}.`; };
@@ -261,6 +262,13 @@
         tell(o.no(G.s, place, who), { quiet: !settings.speakCards });
         render();
       } else look(m);
+    }
+    // Stop looking at a move (a game with a Clear button).
+    function clear() {
+      if (!myTurn() || catchUp()) return;
+      pick = null;
+      tell(`Cleared. ${turnText()}`, { quiet: !settings.speakCards });
+      render();
     }
     function step(d) {
       if (!myTurn() || catchUp()) return;
@@ -543,6 +551,7 @@
     $("btn-hint").addEventListener("click", hint);
     $("btn-prev").addEventListener("click", () => step(-1));
     $("btn-next").addEventListener("click", () => step(1));
+    if ($("btn-clear")) $("btn-clear").addEventListener("click", clear);
     $("btn-go").addEventListener("click", () => {
       if (shown) hurry();
       else if (G && G.s.over) { if (!(asked || friends.asked())) again(); }

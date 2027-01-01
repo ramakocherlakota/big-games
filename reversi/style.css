@@ -22,6 +22,10 @@
 .turned { background: var(--dim); }
 :root[data-theme="light"] .pick span { box-shadow: 0 0 0 calc(var(--b) * 0.006) #fff; }
 
+/* Clear: only while you're looking at a move. */
+#btn-clear { flex: 0 0 19%; }
+@media (max-width: 600px) { .act.step { flex-basis: 22%; } }
+
 @media (orientation: landscape) and (min-width: 600px) {
   body { grid-template-columns: minmax(0, 1fr) minmax(290px, 34%); grid-template-rows: auto minmax(0, 1fr) auto; }
   .space { grid-column: 1; grid-row: 1 / -1; }
@@ -31,7 +35,10 @@
   .topbar .bar-btn:not(.home-btn, .score-btn) { flex: 1 1 40%; }
   .message { grid-row: 2; margin: 8px 8px 0; height: auto; font-size: clamp(26px, 3.4vw, 44px); }
   .actions { grid-row: 3; flex-wrap: wrap; padding: 8px; }
-  .act.step { flex: 1 1 40%; }
+  .act.step { flex: 1 1 27%; }
+  .act.step, #btn-clear { font-size: clamp(20px, 2.4vw, 30px); padding: 6px 2px; white-space: nowrap; }
+  #btn-clear { flex: 1 1 24%; order: 1; }
+  #btn-next { order: 2; }
   #btn-go { flex: 1 1 100%; order: -1; }
 }
 @media (orientation: landscape) and (min-width: 600px) and (max-height: 500px) {

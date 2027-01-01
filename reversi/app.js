@@ -15,7 +15,7 @@
     "Every disc you trap turns over and becomes yours. " +
     "A move has to turn over at least one disc. If you can't make one, you miss that turn. " +
     "When neither player can move, whoever has more discs wins. " +
-    "Tap a square marked with a dot to see what it would turn over. Tap it again, or tap the green button, to play there. " +
+    "Tap a square marked with a dot to see what it would turn over. Tap it again, or tap the green button, to play there. Or tap Clear if you've changed your mind. " +
     "You don't have to hit the square exactly: a tap beside it works too, when only one is close. " +
     "The rows are numbered down the side, from the top, and the columns along the top, from the left. " +
     "Hold your finger on any square to hear its row and column, whose disc is there, or how many discs you would turn over by playing there. " +

@@ -34,10 +34,12 @@
 
   <main id="space" class="space" aria-label="The board"></main>
 
-  <!-- ◀ and ▶ go through the moves you can make; the middle button plays the one shown. -->
+  <!-- ◀ and ▶ go through the moves you can make; the middle button plays the one shown,
+       and Clear goes back to having none. -->
   <nav class="actions">
     <button id="btn-prev" class="act step" type="button" aria-label="Previous move">◀ Move</button>
     <button id="btn-go" class="act" type="button"></button>
+    <button id="btn-clear" class="act" type="button" data-hold="Clear: don't play there" hidden>Clear</button>
     <button id="btn-next" class="act step" type="button" aria-label="Next move">Move ▶</button>
   </nav>
 
@@ -57,7 +59,7 @@
         <button type="button" data-value="false">Hide them</button>
       </div>
     </div>
-    <p class="note version">Version 2026-12-31g</p>
+    <p class="note version">Version 2027-01-01</p>
   </template>
 
   <script src="../shared/cards.js"></script>
