@@ -16,6 +16,7 @@
     "A move has to turn over at least one disc. If you can't make one, you miss that turn. " +
     "When neither player can move, whoever has more discs wins. " +
     "Tap a square marked with a dot to see what it would turn over. Tap the green button to play there, or tap the square again to clear it. " +
+    "The small hollow dots show where the other player could go next if you did. You can turn them off in the Menu. " +
     "You don't have to hit the square exactly: a tap beside it works too, when only one is close. " +
     "The rows are numbered down the side, from the top, and the columns along the top, from the left. " +
     "Hold your finger on any square to hear its row and column, whose disc is there, or how many discs you would turn over by playing there. " +
@@ -23,6 +24,7 @@
     "Tap Hint for a good move and the reason for it. Then tap Why?, beside the hint, to learn more: the idea behind it, and how it compares with another move. " +
     "When you've tapped a square of your own, the Hint button changes to Good? Tap it to hear whether that square is a good move, and why. Tap the words above the board to hear them again. " +
     "After a game against the computer, tap Where did I go wrong? to see the moves that cost you the most, and what would have been better. " +
+    "To play with no help at all, as on a real board, tap Menu, then No help, like a real board. " +
     "To take a move back, tap Menu. " +
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend. " +
     "A tip: corners are the best squares, because a disc there can never be turned over. Be careful with the squares next to an empty corner.";
@@ -42,29 +44,37 @@
     edges = window.Duel.numbered(space, board, 8);
   }
   // What holding a square shows and says.
-  function describe(v, at, can) {
+  function describe(v, at, can, reply) {
     const d = v.s.b[at], p = duel && duel.game && duel.game.players;
     const lines = [`Row ${(at >> 3) + 1}`, `Column ${(at % 8) + 1}`];
     if (d) lines.push(!p ? NAMES[d] : p[1].kind !== "human" && d === 1 ? "Your disc" : `${p[d - 1].name}'s disc`);
+    else if (v.settings.real) lines.push("Empty");
     else if (can) lines.push("You can play here", `Turns over ${discs(R.flips(v.s.b, v.s.turn, at).length)}`);
     else lines.push(v.moves.length ? "Empty. You can't play here" : "Empty");
+    if (reply) lines.push("They could play here next");
     if (corner(at)) lines.push("A corner");
     if (d && at === v.last) lines.push("The last move");
     return lines.join("\n");
+  }
+  // Where the other side could play after a move: none if they'd miss their turn.
+  function answers(s, at) {
+    const n = R.play(s, at);
+    return n.over || n.turn === s.turn ? [] : R.moves(n);
   }
   function draw(v) {
     // The numbers of the square you're looking at, or of the move being shown, stand out.
     edges.show(v.settings.numbers);
     edges.mark(v.step ? v.step.at : v.pick);
-    const can = new Set(v.moves), turns = new Set(v.pick === null ? [] : R.flips(v.s.b, v.s.turn, v.pick));
+    const bare = v.settings.real, can = new Set(bare ? [] : v.moves), turns = new Set(v.pick === null || bare ? [] : R.flips(v.s.b, v.s.turn, v.pick));
+    const replies = new Set(v.pick === null || bare || !v.settings.replies ? [] : answers(v.s, v.pick));
     const mark = v.step ? new Set(v.step.turned) : new Set();
     board.classList.toggle("nodots", !v.settings.dots);
     for (let at = 0; at < 64; at++) {
       const d = v.s.b[at], b = squares[at];
       b.className = "sq" + (d ? ` p${d - 1}` : at === v.pick ? ` p${v.s.turn} pick` : can.has(at) ? " can" : "") +
-        (turns.has(at) ? " turns" : "") + (mark.has(at) ? " turned" : "") + (at === v.last || (v.step && at === v.step.at) ? " last" : "");
-      b.dataset.hold = describe(v, at, can.has(at));
-      b.setAttribute("aria-label", `${place(at)}, ${NAMES[d]}${can.has(at) ? ", you can play here" : ""}`);
+        (turns.has(at) ? " turns" : "") + (replies.has(at) ? ` reply r${1 - v.s.turn}` : "") + (mark.has(at) ? " turned" : "") + (at === v.last || (v.step && at === v.step.at) ? " last" : "");
+      b.dataset.hold = describe(v, at, can.has(at), replies.has(at));
+      b.setAttribute("aria-label", `${place(at)}, ${NAMES[d]}${can.has(at) ? ", you can play here" : ""}${replies.has(at) ? ", they could play here next" : ""}`);
     }
   }
 
@@ -89,7 +99,14 @@
 
   duel = window.__reversi = window.Duel.create({
     prefix: "reversi.v1.", title: "Reversi", help: HELP, rules: R, build, draw, place,
-    defaults: { dots: true, numbers: true },
+    defaults: { dots: true, replies: true, numbers: true },
+    bare: {
+      note: "No help means no hints, no dots, no Move buttons, and nothing about what a move would do until you've played it.",
+      settings: { dots: false, replies: false },
+      choose: "Tap a square",
+      first: (who, i) => (who(i) === "You" ? "Your discs are solid. Tap a square." : `${who(0)} has the solid discs, ${who(1)} the rings. Tap a square.`),
+      look: () => ({ text: "Tap the green button to play here.", button: "Play here" }),
+    },
     levels: { easy: "Rose grabs whatever she can.", medium: "Rose thinks about her next move.", hard: "Rose plans well ahead." },
     choose: "Tap a dot",
     over: "The game is over.",
@@ -107,9 +124,10 @@
       if (d) return `That's ${who.theirs(d - 1)} disc.`;
       return "You can't play there: it wouldn't turn anything over.";
     },
-    look(s, at) {
-      const n = R.flips(s.b, s.turn, at).length;
-      return { text: `This turns over ${discs(n)}.${corner(at) ? " It's a corner!" : ""}`, button: `Play · turns ${n}` };
+    look(s, at, who) {
+      const n = R.flips(s.b, s.turn, at).length, them = who(1 - s.turn), next = R.play(s, at), k = answers(s, at).length;
+      const then = !duel.ui.settings.replies ? "" : next.over ? " It ends the game." : k ? ` ${them} could then play in ${k} place${k === 1 ? "" : "s"}.` : ` ${them} couldn't move after it.`;
+      return { text: `This turns over ${discs(n)}.${corner(at) ? " It's a corner!" : ""}${then}`, button: `Play · turns ${n}` };
     },
     done(s, at, next, who) {
       const n = R.flips(s.b, s.turn, at).length, i = s.turn;

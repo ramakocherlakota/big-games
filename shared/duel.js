@@ -28,6 +28,9 @@
                               look at how much worse a move was than the best; a longer one, like
                               judge above (later: the moves made after it, [{ s, m }]); and a
                               board in space with both moves marked
+     bare                     what's different with no help (Menu): { note: what goes, settings: those
+                              it overrides, moves: true if the Move buttons stay, and its own choose,
+                              cleared, first and look }. draw gets settings.real
      Only where a game needs them: rules.winner(s) (0, 1 or null) if the higher score doesn't
      always win; points(s, i) and scoreText(s, who), the score in the top bar and in words;
      sides(s, who), who has what, said at the start; list(s), what the Move buttons go
@@ -114,6 +117,14 @@
       <button id="btn-friends" class="big-btn wide" type="button"></button>
       <button id="btn-back" class="big-btn wide" type="button">↩ Take back my last move</button>
       <button id="btn-help" class="big-btn wide" type="button">🔊 How to play</button>
+      <div class="setting">
+        <h3>Help while you play</h3>
+        <div class="choices" data-setting="real">
+          <button type="button" data-value="false">Show me help</button>
+          <button type="button" data-value="true">No help, like a real board</button>
+        </div>
+        <p id="real-note" class="note"></p>
+      </div>
       <div id="menu-more"></div>
       <div class="setting">
         <h3>Colors</h3>
@@ -173,7 +184,7 @@
       choices.id = "new-choices";
     }
 
-    const ui = root.CardUI.create({ prefix: o.prefix, defaults: Object.assign({ opponent: "computer", level: "easy" }, o.defaults) });
+    const ui = root.CardUI.create({ prefix: o.prefix, defaults: Object.assign({ opponent: "computer", level: "easy", real: false }, o.defaults) });
     const { settings, load, save, speak, stopSpeech, openPanel, closePanels } = ui;
     const friends = root.Friends.create({
       ui, game: o.prefix.split(".")[0], title: o.title,
@@ -186,6 +197,10 @@
       onError(text) { sending = asked = false; if (G) { tell(text); render(); } },
     });
     const names = load("names", ["", ""]);
+    // With no help, some of the game's words and settings are different.
+    const inUse = () => (settings.real ? Object.assign({}, settings, o.bare.settings) : settings);
+    const words = (k, ...x) => { const w = settings.real && o.bare[k] !== undefined ? o.bare[k] : o[k]; return typeof w === "function" ? w(...x) : w; };
+    $("real-note").textContent = o.bare.note;
 
     // The game: { s, players: [{ name, kind }], level, last: move, past: [{ s, last }] }
     // With a friend (kind "friend"), also gameNo and n, the number of moves made.
@@ -248,13 +263,15 @@
       const s = shown ? shown.s : G.s, n = R.score(s);
       const mine = myTurn();
       const list = mine ? (o.list ? o.list(G.s) : R.moves(G.s)) : [];
-      o.draw({ s, pick: mine || sending ? pick : null, moves: mine ? R.moves(s) : [], last: shown ? null : G.last, step: shown ? shown.step : null, settings });
+      o.draw({ s, pick: mine || sending ? pick : null, moves: mine ? R.moves(s) : [], last: shown ? null : G.last, step: shown ? shown.step : null, settings: inUse() });
       const scores = el("scores", "");
       [0, 1].forEach((i) => scores.append(el("who", (!G.s.over && G.s.turn === i ? "▸ " : "") + who(i)), el("n", o.points ? o.points(s, i) : n[i])));
       $("btn-score").replaceChildren(scores);
       $("btn-score").setAttribute("aria-label", scoreText(s));
       renderMessage();
       const ask = toJudge(), hintButton = $("btn-hint");
+      hintButton.hidden = settings.real;
+      for (const e of document.querySelectorAll("[data-help]")) e.hidden = settings.real;
       hintButton.lastElementChild.textContent = ask ? "Good?" : "Hint";
       if (ask) { hintButton.dataset.hold = "Is this a good move?"; hintButton.setAttribute("aria-label", "Is this a good move?"); }
       else { delete hintButton.dataset.hold; hintButton.removeAttribute("aria-label"); }
@@ -263,9 +280,9 @@
       go.className = "act" + (mine && pick === null ? "" : mine || (G.s.over && !waiting) ? " go" : " info");
       // Not really disabled: its words can still be held to see them big.
       go.setAttribute("aria-disabled", String(mine && pick === null));
-      go.textContent = shown ? "Skip" : G.s.over ? (waiting ? friends.waiting() : "New game") : !mine ? (friends.offline() ? "Reconnecting…" : sending ? "Sending…" : friends.online ? friends.waiting() : `${who(G.s.turn)} is thinking…`) : pick === null ? (typeof o.choose === "function" ? o.choose(G.s) : o.choose) : o.look(G.s, pick, who).button;
+      go.textContent = shown ? "Skip" : G.s.over ? (waiting ? friends.waiting() : "New game") : !mine ? (friends.offline() ? "Reconnecting…" : sending ? "Sending…" : friends.online ? friends.waiting() : `${who(G.s.turn)} is thinking…`) : pick === null ? words("choose", G.s) : words("look", G.s, pick, who).button;
       fit(go);
-      $("btn-prev").hidden = $("btn-next").hidden = G.s.over && !shown;
+      $("btn-prev").hidden = $("btn-next").hidden = (G.s.over && !shown) || (settings.real && !o.bare.moves);
     }
     const scoreText = (s) => { const n = R.score(s); return o.scoreText ? o.scoreText(s, who) : `${who(0)} ${n[0]}, ${who(1)} ${n[1]}.`; };
     const winner = (s) => { const n = R.score(s); return R.winner ? R.winner(s) : n[0] === n[1] ? null : n[0] > n[1] ? 0 : 1; };
@@ -274,7 +291,7 @@
     /* ---------- Choosing and playing ---------- */
     function look(m) {
       pick = m;
-      const about = o.look(G.s, m, who);
+      const about = words("look", G.s, m, who);
       tell(about.text, { quiet: !settings.speakCards, say: `${o.place(m)}. | ${about.text}` });
       render();
     }
@@ -291,7 +308,7 @@
       } else if (m === pick) {
         // Tapped again: stop looking at it. Only the green button plays.
         pick = null;
-        tell(`Cleared. ${o.cleared ? o.cleared(G.s) : `${o.choose}.`}`, { quiet: !settings.speakCards });
+        tell(`Cleared. ${words("cleared", G.s) || `${words("choose", G.s)}.`}`, { quiet: !settings.speakCards });
         render();
       } else look(m);
     }
@@ -415,9 +432,9 @@
     // Are you looking at a move of your own that hasn't been judged?
     const toJudge = () => pick !== null && myTurn() && !lessonNow();
     // The lesson is for the hint's move (or the one judged), while you're looking at it.
-    const lessonNow = () => !!lesson && lesson.s === G.s && lesson.m === pick && myTurn();
+    const lessonNow = () => !!lesson && lesson.s === G.s && lesson.m === pick && myTurn() && !settings.real;
     function hint() {
-      if (!G || shown) return;
+      if (!G || shown || settings.real) return;
       if (catchUp()) return;
       if (!myTurn()) { tell(friends.offline() ? "Reconnecting. One moment." : G.s.over ? "The game is over." : `It's ${who(G.s.turn)}'s turn.`); return; }
       // The same turn gets the same hint.
@@ -621,7 +638,7 @@
       pick = null;
       const fresh = friends.online ? !G.n : !G.past.length;
       if (G.s.over) tell(`${resultTitle()} ${scoreText(G.s)}`, { quiet: true });
-      else if (fresh) tell(`${friends.online ? `A new game with ${who(1)}. | ` : ""}${o.sides ? `${o.sides(G.s, who)} | ` : ""}${who(G.s.turn)} ${who.verb(G.s.turn, "go", "goes")} first.${kind(G.s.turn) === "human" ? ` ${o.first(who, G.s.turn)}` : ""}`);
+      else if (fresh) tell(`${friends.online ? `A new game with ${who(1)}. | ` : ""}${o.sides ? `${o.sides(G.s, who)} | ` : ""}${who(G.s.turn)} ${who.verb(G.s.turn, "go", "goes")} first.${kind(G.s.turn) === "human" ? ` ${words("first", who, G.s.turn)}` : ""}`);
       else tell(turnText(), { quiet: true });
       render();
       computerSoon();
@@ -685,7 +702,12 @@
     $("btn-back").addEventListener("click", takeBack);
     $("btn-help").addEventListener("click", () => ui.showHelp(o.help));
     for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => { stopSpeech(); closePanels(); if (!G && !friends.online) askFirst(); });
-    ui.wireChoices(() => { showNewParts(); render(); });
+    ui.wireChoices((key) => {
+      showNewParts();
+      // A hint, or what a move does, may be on the screen.
+      if (key === "real" && myTurn()) { pick = lesson = null; tell(turnText(), { quiet: true }); }
+      render();
+    });
     ui.initVoices($("voice-select"), $("btn-test-voice"), "It's your turn.");
     document.addEventListener("visibilitychange", () => { if (!document.hidden) catchUp(); });
     for (const e of ["focus", "pageshow"]) root.addEventListener(e, catchUp);

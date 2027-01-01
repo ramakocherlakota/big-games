@@ -25,13 +25,13 @@
     "A goat with an exclamation mark could be taken by a tiger next. " +
     "If the same position comes up three times, or 100 moves go by with no goat put down or taken, it's a tie. " +
     "Tap Hint for a good move and the reason for it. Then tap Why?, beside the hint, to learn more: the idea behind it, and how it compares with another move. " +
-    "When you're looking at a move of your own choice, the Hint button changes to Good? Tap it to hear whether it's a good move, and why. Tap the words above the board to hear them again. After a game against the computer, tap Where did I go wrong? to see the moves that cost you the most, and what would have been better. To take a move back, or to see pictures of the animals, tap Menu. " +
+    "When you're looking at a move of your own choice, the Hint button changes to Good? Tap it to hear whether it's a good move, and why. Tap the words above the board to hear them again. After a game against the computer, tap Where did I go wrong? to see the moves that cost you the most, and what would have been better. To play with no help, as on a real board, tap Menu, then No help, like a real board. To take a move back, or to see pictures of the animals, tap Menu. " +
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend. " +
     "Tips for the goats: fill the edges first, and keep your goats close together, so there's never an empty point behind one. " +
     "A tip for the tigers: stay near the middle, and don't let the goats shut you in.";
 
   /* ---------- The board ---------- */
-  let board, edges, duel = null, held = null, heldIn = null, looking = null, warn = true;
+  let board, edges, duel = null, held = null, heldIn = null, looking = null, warn = true, bare = false;
   // The piece you've tapped belongs to one position only.
   const holding = (s) => (heldIn === s ? held : null);
   function hold(s, at) { held = at; heldIn = s; }
@@ -69,9 +69,9 @@
       if (shut.has(at)) lines.push("Trapped");
       if (danger.has(at)) lines.push(v.pick === null ? "In danger" : "In danger after this move");
       const ways = v.moves.filter((m) => T.from(m) === at);
-      if (ways.length) lines.push(`Can go to ${count(ways.length, "place")}`);
-      if (ways.some((m) => T.over(m) !== null)) lines.push("Can take a goat");
-    } else if (!v.moves.length) lines.push("Empty");
+      if (!bare && ways.length) lines.push(`Can go to ${count(ways.length, "place")}`);
+      if (!bare && ways.some((m) => T.over(m) !== null)) lines.push("Can take a goat");
+    } else if (bare || !v.moves.length) lines.push("Empty");
     else if (putting(s)) {
       lines.push("You can put a goat here");
       if (warn && T.inDanger(T.play(s, T.PUT + at).b).includes(at)) lines.push("A tiger could take it");
@@ -88,15 +88,16 @@
     const s = v.s, pick = v.pick, from = holding(s), step = v.step, pictures = v.settings.pictures;
     looking = pick;
     warn = v.settings.warn;
+    bare = v.settings.real;
     board.classList.toggle("pictures", !!pictures);
     // The numbers of the point you're looking at stand out, and those of the piece that goes there.
     edges.show(v.settings.numbers);
     if (step) edges.mark(step.at, step.from); else if (pick !== null) edges.mark(T.to(pick), T.from(pick)); else edges.mark(null, from);
     const can = new Set(), takes = pick === null ? null : T.over(pick);
-    if (v.moves.length && (putting(s) || from !== null)) for (const m of v.moves) if (putting(s) || T.from(m) === from) can.add(T.to(m));
+    if (!bare && v.moves.length && (putting(s) || from !== null)) for (const m of v.moves) if (putting(s) || T.from(m) === from) can.add(T.to(m));
     // Goats in danger, now or after the move being looked at.
     const danger = new Set(warn && !step && !s.over ? T.inDanger(pick === null ? s.b : T.play(s, pick).b) : []);
-    const shut = new Set(T.trapped(s.b));
+    const shut = new Set(bare ? [] : T.trapped(s.b));
     for (let at = 0; at < 25; at++) {
       const b = points[at], here = s.b[at];
       const goes = pick !== null && T.to(pick) === at, leaves = pick !== null && T.from(pick) === at;
@@ -152,13 +153,13 @@
       const n = list.filter((m) => T.from(m) === at).length;
       if (!n) { hold(s, null); note = `That ${NAMES[mine(s)]} can't move.`; }
       else if (holding(s) === at && looking === null) { hold(s, null); note = `Put back. Tap a ${NAMES[mine(s)]}.`; }
-      else { hold(s, at); note = `This ${NAMES[mine(s)]} can go to ${count(n, "place")}. Tap ${n === 1 ? "the dot" : "a dot"}.`; }
+      else { hold(s, at); note = bare ? `Tap where this ${NAMES[mine(s)]} should go.` : `This ${NAMES[mine(s)]} can go to ${count(n, "place")}. Tap ${n === 1 ? "the dot" : "a dot"}.`; }
       return null;
     }
     if (s.b[at]) return null;
     const from = holding(s), ways = list.filter((m) => T.to(m) === at && (from === null || T.from(m) === from));
     if (ways.length === 1) { hold(s, T.from(ways[0])); return ways[0]; }
-    note = from !== null ? `It can't go there. Tap a dot, or another ${NAMES[mine(s)]}.`
+    note = from !== null ? `It can't go there. Tap ${bare ? "another point" : "a dot"}, or another ${NAMES[mine(s)]}.`
       : ways.length ? `${ways.length} of your ${NAMES[mine(s)]}s can go there. Tap the one you want.` : `None of your ${NAMES[mine(s)]}s can go there.`;
     return null;
   }
@@ -182,6 +183,14 @@
     levels: { easy: "Rose makes mistakes.", medium: "Rose thinks a little ahead.", hard: "Rose plans well ahead." },
     choose: (s) => (putting(s) ? `Tap a dot · ${s.hand} left` : holding(s) !== null ? "Tap a dot" : `Tap a ${NAMES[mine(s)]}`),
     cleared: (s) => (putting(s) ? "Tap a dot." : holding(s) !== null ? `Tap a dot, or another ${NAMES[mine(s)]}.` : `Tap a ${NAMES[mine(s)]}.`),
+    bare: {
+      note: "No help means no hints, no dots, no Move buttons, and nothing about goats in danger or trapped tigers. The score at the top still counts them.",
+      settings: { warn: false },
+      choose: (s) => (putting(s) ? `Tap a point · ${s.hand} left` : holding(s) !== null ? "Tap a point" : `Tap a ${NAMES[mine(s)]}`),
+      cleared: (s) => (putting(s) ? "Tap a point." : holding(s) !== null ? `Tap a point, or another ${NAMES[mine(s)]}.` : `Tap a ${NAMES[mine(s)]}.`),
+      look: (s, m) => (T.over(m) !== null ? { text: "Jump over the goat and take it.", button: "Take the goat" }
+        : T.from(m) === null ? { text: "Put a goat here.", button: "Put it here" } : { text: `Move this ${NAMES[mine(s)]} here.`, button: "Move here" }),
+    },
     over: "The game is over.",
     sides: (s, who) => `${has(who, s.goats)} the goats, and ${has(who, 1 - s.goats).replace("You", "you")} the tigers.`,
     first: () => "Tap a point to put a goat there.",
@@ -210,7 +219,7 @@
         : `${who(i)} moved a ${NAMES[mine(s)]} to ${place(T.to(m))}${took ? " and took a goat!" : "."}`;
       if (took && !n.over) text += ` | That's ${n.taken} of 5.`;
       const shut = T.trapped(n.b).length;
-      if (goatsTurn(s) && shut > T.trapped(s.b).length && !n.over) text += ` | ${shut === 1 ? "One tiger is" : `${shut} tigers are`} trapped.`;
+      if (!bare && goatsTurn(s) && shut > T.trapped(s.b).length && !n.over) text += ` | ${shut === 1 ? "One tiger is" : `${shut} tigers are`} trapped.`;
       if (T.from(m) === null && !n.hand) text += " | All the goats are down. Now they move along the lines.";
       const n2 = !n.over && warn && goatsTurn(n) ? T.inDanger(n.b).length : 0;
       if (n2) text += ` | ${n2 === 1 ? "One goat is" : `${n2} goats are`} in danger.`;
