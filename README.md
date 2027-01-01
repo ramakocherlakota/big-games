@@ -402,7 +402,7 @@ the panels and speech. Each game's `engine.js` has the rules and the computer pl
   and why or why not (`judge` in each `coach.js`, and `shared/judge.js`).
 - **Where did I go wrong?** (On the result screen, against the computer only: `review` in `shared/duel.js` and each `app.js`.)
   Once a game ends, it takes a quick look at each of your moves and a longer one at those that seem to have cost the
-  most, then shows up to three, the worst first: the board as it was, your move, a better one and why.
+  most, then shows the three that cost the most, in the order they were played: the board as it was, your move, a better one and why.
 - **Finding a square** (Reversi, and Goats and Tigers: `Duel.numbered`). The rows and columns are numbered along the edges (Menu to hide them), and
   the two numbers for the move you're looking at light up. Holding any square shows and says its row and
   column, whose piece is there, and what playing there would do. In Mancala, holding a cup says how many stones it has,

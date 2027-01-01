@@ -520,6 +520,9 @@
         }
         if (!jobs.length) {
           Object.assign(x, root.Judge.worst(x.judged), { done: true });
+          // Shown in the order they were played, with the costliest marked.
+          x.costliest = x.big && x.list.length > 1 ? x.list.reduce((a, b) => (b.gap > a.gap ? b : a)) : null;
+          x.list.sort((a, b) => a.p.n - b.p.n);
           if (!$("panel-review").hidden) drawReview(true);
           return;
         }
@@ -539,7 +542,7 @@
       const well = winner(G.s) === 0 ? "You played well: no big mistakes." : "No big mistakes stood out.";
       if (!n) return `${well} The computer looked at every move you made, and found nothing it would clearly have done better.`;
       if (!review.big) return `${well} ${n === 1 ? "This move" : "These two moves"} could have been a bit better.`;
-      return n === 1 ? "One move cost you the most." : `These ${n === 2 ? "two" : "three"} moves cost you the most. The worst one is first.`;
+      return n === 1 ? "One move cost you the most." : `These ${n === 2 ? "two" : "three"} moves cost you the most, in the order you played them.`;
     }
     function drawReview(aloud) {
       const x = review.done ? review.list[review.at] : null, n = x ? review.list.length : 0;
@@ -549,7 +552,7 @@
       $("review-move").hidden = !x;
       $("review-steps").hidden = n < 2;
       if (x) {
-        $("review-count").textContent = `${review.big ? "Mistake" : "Move"} ${review.at + 1} of ${n}: your move ${x.p.n}`;
+        $("review-count").textContent = `${review.big ? "Mistake" : "Move"} ${review.at + 1} of ${n}: your move ${x.p.n}${x === review.costliest ? ", the costliest" : ""}`;
         $("review-board").replaceChildren();
         o.review.board($("review-board"), x.p.s, x.p.m, x.best, settings);
         $("review-yours").textContent = `✗ You played ${o.place(x.p.m)}`;
