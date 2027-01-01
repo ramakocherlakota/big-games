@@ -25,7 +25,7 @@
     "A goat with an exclamation mark could be taken by a tiger next. " +
     "If the same position comes up three times, or 100 moves go by with no goat put down or taken, it's a tie. " +
     "Tap Hint for a good move and the reason for it. Then tap Why?, beside the hint, to learn more: the idea behind it, and how it compares with another move. " +
-    "When you're looking at a move of your own choice, the Hint button changes to Good? Tap it to hear whether it's a good move, and why. Tap the words above the board to hear them again. To take a move back, or to see pictures of the animals, tap Menu. " +
+    "When you're looking at a move of your own choice, the Hint button changes to Good? Tap it to hear whether it's a good move, and why. Tap the words above the board to hear them again. After a game against the computer, tap Where did I go wrong? to see the moves that cost you the most, and what would have been better. To take a move back, or to see pictures of the animals, tap Menu. " +
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend. " +
     "Tips for the goats: fill the edges first, and keep your goats close together, so there's never an empty point behind one. " +
     "A tip for the tigers: stay near the middle, and don't let the goats shut you in.";
@@ -36,14 +36,19 @@
   const holding = (s) => (heldIn === s ? held : null);
   function hold(s, at) { held = at; heldIn = s; }
 
-  function build(space, tap) {
-    board = document.createElement("div");
-    board.className = "board";
+  function emptyBoard() {
+    const e = document.createElement("div");
+    e.className = "board";
     const at = (k) => 5 + 10 * k;
     let d = "";
     for (let k = 0; k < 5; k++) d += `M5 ${at(k)}H45M${at(k)} 5V45`;
     d += "M5 5L45 45M45 5L5 45M25 5L45 25L25 45L5 25Z";
-    board.innerHTML = `<svg class="lines" viewBox="0 0 50 50" aria-hidden="true"><path d="${d}"/></svg>`;
+    e.innerHTML = `<svg class="lines" viewBox="0 0 50 50" aria-hidden="true"><path d="${d}"/></svg>`;
+    return e;
+  }
+  const letter = (d, pictures) => (!d ? "" : pictures ? (d === 1 ? "🐐" : "🐯") : d === 1 ? "G" : "T");
+  function build(space, tap) {
+    board = emptyBoard();
     for (let k = 0; k < 25; k++) {
       const b = document.createElement("button");
       b.type = "button";
@@ -106,10 +111,35 @@
       if (step ? step.at === at : v.last !== null && T.to(v.last) === at && pick === null && from !== at) cls.push("last");
       if (step ? step.from === at : v.last !== null && T.from(v.last) === at && pick === null && !here) cls.push("left");
       b.className = cls.join(" ");
-      b.firstChild.textContent = !d ? "" : pictures ? (d === 1 ? "🐐" : "🐯") : d === 1 ? "G" : "T";
+      b.firstChild.textContent = letter(d, pictures);
       b.setAttribute("aria-label", `${place(at)}, ${NAMES[here]}${here === 2 && shut.has(at) ? ", trapped" : ""}${danger.has(at) && here ? ", in danger" : ""}${can.has(at) ? ", you can go here" : ""}`);
       b.dataset.hold = describe(v, at, danger, shut);
     }
+  }
+
+  // The board before a move of yours, with where it went and where the better one goes, and the pieces they move.
+  function lookedBack(space, s, m, best, settings) {
+    const old = emptyBoard();
+    old.classList.toggle("pictures", !!settings.pictures);
+    for (let at = 0; at < 25; at++) {
+      const e = document.createElement("div"), here = s.b[at], went = T.to(m) === at, better = T.to(best) === at, says = [];
+      const cls = ["pt"];
+      if (here) cls.push(NAMES[here]);
+      if (went) { cls.push("wrong"); says.push("You went here"); }
+      if (better) { cls.push("right"); says.push("The better move goes here"); }
+      if (T.from(m) === at) { cls.push("wrong-from"); says.push("You moved this one"); }
+      if (T.from(best) === at) { cls.push("right-from"); says.push("The better move is with this one"); }
+      e.className = cls.join(" ");
+      e.append(document.createElement("span"));
+      e.firstChild.textContent = went && better ? "✗✓" : went ? "✗" : better ? "✓" : letter(here, settings.pictures);
+      e.setAttribute("role", "img");
+      e.setAttribute("aria-label", [place(at), NAMES[here], ...says].join(", "));
+      e.dataset.hold = [`Row ${Math.floor(at / 5) + 1}`, `Column ${(at % 5) + 1}`, here ? NAMES[here][0].toUpperCase() + NAMES[here].slice(1) : "", ...says].filter(Boolean).join("\n");
+      old.append(e);
+    }
+    const nums = window.Duel.numbered(space, old, 5);
+    nums.show(settings.numbers);
+    nums.mark(T.to(best), T.to(m));
   }
 
   // Which move a tap means: null if none yet (it may have chosen a piece to move).
@@ -190,6 +220,18 @@
     learn: (s, m, who, looked) => window.TigersCoach.explain(s, m, { looked }),
     // While you're looking at a move of your own, Hint says whether it's a good one.
     judge: (s, m, who, best) => window.TigersCoach.judge(s, m, { best }),
+    // Where did I go wrong? The explanation there leaves out the numbers.
+    review: {
+      gap: (s, m, ms) => (T.moves(s).length > 1 ? window.TigersCoach.weigh(s, m, null, ms).gap : 0),
+      judge(s, m, who, later) {
+        const x = window.TigersCoach.judge(s, m, { best: null, ms: 900 });
+        // What came of it: a goat left in danger, and taken.
+        const took = ["danger", "fifth"].includes(x.id) && later.length && T.over(later[0].m) !== null;
+        return window.Judge.inHindsight(x, { small: ["room", "trap", "threat", "shut"], over: 500,
+          next: took ? `${who(1 - s.turn)} took ${x.id === "fifth" ? "the fifth goat, and won" : "a goat right away"}.` : null });
+      },
+      board: lookedBack,
+    },
     result(s) {
       return { taken: "The tigers took five goats.", trapped: "All four tigers are trapped.", stuck: "The goats can't move.",
         again: "The same position came up three times.", long: "100 moves went by with no goat taken." }[s.why];

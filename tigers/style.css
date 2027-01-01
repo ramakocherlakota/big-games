@@ -61,3 +61,10 @@
   #btn-why, .message.more #btn-why { width: 100%; align-self: auto; }
   .message.more::after { right: 10px; bottom: 90px; }
 }
+/* Looking back: where your move went (orange ✗) and where the better one goes (green ✓), with rings around the pieces they move. */
+.wrong span, .right span { width: 72%; height: 72%; background: var(--warn); color: var(--bg); }
+.right span { background: var(--good); color: var(--on-good); }
+.wrong.right span { font-size: calc(var(--b) * 0.07); }
+.wrong-from::before, .right-from::after { content: ""; position: absolute; inset: 0; border: calc(var(--b) * 0.012) solid var(--warn); border-radius: 22%; }
+.right-from::after { border-color: var(--good); }
+.wrong-from.right-from::after { inset: 6%; }

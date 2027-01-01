@@ -25,6 +25,7 @@
     "Tap Hint for a good move and the reason for it. Then tap Why?, beside the hint, to learn more: the idea behind it, and how it compares with another move. " +
     "When you're looking at a cup of your own choice, the Hint button changes to Good? Tap it to hear whether it's a good move, and why. Tap the words above the board to hear them again. " +
     "While the stones are moving, tap the board to skip to the end. " +
+    "After a game against the computer, tap Where did I go wrong? to see the moves that cost you the most, and what would have been better. " +
     "To take a move back, or change how fast the stones move, tap Menu. " +
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend.";
 
@@ -91,6 +92,27 @@
     return p[1].kind !== "human" && side === 0 ? "Your" : `${p[side].name}'s`;
   };
 
+  // The board before a move of yours, with that cup and the better one marked.
+  function lookedBack(space, s, at, best) {
+    const old = document.createElement("div");
+    old.className = "board";
+    for (let k = 0; k < 14; k++) {
+      const e = document.createElement("div"), n = document.createElement("span"), side = k > 6 ? 1 : 0;
+      const what = k === at ? "You played this one" : k === best ? "The better one" : "";
+      const name = `${whose(side)} ${isStore(k) ? "store" : place(k)}`;
+      e.className = `cell ${isStore(k) ? "store" : "cup"} c${k} side${side}${s.b[k] ? "" : " none"}${k === at ? " wrong" : k === best ? " right" : ""}`;
+      n.className = "n";
+      n.textContent = s.b[k];
+      e.append(n);
+      if (isStore(k)) { const w = document.createElement("span"); w.className = "whose"; w.textContent = name; e.append(w); }
+      e.setAttribute("role", "img");
+      e.setAttribute("aria-label", [name, stones(s.b[k]), what].filter(Boolean).join(", "));
+      e.dataset.hold = [name, stones(s.b[k]), what].filter(Boolean).join("\n");
+      old.append(e);
+    }
+    space.append(old);
+  }
+
   let duel = null;
   duel = window.Duel.create({
     prefix: "mancala.v1.", title: "Mancala", help: HELP, rules: M, build,
@@ -127,6 +149,19 @@
     learn: (s, at, who, looked) => window.MancalaCoach.explain(s, at, { them: who(1 - s.turn), looked }),
     // While you're looking at a move of your own, Hint says whether it's a good one.
     judge: (s, at, who, best) => window.MancalaCoach.judge(s, at, { them: who(1 - s.turn), best }),
+    // Where did I go wrong? The explanation there leaves out the numbers.
+    review: {
+      gap: (s, at, ms) => (M.moves(s).length > 1 ? window.MancalaCoach.weigh(s, at, null, ms).gap : 0),
+      judge(s, at, who, later) {
+        const x = window.MancalaCoach.judge(s, at, { them: who(1 - s.turn), best: null, ms: 900 });
+        // What came of it: stones taken in the other side's very next turn (it can be a few moves long).
+        const end = later.findIndex((k) => k.s.turn === s.turn);
+        const took = (end < 0 ? later : later.slice(0, end)).map((k) => M.trace(k.s, k.m).captured).find((n) => n);
+        return window.Judge.inHindsight(x, { small: ["store", "free", "order"], over: 60,
+          next: took && x.id === "lets" ? `${who(1 - s.turn)} took ${stones(took)} on the next turn.` : null });
+      },
+      board: lookedBack,
+    },
     steps(s, at, settings) {
       const list = M.trace(s, at).steps;
       return list.map((x) => ({

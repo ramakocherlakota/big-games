@@ -55,10 +55,21 @@
     return weak.length ? { big: true, list: weak.slice(0, 3) } : { big: false, list: by("fair").slice(0, 2) };
   }
 
+  /* A judged move, made ready for "Where did I go wrong?". o: { small: [ids], over: when the gap is more
+     than this, those small reasons aren't the whole story; next: what came of the move, or null }
+     x.same: near the end, whether the move makes no difference to who wins: then it isn't where it went wrong. */
+  function inHindsight(x, o) {
+    x.parts = x.parts.filter((p) => p.title !== "What this move does");
+    if (x.same && x.verdict === "weak") x.verdict = "fair";
+    if (o.small.includes(x.id) && x.gap > o.over) x.parts[0].text += " But that isn't all: the computer also found trouble a few moves later.";
+    if (o.next) x.parts.splice(1, 0, { title: "What happened next", text: o.next });
+    return x;
+  }
+
   // When nothing simple is wrong with a move.
   const later = (them) => ({ id: "ahead", short: "The trouble comes a few moves later.",
     idea: `Nothing looks wrong with it at first sight. But the computer tried ${them} answers, and your answers to those, and another move came out better.`, ask: "What is their best answer to this move?" });
 
-  const api = { weigh, verdict, worst, later };
+  const api = { weigh, verdict, worst, inHindsight, later };
   if (typeof module !== "undefined") module.exports = api; else root.Judge = api;
 })(this);

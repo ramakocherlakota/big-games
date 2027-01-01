@@ -210,26 +210,33 @@
   }
   const GOOD = 12, FAIR = 40;       // a stone in the store is worth 10 (see rate in engine.js)
 
-  /* Is the move at a good one? o: { them, best: the move already suggested this turn (or null), ms }
-     Gives what explain does, and best: the best move it found; verdict: "only", "best", "good", "fair" or "weak". */
-  function judge(s, at, o) {
-    const them = o.them, moves = M.moves(s), about = (x) => explain(s, at, Object.assign({ them, ms: 150 }, x));
-    if (moves.length === 1) return Object.assign(about(), { verdict: "only", best: at });
-    const nexts = new Map(moves.map((k) => [k, M.quick(s, k)]));
-    const w = J.weigh({ moves, at, best: o.best, ms: o.ms || 600, from: 4, to: 40, value(k, d, low, stop) {
+  function weigh(s, at, best, ms) {
+    const moves = M.moves(s), nexts = new Map(moves.map((k) => [k, M.quick(s, k)]));
+    return J.weigh({ moves, at, best, ms, from: 4, to: 40, value(k, d, low, stop) {
       const n = nexts.get(k);
       return n.turn === s.turn && !n.over ? M.search(n, d - 1, low, Infinity, stop) : -M.search(n, d - 1, -Infinity, -low, stop);
     } });
+  }
+
+  /* Is the move at a good one? o: { them, best: the move already suggested this turn (or null), ms }
+     Gives what explain does, and best: the best move it found; verdict: "only", "best", "good", "fair" or "weak";
+     same: near the end, whether it makes no difference to who wins. */
+  function judge(s, at, o) {
+    const them = o.them, moves = M.moves(s), about = (x) => explain(s, at, Object.assign({ them, ms: 150 }, x));
+    if (moves.length === 1) return Object.assign(about(), { verdict: "only", best: at });
+    const w = weigh(s, at, o.best, o.ms || 600);
     const all = moves.map((k) => measure(s, k)), x = all.find((k) => k.at === at), m = all.find((k) => k.at === w.best);
     const few = inCups(s) <= SOLVE;
     for (const k of [x, m]) if (few || k.next.over) k.end = finish(s, k.next, Date.now() + 150);
-    return J.verdict({
+    // same: the game is worked out to the end, and this move wins (or loses) it just as the best one does.
+    const same = Math.min(Math.abs(w.own), Math.abs(w.top)) > 5000 && Math.sign(w.own) === Math.sign(w.top);
+    return Object.assign(J.verdict({
       at, w, good: GOOD, fair: FAIR, about, fault: () => fault(m, x, them),
       facts: (id) => facts(s, x, all.filter((k) => k !== x), them, id),
       better: () => `${place(m.at).replace("cup", "Cup")}. ${explain(s, m.at, { them, looked: at, ms: 150 }).short}`,
-    });
+    }), { same });
   }
 
-  const api = { explain, judge, chances };
+  const api = { explain, judge, weigh, chances };
   if (typeof module !== "undefined") module.exports = api; else root.MancalaCoach = api;
 })(this);

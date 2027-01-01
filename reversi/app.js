@@ -122,18 +122,13 @@
     judge: (s, at, who, best) => window.ReversiCoach.judge(s, at, { them: who(1 - s.turn), best }),
     // Where did I go wrong? The explanation there leaves out the numbers.
     review: {
-      gap: (s, at) => (R.moves(s).length > 1 ? window.ReversiCoach.weigh(s, at, null, 250).gap : 0),
+      gap: (s, at, ms) => (R.moves(s).length > 1 ? window.ReversiCoach.weigh(s, at, null, ms).gap : 0),
       judge(s, at, who, later) {
         const x = window.ReversiCoach.judge(s, at, { them: who(1 - s.turn), best: null, ms: 900 });
-        x.parts = x.parts.filter((p) => p.title !== "What this move does");
-        // Losing by a few more discs isn't where it went wrong.
-        if (x.same && x.verdict === "weak") x.verdict = "fair";
-        // These are small things. If the move cost far more than that, say so.
-        if (["moves", "open"].includes(x.id) && x.gap > 100) x.parts[0].text += " But that isn't all: the computer also found trouble a few moves later.";
         // What came of it: the corner it was about, taken in the other side's next two moves.
-        const theirs = later.filter((k) => k.turn !== s.turn).slice(0, 2), took = theirs.findIndex((k) => corner(k.m) && x.short.includes(place(k.m)));
-        if (took >= 0 && x.id !== "miss") x.parts.splice(1, 0, { title: "What happened next", text: `${who(1 - s.turn)} took the corner at ${place(theirs[took].m)}, ${took ? "two moves later" : "right away"}.` });
-        return x;
+        const theirs = later.filter((k) => k.s.turn !== s.turn).slice(0, 2), took = theirs.findIndex((k) => corner(k.m) && x.short.includes(place(k.m)));
+        return window.Judge.inHindsight(x, { small: ["moves", "open"], over: 100,
+          next: took < 0 || x.id === "miss" ? null : `${who(1 - s.turn)} took the corner at ${place(theirs[took].m)}, ${took ? "two moves later" : "right away"}.` });
       },
       board: lookedBack,
     },
