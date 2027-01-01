@@ -16,7 +16,7 @@
     "A move has to turn over at least one disc. If you can't make one, you miss that turn. " +
     "When neither player can move, whoever has more discs wins. " +
     "Tap a square marked with a dot to see what it would turn over. Tap the green button to play there, or tap the square again to clear it. " +
-    "The small hollow dots show where the other player could go next if you did. You can turn them off in the Menu. " +
+    "The small hollow dots show where the other player could go next if you did. Your own dots are hidden meanwhile, but you can still tap another square, or tap the same one again to see them. You can turn the hollow dots off in the Menu. " +
     "You don't have to hit the square exactly: a tap beside it works too, when only one is close. " +
     "The rows are numbered down the side, from the top, and the columns along the top, from the left. " +
     "Hold your finger on any square to hear its row and column, whose disc is there, or how many discs you would turn over by playing there. " +
@@ -68,7 +68,8 @@
     const bare = v.settings.real, can = new Set(bare ? [] : v.moves), turns = new Set(v.pick === null || bare ? [] : R.flips(v.s.b, v.s.turn, v.pick));
     const replies = new Set(v.pick === null || bare || !v.settings.replies ? [] : answers(v.s, v.pick));
     const mark = v.step ? new Set(v.step.turned) : new Set();
-    board.classList.toggle("nodots", !v.settings.dots);
+    // Your own dots make way for the hollow ones. You can still tap those squares.
+    board.classList.toggle("nodots", !v.settings.dots || (v.pick !== null && v.settings.replies));
     for (let at = 0; at < 64; at++) {
       const d = v.s.b[at], b = squares[at];
       b.className = "sq" + (d ? ` p${d - 1}` : at === v.pick ? ` p${v.s.turn} pick` : can.has(at) ? " can" : "") +

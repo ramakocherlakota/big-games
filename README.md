@@ -401,7 +401,7 @@ the panels and speech. Each game's `engine.js` has the rules and the computer pl
   While you're looking at a move of your own, the Hint button is *Good?*: it says whether that move is good,
   and why or why not (`judge` in each `coach.js`, and `shared/judge.js`).
 - **Where they could play next.** In Reversi, looking at a move also shows, as small hollow dots, where the other
-  player could go after it (Menu to hide them).
+  player could go after it, in place of your own dots (Menu to hide them).
 - **No help, like a real board** (Menu: the setting `real`, and `bare` in each `app.js`) turns off hints, dots, warnings
   and everything about what a move would do. The numbers and the score stay, since they're there to be read.
 - **Where did I go wrong?** (On the result screen, against the computer only: `review` in `shared/duel.js` and each `app.js`.)
