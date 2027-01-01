@@ -22,6 +22,7 @@
     "Or tap the Move buttons to go through every place you can play. " +
     "Tap Hint for a good move and the reason for it. Then tap Why?, beside the hint, to learn more: the idea behind it, and how it compares with another move. " +
     "When you've tapped a square of your own, the Hint button changes to Good? Tap it to hear whether that square is a good move, and why. Tap the words above the board to hear them again. " +
+    "After a game against the computer, tap Where did I go wrong? to see the moves that cost you the most, and what would have been better. " +
     "To take a move back, tap Menu. " +
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend. " +
     "A tip: corners are the best squares, because a disc there can never be turned over. Be careful with the squares next to an empty corner.";
@@ -67,6 +68,25 @@
     }
   }
 
+  // The board before a move of yours, with that move and the better one marked.
+  function lookedBack(space, s, at, best, settings) {
+    const old = document.createElement("div");
+    old.className = "board";
+    for (let k = 0; k < 64; k++) {
+      const e = document.createElement("div"), d = s.b[k], what = k === at ? "You played here" : k === best ? "The better move" : d === 1 ? "Your disc" : d ? "The computer's disc" : "Empty";
+      e.className = "sq" + (d ? ` p${d - 1}` : k === at ? " wrong" : k === best ? " right" : "");
+      e.append(document.createElement("span"));
+      if (k === at || k === best) e.firstChild.remove();
+      e.setAttribute("role", "img");
+      e.setAttribute("aria-label", `${place(k)}, ${what}`);
+      e.dataset.hold = `Row ${(k >> 3) + 1}\nColumn ${(k % 8) + 1}\n${what}`;
+      old.append(e);
+    }
+    const nums = window.Duel.numbered(space, old, 8);
+    nums.show(settings.numbers);
+    nums.mark(best, at);
+  }
+
   duel = window.__reversi = window.Duel.create({
     prefix: "reversi.v1.", title: "Reversi", help: HELP, rules: R, build, draw, place,
     defaults: { dots: true, numbers: true },
@@ -100,6 +120,23 @@
     learn: (s, at, who, looked) => window.ReversiCoach.explain(s, at, { them: who(1 - s.turn), looked }),
     // While you're looking at a square of your own, Hint says whether it's a good move.
     judge: (s, at, who, best) => window.ReversiCoach.judge(s, at, { them: who(1 - s.turn), best }),
+    // Where did I go wrong? The explanation there leaves out the numbers.
+    review: {
+      gap: (s, at) => (R.moves(s).length > 1 ? window.ReversiCoach.weigh(s, at, null, 250).gap : 0),
+      judge(s, at, who, later) {
+        const x = window.ReversiCoach.judge(s, at, { them: who(1 - s.turn), best: null, ms: 900 });
+        x.parts = x.parts.filter((p) => p.title !== "What this move does");
+        // Losing by a few more discs isn't where it went wrong.
+        if (x.same && x.verdict === "weak") x.verdict = "fair";
+        // These are small things. If the move cost far more than that, say so.
+        if (["moves", "open"].includes(x.id) && x.gap > 100) x.parts[0].text += " But that isn't all: the computer also found trouble a few moves later.";
+        // What came of it: the corner it was about, taken in the other side's next two moves.
+        const theirs = later.filter((k) => k.turn !== s.turn).slice(0, 2), took = theirs.findIndex((k) => corner(k.m) && x.short.includes(place(k.m)));
+        if (took >= 0 && x.id !== "miss") x.parts.splice(1, 0, { title: "What happened next", text: `${who(1 - s.turn)} took the corner at ${place(theirs[took].m)}, ${took ? "two moves later" : "right away"}.` });
+        return x;
+      },
+      board: lookedBack,
+    },
     // First the new disc, then the ones it turns.
     steps(s, at) {
       const turned = R.flips(s.b, s.turn, at), b = s.b.slice();
