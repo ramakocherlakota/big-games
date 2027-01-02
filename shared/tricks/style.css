@@ -57,6 +57,18 @@ body {
 .table > .message { grid-area: msg; align-self: stretch; min-height: 2.6em; max-height: calc(var(--trick-w) * 1.38 + 20px); overflow-y: auto; align-items: flex-start; font-size: clamp(20px, 2.4vw, 30px); }
 .table > .info-btns { grid-area: info; display: flex; flex-direction: column; gap: 8px; align-self: stretch; justify-content: center; }
 .trick-label { background: none; border: 0; padding: 0; text-align: center; font-size: clamp(18px, 2.2vw, 26px); font-weight: 400; min-height: 1.2em; }
+/* The suit that was led: in the corner above the player on your left, which is always free. */
+.led {
+  grid-area: w; align-self: start; justify-self: end; height: calc(var(--trick-w) * 0.69); min-width: 170px;
+  display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 10px;
+  background: none; border: 0; text-align: left; white-space: nowrap;
+}
+.led[hidden] { display: none; }
+.led-suit { font-size: calc(var(--trick-w) * 0.8); line-height: 0.8; }
+.led.s2 .led-suit { transform: scaleX(1.3); margin: 0 4px; }
+.led.s0 .led-suit { color: var(--spades); } .led.s1 .led-suit { color: var(--hearts); }
+.led.s2 .led-suit { color: var(--diamonds); } .led.s3 .led-suit { color: var(--clubs); }
+.led-text { display: flex; flex-direction: column; line-height: 1.05; font-weight: 700; color: var(--fg); font-size: clamp(22px, 2.8vw, 32px); }
 .seat-n { grid-area: n; }
 .seat-s { grid-area: s; }
 .seat-w { grid-area: w; justify-self: end; }
@@ -136,6 +148,8 @@ body {
     grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
     grid-template-areas: "msg w n e info" "msg w s e info";
   }
+  .led { width: 0; min-width: 100%; padding: 0; gap: 6px; }          /* never makes the table wider */
+  .led-text { font-size: 24px; }
   .table > .message { max-height: none; height: 0; min-height: 100%; }  /* never makes the table taller */
 }
 /* In the list of tricks. */
@@ -328,6 +342,9 @@ body {
   .seat-text, .seat-e .seat-text { align-items: center; text-align: center; }
   .seat-n .seat-text, .seat-s .seat-text { width: auto; }
   .seat-name { font-size: 17px; }
+  .led { justify-self: stretch; min-width: 0; padding: 0; gap: 8px; font-size: 22px; }
+  .led-text { font-size: 22px; }
+  .led-name { display: none; }
   .seat-act { font-size: 14px; }
   .dealer, .lead-mark { min-width: 24px; height: 24px; padding: 0 5px; font-size: 14px; top: -8px; right: -6px; }
   .lead-mark { right: auto; left: -6px; }

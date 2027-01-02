@@ -324,7 +324,7 @@ just the name and the card that player put on the trick (or their bid); tapping 
 tells their cards left, tricks, points or bid, and score (your own box does the same, and
 reads out your cards by suit). In Spades each box also shows the bid in its bottom left
 corner and the number of tricks won in its bottom right; in Hearts, tricks taken (left) and
-points this hand (right, in red). Whoever leads the trick has an L in the top left corner of their box, from when they have the lead (across from the D for the dealer), and the next player's place
+points this hand (right, in red). The suit that was led shows large above the player on your left (`renderLed`); tap it to see the card. Whoever leads the trick has an L in the top left corner of their box, from when they have the lead (across from the D for the dealer), and the next player's place
 is outlined (a finished trick stays up for a moment with the winner outlined); your hand
 below, with cards you may not play dimmed (tapping one says why). The hand's cards shrink
 to fit the space left on the screen (on a short phone the table's cards shrink too), so
@@ -520,7 +520,7 @@ Low-vision design:
   and selects the card for you.
 - **Played** lists the discard pile by suit and the cards the computer picked up, and can
   read them aloud (optional memory help).
-- **No hints** (Menu, in all five card games: the setting `hints`) takes the Hint button away, and "What should I bid?" in
+- **No hints** (Menu, in all five card games and the code-breaking game: the setting `hints`) takes the Hint button away, and "What should I bid?" in
   Hearts and Spades. Anything with the class `hint-part` goes.
 - **Hold a card to see it big**: pressing and holding any card in the hand, or the
   discard pile, shows a large copy above the finger; letting go or starting to drag hides

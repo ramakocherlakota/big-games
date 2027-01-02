@@ -39,7 +39,7 @@
     "On your own, you work out the computer's code. " +
     "Against the computer or a friend, you each choose a secret code, then take turns guessing the other one's. Whoever cracks the code first wins. If the player who went first cracks it, the other gets one last guess, and if that's right too, it's a tie. " +
     "Tap a guess to hear it again. " +
-    "Tap Hint for a guess that fits all the answers so far, and to hear how many codes are still possible. " +
+    "Tap Hint for a guess that fits all the answers so far, and to hear how many codes are still possible. To play without hints, tap Menu, then No hints. " +
     "To choose how many places and shapes there are, tap Menu, then Start a new game. " +
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend. " +
     "A tip: write nothing down. Every guess and its answer stay on the screen.";
@@ -174,6 +174,8 @@
       $("btn-score").setAttribute("aria-label", scoreText());
     }
     if (V.solo) $("btn-score").removeAttribute("aria-label");
+    // Picking a secret code for you isn't a hint, so that stays with No hints.
+    $("btn-hint").classList.toggle("hint-part", !set);
     $("hint-word").textContent = set ? "Pick" : "Hint";
     $("btn-hint").setAttribute("aria-label", set ? "Pick a code for me" : "Hint");
     $("tabs").hidden = V.solo || set;
