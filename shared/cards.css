@@ -307,6 +307,8 @@ button { cursor: pointer; }
 .big-btn.close { min-width: 180px; }
 .panel-body.center .big-btn { min-width: min(100%, 420px); }
 
+/* New game: Start is always on the screen, however many choices are above it. */
+#panel-new #btn-start { position: sticky; bottom: 0; z-index: 2; flex: none; box-shadow: 0 0 0 10px var(--bg); }
 .setting {
   border-top: 3px solid var(--soft-line);
   padding-top: 18px;
