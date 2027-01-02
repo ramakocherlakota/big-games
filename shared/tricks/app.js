@@ -669,6 +669,7 @@
       parts.push(...corners(i));
       seat.replaceChildren(...parts);
     }
+    renderLed(tb.phase === "play" || showLast ? (showLast ? tb.lastTrick.cards : tb.trick)[0] : null);
     // The line above the buttons: which trick, or what's being decided.
     let label = "";
     if (tb.phase === "swap" && !tb.swappers.includes(ME)) label = `${list(tb.swappers.map(who))} are swapping cards`;
@@ -681,6 +682,23 @@
     else if (showLast) label = `Trick ${tb.tricks.length}: ${tb.lastTrick.winner === ME ? "you take it" : who(tb.lastTrick.winner) + " takes it"}`;
     else label = `Trick ${tb.tricks.length + 1} of 13` + (tb.broken ? (HEARTS ? " · hearts broken" : " · spades broken") : "");
     $("trick-label").textContent = label;
+  }
+  // The suit that was led, large, in the free corner above the player on your left.
+  function renderLed(first) {
+    const led = $("led");
+    led.hidden = !first;
+    if (!first) return;
+    const su = Cards.suit(first.card), word = cap1(Cards.SUITS[su]);
+    led.className = `led s${su}`;
+    led.dataset.hold = `${word} led`;
+    led.setAttribute("aria-label", `${word} led`);
+    const sym = el("span", "led-suit", Cards.SUIT_SYMBOLS[su] + Cards.VS), text = el("span", "led-text");
+    text.append(el("span", "led-name", word), " ", el("span", "", "led"));
+    led.replaceChildren(sym, text);
+  }
+  function showLed() {
+    const tb = t(), first = (tb.trick.length ? tb.trick : (tb.lastTrick || { cards: [] }).cards)[0];
+    if (first) note(`${first.player === ME ? "You" : who(first.player)} led ${Cards.SUITS[Cards.suit(first.card)]}, with the ${lname(first.card)}.`, "", [first.card]);
   }
   const renderSeats = renderTable;
   const renderMiddle = renderTable;
@@ -1130,7 +1148,7 @@
     "Hearts can't be led until a heart has been played, which is called breaking hearts. " +
     "| Shooting the moon. If you take every heart and the queen of spades, all 26 points, you score nothing and everyone else gets 26. The computer players try it when they have very strong cards, and they try to stop anyone else who seems to be doing it. To stop someone, take just one trick with a point in it. " +
     "| On screen. Everyone keeps the same place around the table: the player across from you at the top, the players on your left and right at the sides, and you at the bottom. " +
-    "Each card played shows in its player's box. Whoever leads the trick has an L in the top left corner of their box (from when they have the lead), across from the D for the dealer. The next player's place is outlined. The bottom corners show the tricks they've taken (left) and their points this hand (right, in red). Tap a player to hear their cards left, tricks, points and score. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. " +
+    "Each card played shows in its player's box. Once a card is led, its suit shows large at the top left of the table. Whoever leads the trick has an L in the top left corner of their box (from when they have the lead), across from the D for the dealer. The next player's place is outlined. The bottom corners show the tricks they've taken (left) and their points this hand (right, in red). Tap a player to hear their cards left, tricks, points and score. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. " +
     "Tap Hint for a suggestion and the reason. To play without hints, tap Menu, then No hints. Tap Tricks to see every trick so far, and Scores for the score of every hand. " +
     "Hold any card to see it big. To play with friends on their own phones or computers, tap Menu, then Play with friends.";
   const HELP_SPADES = "Spades, for four players in two teams. Your partner sits across from you. Everyone gets 13 cards. " +
@@ -1147,7 +1165,7 @@
     "Blind nil scores 200 if you take no tricks and loses 200 if you take any. After the bidding, you give your partner 2 cards and your partner gives you 2. Only one player on a team can bid it; you decide before a computer partner does. You can turn it off in the Menu. " +
     "The first team to reach 500 wins. A team that falls to minus 200 loses. " +
     "| On screen. Everyone keeps the same place around the table: your partner across from you at the top, with a double border, the other team on your left and right, and you at the bottom. " +
-    "Each card played shows in its player's box, and whoever leads the trick has an L in the top left corner of their box, from when they have the lead (the D is the dealer). Each box shows that player's bid in its bottom left corner (BN means blind nil) and the number of tricks they've won in the bottom right. Tap a player to hear their cards left, bid and tricks. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. Tap Hint for a suggestion and the reason. To play without hints, tap Menu, then No hints. " +
+    "Once a card is led, its suit shows large at the top left of the table. Each card played shows in its player's box, and whoever leads the trick has an L in the top left corner of their box, from when they have the lead (the D is the dealer). Each box shows that player's bid in its bottom left corner (BN means blind nil) and the number of tricks they've won in the bottom right. Tap a player to hear their cards left, bid and tricks. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. Tap Hint for a suggestion and the reason. To play without hints, tap Menu, then No hints. " +
     "Tap Tricks to see every trick so far, and Scores for the score of every hand. Hold any card to see it big. " +
     "To play with friends on their own phones or computers, tap Menu, then Play with friends. Two friends can sit as partners.";
 
@@ -1239,6 +1257,7 @@
       box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tellAbout(); } });
     });
     $("trick-label").addEventListener("click", showTricks);
+    $("led").addEventListener("click", showLed);
     $("btn-outcome-next").addEventListener("click", nextHand);
     $("btn-outcome-scores").addEventListener("click", () => { hideOutcome(); showScores(); });
     $("btn-outcome-ok").addEventListener("click", hideOutcome);
