@@ -382,6 +382,8 @@ button { cursor: pointer; }
 
 /* Playing silently: hide the speech-only controls. */
 :root[data-silent="true"] .speech-only { display: none !important; }
+/* Playing with no hints. */
+:root[data-hints="false"] .hint-part { display: none !important; }
 .message { overflow-y: auto; }
 
 /* ---------- Message box toggle ---------- */

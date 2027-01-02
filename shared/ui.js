@@ -11,6 +11,7 @@
 
   // Settings every card game has. A game adds its own on top.
   const COMMON_DEFAULTS = {
+    hints: true,             // the Hint button (Menu, in the card games)
     silent: false,           // play with no speech at all
     showInfo: null,          // show the message box? null = by screen size (hidden on phones)
     theme: "yellow",
@@ -323,6 +324,7 @@
     function applySettings() {
       const rootEl = document.documentElement;
       rootEl.dataset.silent = String(!!settings.silent);
+      rootEl.dataset.hints = String(!!settings.hints);
       rootEl.dataset.theme = settings.theme;
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.content = settings.theme === "light" ? "#ffffff" : "#000000";

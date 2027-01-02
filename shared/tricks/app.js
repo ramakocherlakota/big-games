@@ -1131,7 +1131,7 @@
     "| Shooting the moon. If you take every heart and the queen of spades, all 26 points, you score nothing and everyone else gets 26. The computer players try it when they have very strong cards, and they try to stop anyone else who seems to be doing it. To stop someone, take just one trick with a point in it. " +
     "| On screen. Everyone keeps the same place around the table: the player across from you at the top, the players on your left and right at the sides, and you at the bottom. " +
     "Each card played shows in its player's box. Whoever leads the trick has an L in the top left corner of their box (from when they have the lead), across from the D for the dealer. The next player's place is outlined. The bottom corners show the tricks they've taken (left) and their points this hand (right, in red). Tap a player to hear their cards left, tricks, points and score. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. " +
-    "Tap Hint for a suggestion and the reason. Tap Tricks to see every trick so far, and Scores for the score of every hand. " +
+    "Tap Hint for a suggestion and the reason. To play without hints, tap Menu, then No hints. Tap Tricks to see every trick so far, and Scores for the score of every hand. " +
     "Hold any card to see it big. To play with friends on their own phones or computers, tap Menu, then Play with friends.";
   const HELP_SPADES = "Spades, for four players in two teams. Your partner sits across from you. Everyone gets 13 cards. " +
     "| Bidding. Before play, each player bids how many tricks they think they'll take, starting to the left of the dealer. " +
@@ -1147,7 +1147,7 @@
     "Blind nil scores 200 if you take no tricks and loses 200 if you take any. After the bidding, you give your partner 2 cards and your partner gives you 2. Only one player on a team can bid it; you decide before a computer partner does. You can turn it off in the Menu. " +
     "The first team to reach 500 wins. A team that falls to minus 200 loses. " +
     "| On screen. Everyone keeps the same place around the table: your partner across from you at the top, with a double border, the other team on your left and right, and you at the bottom. " +
-    "Each card played shows in its player's box, and whoever leads the trick has an L in the top left corner of their box, from when they have the lead (the D is the dealer). Each box shows that player's bid in its bottom left corner (BN means blind nil) and the number of tricks they've won in the bottom right. Tap a player to hear their cards left, bid and tricks. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. Tap Hint for a suggestion and the reason. " +
+    "Each card played shows in its player's box, and whoever leads the trick has an L in the top left corner of their box, from when they have the lead (the D is the dealer). Each box shows that player's bid in its bottom left corner (BN means blind nil) and the number of tricks they've won in the bottom right. Tap a player to hear their cards left, bid and tricks. Cards you can't play are dimmed. Tap a card to choose it, then tap Play. Tap Hint for a suggestion and the reason. To play without hints, tap Menu, then No hints. " +
     "Tap Tricks to see every trick so far, and Scores for the score of every hand. Hold any card to see it big. " +
     "To play with friends on their own phones or computers, tap Menu, then Play with friends. Two friends can sit as partners.";
 
@@ -1166,7 +1166,8 @@
   }
   function onSettingChange(key, value) {
     if (game && game.shown) render();
-    if (key === "silent" && value) setMessage("Playing silently. Hints will appear here.");
+    if (key === "hints" && !value && game && /Hints will appear here/.test(game.msg)) setMessage("Playing silently.");
+    if (key === "silent" && value) setMessage(`Playing silently.${settings.hints ? " Hints will appear here." : ""}`);
     applySettings();
     if (key === "target") { speak(`New games go to ${value}.` + ($("target-now") && !$("target-now").hidden ? ` ${$("target-now").textContent}` : "")); return false; }
     if (key === "blindNil") { speak(value ? "Blind nil is allowed in new games." : "No blind nil in new games."); return false; }

@@ -520,6 +520,8 @@ Low-vision design:
   and selects the card for you.
 - **Played** lists the discard pile by suit and the cards the computer picked up, and can
   read them aloud (optional memory help).
+- **No hints** (Menu, in all five card games: the setting `hints`) takes the Hint button away, and "What should I bid?" in
+  Hearts and Spades. Anything with the class `hint-part` goes.
 - **Hold a card to see it big**: pressing and holding any card in the hand, or the
   discard pile, shows a large copy above the finger; letting go or starting to drag hides
   it. Looking at the discard this way doesn't take it; a quick tap or the button does.
