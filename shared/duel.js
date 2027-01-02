@@ -42,7 +42,7 @@
   const PANELS = `
   <div id="panel-new" class="panel" hidden>
     <div class="panel-body">
-      <div class="panel-head"><h2>New game</h2><button class="big-btn close" data-close type="button">Close</button></div>
+      <div class="panel-head"><h2>New game</h2><button class="big-btn close" data-close type="button">Cancel</button></div>
       <p id="new-warning" class="note">This ends the game you're playing now.</p>
       <div class="setting">
         <h3>Who's playing?</h3>
