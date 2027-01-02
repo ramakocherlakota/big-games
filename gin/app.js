@@ -539,6 +539,7 @@
     const held = pickedUp("cpu").filter((x) => !x.back).map((x) => x.card);
     return held.find((x) => G.rank(x) === G.rank(c) || (G.suit(x) === G.suit(c) && Math.abs(G.rank(x) - G.rank(c)) <= 2));
   }
+  let hinted = null;               // the hint in the message box, when playing silently
   function hint() {
     if (game.phase === "upcard" && game.upTurn === "you" || game.phase === "draw") {
       const c = top();
@@ -649,7 +650,7 @@
     "Winning the game. The game ends when someone reaches 100 points. The winner then gets a 100-point " +
     "game bonus, and each player gets 25 points for every hand they won. If the loser didn't win a " +
     "single hand, that's a shutout, and the winner's total is doubled. " +
-    "Tap any card to hear it, tap Your hand to hear your melds, and tap Hint for a suggestion. " +
+    "Tap any card to hear it, tap Your hand to hear your melds, and tap Hint for a suggestion. To play without hints, tap Menu, then No hints. " +
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend.";
 
   const showHelp = () => ui.showHelp(HELP);
@@ -1111,7 +1112,9 @@
     if (game && (key === "sortBy" || key === "meldsFirst")) { game.customOrder = null; persist(); }
     applySettings();
     if (game) render();
-    if (key === "silent" && value) setMessage("Playing silently. Hints will appear here.");
+    if (key === "hints" && !value && game && /Hints will appear here/.test(game.msg)) setMessage("Playing silently.");
+    if (key === "silent" && value) setMessage(`Playing silently.${settings.hints ? " Hints will appear here." : ""}`);
+    if (key === "hints" && !value && game && hinted !== null && game.msg === hinted) setMessage("Hints are off.");
     if (key === "level") { speak(`I'll play at ${value} level.`); return false; }
     return undefined;
   }
@@ -1166,7 +1169,7 @@
     $("hand-label").addEventListener("click", () => tell(handSpeech()));
     $("btn-sort").addEventListener("click", quickSort);
     $("btn-score").addEventListener("click", () => tell(scoreSpeech()));
-    $("btn-hint").addEventListener("click", hint);
+    $("btn-hint").addEventListener("click", () => { hint(); hinted = settings.silent ? game.msg : null; });
     $("btn-played").addEventListener("click", showPlayed);
     $("btn-played-hear").addEventListener("click", () => speak(playedSpeech()));
     $("btn-menu").addEventListener("click", () => { applySettings(); openPanel("panel-menu"); });

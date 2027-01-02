@@ -32,7 +32,7 @@ body { grid-template-rows: auto auto minmax(0, 1fr) auto; }
 .why-parts { display: flex; flex-direction: column; gap: 10px; }
 .why-parts h3 { margin-top: 14px; }
 .why-parts p { margin: 0; font-size: clamp(26px, 3.4vw, 36px); line-height: 1.35; }
-/* Where did I go wrong? One move at a time: the board, then the words (beside it if there's room). */
+/* How did I do? One move at a time: the board, then the words (beside it if there's room). */
 .review, .review-left, .review-right { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .review[hidden], .review-steps[hidden] { display: none; }
 .review-board { width: 100%; aspect-ratio: 1; max-height: max(300px, 100vh - 330px); display: flex; align-items: center; justify-content: center; }

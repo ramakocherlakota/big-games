@@ -20,7 +20,7 @@
   <header class="topbar">
     <a class="bar-btn home-btn" href="../" aria-label="All the games" data-hold="Back to all the games"><img src="../icons/icon.svg" alt=""></a>
     <button id="btn-score" class="bar-btn score-btn" type="button"><span id="score-text"></span></button>
-    <button id="btn-hint" class="bar-btn" type="button"><span class="bar-icon" aria-hidden="true">💡</span> <span>Hint</span></button>
+    <button id="btn-hint" class="bar-btn hint-part" type="button"><span class="bar-icon" aria-hidden="true">💡</span> <span>Hint</span></button>
     <button id="btn-tricks" class="bar-btn" type="button"><span class="bar-icon" aria-hidden="true">📜</span> <span>Tricks</span></button>
     <button id="btn-menu" class="bar-btn" type="button"><span class="bar-icon" aria-hidden="true">⚙</span> <span>Menu</span></button>
   </header>
@@ -82,7 +82,7 @@
       <p id="bid-context" class="note"></p>
       <div id="bid-grid" class="bid-grid"></div>
       <p class="note">Nil means you bid to take no tricks at all: 100 points if you take none, minus 100 if you take any. Your partner's bid is separate. (Blind nil, worth 200, is offered before you see your cards, when your team is 100 or more behind.)</p>
-      <button id="btn-bid-hint" class="big-btn wide" type="button">💡 What should I bid?</button>
+      <button id="btn-bid-hint" class="big-btn wide hint-part" type="button">💡 What should I bid?</button>
     </div>
   </div>
 
@@ -144,6 +144,13 @@
       </div>
 
       <div class="setting">
+        <h3>Hints</h3>
+        <div class="choices" data-setting="hints">
+          <button type="button" data-value="true">Show the Hint button</button>
+          <button type="button" data-value="false">No hints</button>
+        </div>
+      </div>
+      <div class="setting">
         <h3>Colors</h3>
         <div class="choices" data-setting="theme">
           <button type="button" data-value="yellow">Yellow on black</button>
@@ -187,7 +194,7 @@
       </div>
 
       <p id="menu-stats" class="note"></p>
-      <p class="note version">Version 2026-12-30c</p>
+      <p class="note version">Version 2027-01-02</p>
     </div>
   </div>
 

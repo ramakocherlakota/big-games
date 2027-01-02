@@ -404,7 +404,7 @@ the panels and speech. Each game's `engine.js` has the rules and the computer pl
   player could go after it, in place of your own dots (Menu to hide them).
 - **No help, like a real board** (Menu: the setting `real`, and `bare` in each `app.js`) turns off hints, dots, warnings
   and everything about what a move would do. The numbers and the score stay, since they're there to be read.
-- **Where did I go wrong?** (On the result screen, against the computer only: `review` in `shared/duel.js` and each `app.js`.)
+- **How did I do?** (On the result screen, against the computer only: `review` in `shared/duel.js` and each `app.js`.)
   Once a game ends, it takes a quick look at each of your moves and a longer one at those that seem to have cost the
   most, then shows the three that cost the most, in the order they were played: the board as it was, your move, a better one and why.
 - **Finding a square** (Reversi, and Goats and Tigers: `Duel.numbered`). The rows and columns are numbered along the edges (Menu to hide them), and
@@ -520,6 +520,8 @@ Low-vision design:
   and selects the card for you.
 - **Played** lists the discard pile by suit and the cards the computer picked up, and can
   read them aloud (optional memory help).
+- **No hints** (Menu, in all five card games: the setting `hints`) takes the Hint button away, and "What should I bid?" in
+  Hearts and Spades. Anything with the class `hint-part` goes.
 - **Hold a card to see it big**: pressing and holding any card in the hand, or the
   discard pile, shows a large copy above the finger; letting go or starting to drag hides
   it. Looking at the discard this way doesn't take it; a quick tap or the button does.

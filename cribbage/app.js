@@ -483,6 +483,7 @@
   }
 
   // ---------- Hints ----------
+  let hinted = null;               // the hint in the message box, when playing silently
   function hint() {
     const s = st();
     if (s.phase === "discard" && s.discarded[YOU]) { tell(friends.waiting()); return; }
@@ -844,7 +845,7 @@
     "the jack of the starter's suit. The crib only scores a flush if all five cards match. The deal " +
     "alternates, and the first player to 121 wins. If the loser hasn't reached 91, that's a skunk. " +
     "Tap a card to choose it, then tap the button below. Hold a card to see it big. Tap the score to see " +
-    "the pegboard, and tap Hint for a suggestion. To play with a friend on their own phone, tablet or computer, tap Menu, then " +
+    "the pegboard, and tap Hint for a suggestion. To play without hints, tap Menu, then No hints. To play with a friend on their own phone, tablet or computer, tap Menu, then " +
     "Play with a friend.";
 
   function applySettings() {
@@ -857,7 +858,9 @@
 
   function onSettingChange(key, value) {
     if (game) render();
-    if (key === "silent" && value) setMessage("Playing silently. Hints will appear here.");
+    if (key === "hints" && !value && game && /Hints will appear here/.test(game.msg)) setMessage("Playing silently.");
+    if (key === "silent" && value) setMessage(`Playing silently.${settings.hints ? " Hints will appear here." : ""}`);
+    if (key === "hints" && !value && game && hinted !== null && game.msg === hinted) setMessage("Hints are off.");
     if (key === "level") { speak(`I'll play at ${value} level.`); return false; }
     return undefined;
   }
@@ -907,7 +910,7 @@
     }
 
     $("btn-score").addEventListener("click", showBoard);
-    $("btn-hint").addEventListener("click", hint);
+    $("btn-hint").addEventListener("click", () => { hint(); hinted = settings.silent ? game.msg : null; });
     $("btn-menu").addEventListener("click", () => { applySettings(); openPanel("panel-menu"); });
     $("btn-help").addEventListener("click", () => ui.showHelp(HELP));
     $("btn-friends").addEventListener("click", () => friends.open());

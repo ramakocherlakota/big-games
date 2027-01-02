@@ -1603,7 +1603,7 @@
     "The pot shows the bet to match. " +
     "| There's a round of betting before the flop and after each new card. If everyone else folds, the last " +
     "player wins the pot; otherwise the best hand wins at the end. Players who go all in can only win what they " +
-    "matched, so extra chips form side pots. When a hand ends, a big box shows who won, with what hand, and how many chips you gained or lost; tap OK to look at the table, or the box's title to hear it again. To play at one table with friends on their own phones or computers, tap Menu, then Play with friends. Tap Chen score to practice scoring starting hands. Tap History to see the betting so far this hand and the betting order. Tap Hint for a suggestion and your chances. After a hand, tap What " +
+    "matched, so extra chips form side pots. When a hand ends, a big box shows who won, with what hand, and how many chips you gained or lost; tap OK to look at the table, or the box's title to hear it again. To play at one table with friends on their own phones or computers, tap Menu, then Play with friends. Tap Chen score to practice scoring starting hands. Tap History to see the betting so far this hand and the betting order. Tap Hint for a suggestion and your chances. To play without hints, tap Menu, then No hints. After a hand, tap What " +
     "did I do wrong, or Review my play, for a look at each of your decisions. Tap Hands for the list of poker " +
     "hands. Hold any card to see it big.";
 
@@ -1617,7 +1617,8 @@
   }
   function onSettingChange(key, value) {
     render();
-    if (key === "silent" && value) setMessage("Playing silently. Hints will appear here.");
+    if (key === "hints" && !value && game && /Hints will appear here/.test(game.msg)) setMessage("Playing silently.");
+    if (key === "silent" && value) setMessage(`Playing silently.${settings.hints ? " Hints will appear here." : ""}`);
     if (key === "opponents") { speak(`${value} computer ${value === 1 ? "player" : "players"}${table.hasGame && !table.hasGame() ? "" : ", from your next new table"}.`); return false; }
     return undefined;
   }

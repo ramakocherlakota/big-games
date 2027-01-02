@@ -20,7 +20,7 @@
   <header class="topbar">
     <a class="bar-btn home-btn" href="../" aria-label="All the games" data-hold="Back to all the games"><img src="../icons/icon.svg" alt=""></a>
     <button id="btn-chips" class="bar-btn score-btn" type="button"><span id="chips-text"></span></button>
-    <button id="btn-hint" class="bar-btn" type="button"><span class="bar-icon" aria-hidden="true">💡</span> <span>Hint</span></button>
+    <button id="btn-hint" class="bar-btn hint-part" type="button"><span class="bar-icon" aria-hidden="true">💡</span> <span>Hint</span></button>
     <button id="btn-ranks" class="bar-btn" type="button"><span class="bar-icon" aria-hidden="true">🏆</span> <span>Hands</span></button>
     <button id="btn-menu" class="bar-btn" type="button"><span class="bar-icon" aria-hidden="true">⚙</span> <span>Menu</span></button>
   </header>
@@ -164,6 +164,13 @@
       </div>
 
       <div class="setting">
+        <h3>Hints</h3>
+        <div class="choices" data-setting="hints">
+          <button type="button" data-value="true">Show the Hint button</button>
+          <button type="button" data-value="false">No hints</button>
+        </div>
+      </div>
+      <div class="setting">
         <h3>Colors</h3>
         <div class="choices" data-setting="theme">
           <button type="button" data-value="yellow">Yellow on black</button>
@@ -207,7 +214,7 @@
       </div>
 
       <p id="menu-stats" class="note"></p>
-      <p class="note version">Version 2026-12-30c</p>
+      <p class="note version">Version 2027-01-02</p>
     </div>
   </div>
 
