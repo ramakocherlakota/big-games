@@ -55,7 +55,7 @@
     return weak.length ? { big: true, list: weak.slice(0, 3) } : { big: false, list: by("fair").slice(0, 2) };
   }
 
-  /* A judged move, made ready for "Where did I go wrong?". o: { small: [ids], over: when the gap is more
+  /* A judged move, made ready for "How did I do?". o: { small: [ids], over: when the gap is more
      than this, those small reasons aren't the whole story; next: what came of the move, or null }
      x.same: near the end, whether the move makes no difference to who wins: then it isn't where it went wrong. */
   function inHindsight(x, o) {

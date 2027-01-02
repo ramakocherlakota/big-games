@@ -24,7 +24,7 @@
      options(settings), about(options)   what a table for friends starts with (see friends.js)
      result(s, who)           more about the end: text
      review: { gap(s, m, ms), judge(s, m, who, later), board(space, s, m, best, settings) }
-                              for "Where did I go wrong?" after a game against the computer: a quick
+                              for "How did I do?" after a game against the computer: a quick
                               look at how much worse a move was than the best; a longer one, like
                               judge above (later: the moves made after it, [{ s, m }]); and a
                               board in space with both moves marked
@@ -76,13 +76,13 @@
       <p id="result-title" class="big-title"></p>
       <p id="result-summary" class="summary"></p>
       <button id="btn-again" class="big-btn primary" type="button">New game</button>
-      <button id="btn-review" class="big-btn" type="button">Where did I go wrong?</button>
+      <button id="btn-review" class="big-btn" type="button">How did I do?</button>
       <button class="big-btn" data-close type="button">See the board</button>
     </div>
   </div>
   <div id="panel-review" class="panel" hidden>
     <div class="panel-body">
-      <div class="panel-head"><h2>Where did I go wrong?</h2><button id="btn-review-close" class="big-btn close" type="button">Close</button></div>
+      <div class="panel-head"><h2>How did I do?</h2><button id="btn-review-close" class="big-btn close" type="button">Close</button></div>
       <p id="review-intro" class="summary"></p>
       <div id="review-move" class="review">
         <div class="review-left">
@@ -515,7 +515,7 @@
       if (aloud) speak(`${resultTitle()} | ${text}`);
     }
 
-    /* ---------- Where did I go wrong? ---------- */
+    /* ---------- How did I do? ---------- */
     let review = null;         // of the game that ended at state s: { s, mine: your moves, done, big, list, at }
     const canReview = () => !!o.review && G.s.over && kind(1) === "computer";
     // Look back over the game, a move at a time, so that taps still work meanwhile.

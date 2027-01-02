@@ -23,7 +23,7 @@
     "Or tap the Move buttons to go through every place you can play. " +
     "Tap Hint for a good move and the reason for it. Then tap Why?, beside the hint, to learn more: the idea behind it, and how it compares with another move. " +
     "When you've tapped a square of your own, the Hint button changes to Good? Tap it to hear whether that square is a good move, and why. Tap the words above the board to hear them again. " +
-    "After a game against the computer, tap Where did I go wrong? to see the moves that cost you the most, and what would have been better. " +
+    "After a game against the computer, tap How did I do? to see the moves that cost you the most, and what would have been better. " +
     "To play with no help at all, as on a real board, tap Menu, then No help, like a real board. " +
     "To take a move back, tap Menu. " +
     "To play with a friend on their own phone, tablet or computer, tap Menu, then Play with a friend. " +
@@ -139,7 +139,7 @@
     learn: (s, at, who, looked) => window.ReversiCoach.explain(s, at, { them: who(1 - s.turn), looked }),
     // While you're looking at a square of your own, Hint says whether it's a good move.
     judge: (s, at, who, best) => window.ReversiCoach.judge(s, at, { them: who(1 - s.turn), best }),
-    // Where did I go wrong? The explanation there leaves out the numbers.
+    // How did I do? The explanation there leaves out the numbers.
     review: {
       gap: (s, at, ms) => (R.moves(s).length > 1 ? window.ReversiCoach.weigh(s, at, null, ms).gap : 0),
       judge(s, at, who, later) {
